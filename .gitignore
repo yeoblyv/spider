@@ -1,0 +1,33 @@
+# Dependencies
+/vendor/
+
+# Environment & secrets
+.env
+.env.*.local
+*.local
+
+# Logs
+/Private/Logs/*.log
+*.log
+
+# Caches & build artifacts
+/storage/cache/
+/.php-cs-fixer.cache
+/.phpunit.result.cache
+/.phpunit.cache/
+/coverage/
+/build/
+
+# Internal (non-public) material — strategy, notes, drafts
+/internal/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+/.idea/
+/.vscode/
+*.swp
+*~

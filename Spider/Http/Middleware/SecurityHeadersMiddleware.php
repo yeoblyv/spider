@@ -1,0 +1,69 @@
+<?php
+
+namespace Spider\Http\Middleware;
+
+use Spider\Http\RequestInterface;
+use Spider\Http\ResponseInterface;
+use Spider\Security\Csp\Nonce;
+
+/**
+ * Adds baseline security response headers and, optionally, a Content-Security
+ * -Policy carrying a per-request script nonce.
+ */
+final class SecurityHeadersMiddleware implements MiddlewareInterface
+{
+    private $enableCsp;
+    private $csp;
+
+    public function __construct($enableCsp = true, $csp = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; frame-ancestors 'self'")
+    {
+        $this->enableCsp = (bool)$enableCsp;
+        $this->csp = (string)$csp;
+    }
+
+    public function handle(RequestInterface $request, ResponseInterface $response, callable $next): ResponseInterface
+    {
+        // Generate the nonce before downstream template rendering so views can emit it.
+        $nonce = Nonce::get();
+
+        $resp = $next($request, $response);
+
+        $resp->setHeader('X-Content-Type-Options', 'nosniff');
+        $resp->setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $resp->setHeader('X-Frame-Options', 'SAMEORIGIN');
+        $resp->setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+
+        if ($this->enableCsp) {
+            $policy = $this->withScriptNonce($this->csp, $nonce);
+            $resp->setHeader('Content-Security-Policy', $policy);
+        }
+
+        return $resp;
+    }
+
+    /**
+     * Inject 'nonce-...' into the script-src directive, creating a safe default
+     * directive if the policy does not declare one.
+     */
+    private function withScriptNonce(string $csp, string $nonce): string
+    {
+        $parts = array_filter(array_map('trim', explode(';', $csp)));
+        $found = false;
+
+        foreach ($parts as &$p) {
+            if (stripos($p, 'script-src') === 0) {
+                if (stripos($p, "'nonce-") === false) {
+                    $p .= " 'nonce-{$nonce}'";
+                }
+                $found = true;
+                break;
+            }
+        }
+        unset($p);
+
+        if (!$found) {
+            $parts[] = "script-src 'self' 'nonce-{$nonce}'";
+        }
+        return implode('; ', $parts);
+    }
+}

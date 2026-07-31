@@ -1,0 +1,21 @@
+# Enable rewriting
+RewriteEngine On
+RewriteBase /
+
+# 1) Запретить внутренности фреймворка
+RewriteRule ^(?:Spider|Private)(/|$) - [F]
+
+# 2) Отдавать напрямую ТОЛЬКО статичные файлы из Public (НЕ .php)
+#    пример: /assets/app.css -> Public/assets/app.css
+RewriteCond %{REQUEST_URI} !\.php$ [NC]
+RewriteCond %{DOCUMENT_ROOT}/Public%{REQUEST_URI} -f
+RewriteRule ^(.*)$ Public/$1 [L]
+
+# 3) Канонизация: /foo/index.php -> /foo/
+#    (чтобы /page/index.php и /page были одним URL)
+RewriteCond %{THE_REQUEST} \s/+(.*)/index\.php[?\s] [NC]
+RewriteRule ^(.*/)?index\.php$ /$1 [R=301,L]
+
+# 4) Всё остальное — во фронт-контроллер
+#    Он сам найдёт Public/{path}.php или Public/{path}/index.php и отдаст.
+RewriteRule ^(.*)$ index.php [L,QSA]

@@ -1,0 +1,61 @@
+# Spider
+
+![status](https://img.shields.io/badge/status-in%20development-orange)
+![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-2ea44f)
+![license](https://img.shields.io/badge/license-MIT-blue)
+
+A small, security-first PHP framework: a PSR-oriented kernel, a middleware pipeline, a dependency container, and a native security toolkit — with secure defaults built in rather than bolted on.
+
+> **Project status.** Spider is being built in the open toward its 1.0 release. The architecture and specifications are complete; implementation is in progress. Follow the [execution plan](docs/execution-plan.md) to see what is being built and in what order. APIs are not yet stable.
+
+## Why Spider
+
+- **Security by default.** Escaping on output, allow-listing on input, and safe defaults are part of the core, not an add-on. Design and threat model: [security specification](docs/security-and-api-spec.md).
+- **Small, PSR-aligned core.** PSR-4/7/11/14/15 contracts, a middleware pipeline, and a dependency container — without a large framework to carry.
+- **Runs everywhere.** First-class support for Linux, macOS, and Windows, verified in CI on all three.
+- **Extensible.** A flexible plugin system compatible with Composer/Packagist, Laravel and Symfony models, PSR components, and drop-in packages: [plugin architecture](docs/plugin-architecture.md).
+
+For an honest account of what exists, what is missing, and what it will become, read the [capability register](docs/roadmap.md).
+
+## Requirements
+
+- PHP `>= 8.2`
+- Extensions: `ext-pdo`, `ext-sodium`, `ext-mbstring`
+- Composer 2.x
+
+## Quickstart
+
+```bash
+git clone https://github.com/yeoblyv/spider.git
+cd spider
+cp .env.example .env      # then fill in your values
+composer install
+php -S localhost:8000 -t Public
+```
+
+## Documentation
+
+Full documentation lives in [`docs/`](docs/README.md). Start with:
+
+- [Documentation home](docs/README.md)
+- [Execution plan — from here to 1.0](docs/execution-plan.md)
+- [Development plan & capability register](docs/roadmap.md)
+- [Engineering & documentation standard](AGENTS.md)
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. All code and documentation follow the [engineering standard](AGENTS.md).
+
+## Security
+
+Please report vulnerabilities privately — see [SECURITY.md](SECURITY.md). Do not open public issues for security problems.
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+## Author
+
+**Yehor Oblyvantsov**
+Email: yeoblyv@gmail.com · GitHub: [@yeoblyv](https://github.com/yeoblyv) · Web: [oblyvantsov.net](https://oblyvantsov.net/)
