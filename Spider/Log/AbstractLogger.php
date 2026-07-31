@@ -4,49 +4,16 @@ declare(strict_types=1);
 
 namespace Spider\Log;
 
-abstract class AbstractLogger implements LoggerInterface
+/**
+ * Base for Spider's PSR-3 loggers.
+ *
+ * The eight level-shortcut methods (`emergency()` … `debug()`) come from
+ * {@see \Psr\Log\AbstractLogger} via {@see \Psr\Log\LoggerTrait}; this class
+ * adds the message-interpolation and context-stringification helpers every
+ * concrete logger needs, so they are written once.
+ */
+abstract class AbstractLogger extends \Psr\Log\AbstractLogger
 {
-    /** @param array<string, mixed> $context */
-    public function emergency($message, array $context = []): void
-    {
-        $this->log(LogLevel::EMERGENCY, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function alert($message, array $context = []): void
-    {
-        $this->log(LogLevel::ALERT, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function critical($message, array $context = []): void
-    {
-        $this->log(LogLevel::CRITICAL, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function error($message, array $context = []): void
-    {
-        $this->log(LogLevel::ERROR, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function warning($message, array $context = []): void
-    {
-        $this->log(LogLevel::WARNING, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function notice($message, array $context = []): void
-    {
-        $this->log(LogLevel::NOTICE, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function info($message, array $context = []): void
-    {
-        $this->log(LogLevel::INFO, $message, $context);
-    }
-    /** @param array<string, mixed> $context */
-    public function debug($message, array $context = []): void
-    {
-        $this->log(LogLevel::DEBUG, $message, $context);
-    }
-
     /**
      * Interpolate PSR-3 style {placeholders} from the context array.
      *

@@ -6,8 +6,8 @@ namespace Spider\Database\MySQL;
 
 use PDO;
 use PDOException;
+use Psr\Log\LoggerInterface;
 use Spider\Database\DatabaseInterface;
-use Spider\Log\LoggerInterface;
 
 /**
  * PDO-backed MySQL connection.

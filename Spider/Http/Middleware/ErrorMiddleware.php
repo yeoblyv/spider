@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
+use Psr\Log\LoggerInterface;
 use Spider\Http\Exception\HttpException;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
-use Spider\Log\LoggerInterface;
 use Throwable;
 
 /**

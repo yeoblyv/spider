@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Spider\Log;
 
+use Psr\Log\InvalidArgumentException;
+use Psr\Log\LogLevel;
+
 final class FileLogger extends AbstractLogger
 {
     private string $dir;
@@ -32,12 +35,16 @@ final class FileLogger extends AbstractLogger
         }
     }
 
-    /** @param array<string, mixed> $context */
-    public function log($level, $message, array $context = []): void
+    /**
+     * @param mixed                $level
+     * @param array<string, mixed> $context
+     * @throws InvalidArgumentException When $level is not a recognized PSR-3 level.
+     */
+    public function log($level, string|\Stringable $message, array $context = []): void
     {
         $level = (string)$level;
         if (!isset($this->order[$level])) {
-            return;
+            throw new InvalidArgumentException("Unrecognized log level: {$level}");
         }
         if ($this->order[$level] > $this->order[$this->minLevel]) {
             return;

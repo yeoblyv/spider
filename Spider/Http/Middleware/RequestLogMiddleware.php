@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
-use Spider\Log\LoggerInterface;
-use Spider\Log\LogLevel;
 
 /**
  * Logs one line per request with method, path, response size and duration.

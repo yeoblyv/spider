@@ -13,6 +13,8 @@ $loader->addNamespace('App\\', __DIR__ . '/Private/App');
 $loader->register();
 
 use App\Controllers\SearchController;
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Spider\Config\EnvLoader;
 use Spider\Config\FileConfig;
 use Spider\Config\Parser\IniParser;
@@ -33,8 +35,6 @@ use Spider\Http\Request;
 use Spider\Http\Response;
 use Spider\Http\StaticFileServer;
 use Spider\Log\FileLogger;
-use Spider\Log\LoggerInterface;
-use Spider\Log\LogLevel;
 use Spider\Path\PathProvider;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\HandlerType;
@@ -84,7 +84,7 @@ $di->set(LoggerInterface::class, function ($c) use ($appEnv, $logLevel) {
 $di->set(DatabaseInterface::class, function ($c) {
     /** @var \Spider\Config\FileConfig $conf */
     $conf = $c->get(FileConfig::class);
-    /** @var \Spider\Log\LoggerInterface $logger */
+    /** @var \Psr\Log\LoggerInterface $logger */
     $logger = $c->get(LoggerInterface::class);
 
     $cfg = $conf->get('mysql');
