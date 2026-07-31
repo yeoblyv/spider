@@ -31,6 +31,8 @@ for the ordered path to release.
 - `DatabaseInterface::transaction(callable $callback): mixed` — commits on a normal return, rolls back and re-throws on an exception; a nested call joins the outer transaction rather than starting a new one. Shared across drivers via `Spider\Database\TransactionalTrait`.
 - `Spider\Database\ConnectionManager`: resolves named database connections lazily, so an application can configure more than one (a read replica, a legacy database) without any hard-coded static access.
 - A migration system: `Spider\Database\Migration\{MigrationInterface,MigrationRegistry,MigrationRunner,MigrationStatus}`. A migration file returns a `MigrationInterface` instance directly (an anonymous class), discovered from one or more registered paths and applied/rolled back inside a transaction, tracked in a `migrations` table.
+- Database seeding: `Spider\Database\Seeding\{SeederInterface,SeederRegistry,SeederRunner}`, each seeder running inside its own transaction.
+- `Query` gains `join()`/`leftJoin()`/`rightJoin()` (identifier- and operator-validated, like `where()`), `offset()` (the property existed but had no setter and was never applied to the generated SQL — now wired in), aggregates (`count()`/`sum()`/`avg()`/`min()`/`max()`), and `paginate()` returning a `Paginator` value object.
 
 ### Changed
 - Framework core comments cleaned and standardized for an open-source release.
