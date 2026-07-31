@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http;
 
 /**
@@ -7,12 +9,12 @@ namespace Spider\Http;
  */
 interface RequestInterface
 {
-    /** @return string HTTP method (uppercase). */
-    public function getMethod();
+    /** HTTP method (uppercase). */
+    public function getMethod(): string;
 
-    /** @return string URI path without the query string. */
-    public function getPath();
+    /** URI path without the query string. */
+    public function getPath(): string;
 
-    /** @return array Query string parameters. */
-    public function getQueryParams();
+    /** @return array<string, mixed> Query string parameters. */
+    public function getQueryParams(): array;
 }

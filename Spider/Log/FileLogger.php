@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Log;
 
 final class FileLogger extends AbstractLogger
 {
-    private $dir;
-    private $channel;
-    private $minLevel;
+    private string $dir;
+    private string $channel;
+    private string $minLevel;
 
     /** @var array<string,int> */
-    private $order = [
+    private array $order = [
         LogLevel::EMERGENCY => 0,
         LogLevel::ALERT => 1,
         LogLevel::CRITICAL => 2,
@@ -20,21 +22,26 @@ final class FileLogger extends AbstractLogger
         LogLevel::DEBUG => 7,
     ];
 
-    public function __construct($directory, $channel = 'app', $minLevel = LogLevel::DEBUG)
+    public function __construct(string $directory, string $channel = 'app', string $minLevel = LogLevel::DEBUG)
     {
         $this->dir = rtrim($directory, DIRECTORY_SEPARATOR);
-        $this->channel = (string)$channel;
-        $this->minLevel = (string)$minLevel;
+        $this->channel = $channel;
+        $this->minLevel = $minLevel;
         if (!is_dir($this->dir)) {
             @mkdir($this->dir, 0775, true);
         }
     }
 
+    /** @param array<string, mixed> $context */
     public function log($level, $message, array $context = []): void
     {
         $level = (string)$level;
-        if (!isset($this->order[$level])) return;
-        if ($this->order[$level] > $this->order[$this->minLevel]) return;
+        if (!isset($this->order[$level])) {
+            return;
+        }
+        if ($this->order[$level] > $this->order[$this->minLevel]) {
+            return;
+        }
 
         $date = new \DateTimeImmutable('now');
 
@@ -49,20 +56,25 @@ final class FileLogger extends AbstractLogger
 
         $file = $this->dir . DIRECTORY_SEPARATOR . $this->channel . '-' . $date->format('Y-m-d') . '.log';
         $fh = @fopen($file, 'ab');
-        if (!$fh) return;
+        if (!$fh) {
+            return;
+        }
         @flock($fh, LOCK_EX);
         @fwrite($fh, $line);
         @flock($fh, LOCK_UN);
         @fclose($fh);
     }
 
+    /** @param array<string, mixed> $context */
     private function formatExtras(array $context): string
     {
         if (array_key_exists('exception', $context)) {
             // Already rendered into the message/trace; drop it to avoid duplication.
             unset($context['exception']);
         }
-        if (!$context) return '';
-        return json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (!$context) {
+            return '';
+        }
+        return json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '';
     }
 }

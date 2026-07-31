@@ -1,4 +1,9 @@
 <?php
+
+declare(strict_types=1);
+
+/** @var callable $e */
+/** @var callable $raw */
 $nonce = \Spider\Security\Csp\Nonce::get();
 ?>
 <!doctype html>
@@ -22,8 +27,8 @@ $nonce = \Spider\Security\Csp\Nonce::get();
 <body>
     <header class="header">
         <div class="container nav">
-            <a href="/" style="margin-right: 15px;">Главная</a>
-            <a href="/search">Поиск</a>
+            <a href="/" style="margin-right: 15px;">Home</a>
+            <a href="/search">Search</a>
         </div>
     </header>
 

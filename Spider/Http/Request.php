@@ -1,12 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http;
 
 class Request implements RequestInterface
 {
-    private $method;
-    private $path;
-    private $queryParams;
+    private string $method;
+    private string $path;
+    /** @var array<string, mixed> */
+    private array $queryParams;
 
     public function __construct()
     {
@@ -15,7 +18,7 @@ class Request implements RequestInterface
             : 'GET';
 
         $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/';
-        $parsedPath = parse_url($uri, PHP_URL_PATH);
+        $parsedPath = parse_url($uri, PHP_URL_PATH) ?? '/';
 
         $this->queryParams = $_GET;
 
@@ -30,17 +33,18 @@ class Request implements RequestInterface
         $this->path = ($parsedPath === '' ? '/' : $parsedPath);
     }
 
-    public function getMethod()
+    public function getMethod(): string
     {
         return $this->method;
     }
 
-    public function getPath()
+    public function getPath(): string
     {
         return $this->path;
     }
 
-    public function getQueryParams()
+    /** @return array<string, mixed> */
+    public function getQueryParams(): array
     {
         return $this->queryParams;
     }

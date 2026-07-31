@@ -1,0 +1,54 @@
+{
+    "name": "spider/framework",
+    "description": "A small, security-first PHP framework: a PSR-oriented kernel, a middleware pipeline, a dependency container, and a native security toolkit.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://oblyvantsov.net/",
+    "authors": [
+        {
+            "name": "Yehor Oblyvantsov",
+            "email": "yeoblyv@gmail.com",
+            "homepage": "https://oblyvantsov.net/"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/yeoblyv/spider/issues",
+        "security": "https://github.com/yeoblyv/spider/security/policy"
+    },
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo": "*",
+        "ext-sodium": "*",
+        "ext-mbstring": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5",
+        "phpstan/phpstan": "^2.2",
+        "friendsofphp/php-cs-fixer": "^3.59"
+    },
+    "autoload": {
+        "psr-4": {
+            "Spider\\": "Spider/",
+            "App\\": "Private/App/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test:security": "phpunit --testsuite security",
+        "analyse": "phpstan analyse",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "cs-fix": "php-cs-fixer fix",
+        "audit": "composer audit"
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

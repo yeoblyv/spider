@@ -1,14 +1,21 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Spider\Markdown;
 
 class MarkdownCodeBlockParser implements MarkdownBlockParserInterface
 {
-    public function match($line)
+    public function match(string $line): bool
     {
-        return preg_match('/^\s*```/', $line);
+        return (bool)preg_match('/^\s*```/', $line);
     }
 
-    public function parse(array $lines, $startLine)
+    /**
+     * @param string[] $lines
+     * @return array{0: string|null, 1: int}
+     */
+    public function parse(array $lines, int $startLine): array
     {
         $lang = '';
         if (preg_match('/^\s*```(\w+)?/', $lines[$startLine], $m)) {

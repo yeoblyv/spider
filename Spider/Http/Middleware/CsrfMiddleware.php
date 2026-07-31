@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
 use Spider\Http\RequestInterface;
@@ -28,7 +30,7 @@ final class CsrfMiddleware implements MiddlewareInterface
         $this->except = $except;
     }
 
-    private function startsWith($haystack, $needle)
+    private function startsWith(string $haystack, string $needle): bool
     {
         return $needle === '' || strpos($haystack, $needle) === 0;
     }

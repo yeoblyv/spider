@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http;
 
-use Spider\Path\SafePath;
 use Spider\Http\Exception\ForbiddenHttpException;
+use Spider\Path\SafePath;
 
 /**
  * Resolves and serves files from a base directory with conditional-request
@@ -15,6 +17,7 @@ use Spider\Http\Exception\ForbiddenHttpException;
  */
 final class StaticFileServer implements StaticFileServerInterface
 {
+    /** @var string[] */
     private array $staticAllow = [
         'html',
         'htm',
@@ -42,17 +45,21 @@ final class StaticFileServer implements StaticFileServerInterface
         'webm',
         'csv',
         'zip',
-        'xml'
+        'xml',
     ];
+    /** @var string[] */
     private array $indexFiles = ['index.html', 'index.htm', 'index.md'];
+    /** @var string[] */
     private array $noExtTry   = ['html', 'htm', 'md'];
 
-    public function serve(string $baseDir, string $requestPath, Response $response): bool
+    public function serve(string $baseDir, string $requestPath, ResponseInterface $response): bool
     {
         $baseDir = rtrim($baseDir, DIRECTORY_SEPARATOR);
         $resolved = SafePath::resolveInside($baseDir, $requestPath);
         // Returning false hands the request on to the router (and ultimately 404).
-        if ($resolved === null) return false;
+        if ($resolved === null) {
+            return false;
+        }
 
         if (is_file($resolved) && is_readable($resolved)) {
             return $this->serveFile($resolved, $response);
@@ -82,7 +89,7 @@ final class StaticFileServer implements StaticFileServerInterface
         return false;
     }
 
-    private function serveFile(string $abs, Response $response): bool
+    private function serveFile(string $abs, ResponseInterface $response): bool
     {
         $ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
 

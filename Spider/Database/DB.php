@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Database;
 
 /**
@@ -11,8 +13,7 @@ namespace Spider\Database;
  */
 class DB
 {
-    /** @var DatabaseInterface */
-    private static $connection;
+    private static ?DatabaseInterface $connection = null;
 
     /** @var callable|null */
     private static $resolver;
@@ -35,11 +36,11 @@ class DB
 
     private static function getConnection(): DatabaseInterface
     {
-        if (!isset(self::$connection)) {
+        if (self::$connection === null) {
             if (self::$resolver) {
                 self::$connection = call_user_func(self::$resolver);
             } else {
-                throw new \RuntimeException("Database connection not initialized and no resolver set.");
+                throw new \RuntimeException('Database connection not initialized and no resolver set.');
             }
         }
         return self::$connection;
@@ -56,8 +57,10 @@ class DB
 
     /**
      * Execute a raw parameterized statement.
+     *
+     * @param array<int|string, mixed> $params
      */
-    public static function query(string $sql, array $params = [])
+    public static function query(string $sql, array $params = []): \PDOStatement
     {
         return self::getConnection()->query($sql, $params);
     }

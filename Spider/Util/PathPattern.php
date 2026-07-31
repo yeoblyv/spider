@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Util;
 
 /**
@@ -9,10 +11,13 @@ namespace Spider\Util;
  */
 final class PathPattern
 {
+    /** @param string[] $patterns */
     public static function any(array $patterns, string $path): bool
     {
         foreach ($patterns as $p) {
-            if (self::match($p, $path)) return true;
+            if (self::match($p, $path)) {
+                return true;
+            }
         }
         return false;
     }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Routing;
 
 use Spider\Http\HttpMethod;
@@ -17,14 +19,15 @@ class Route
     private int $methods;
     private string $path;
     private string $regex;
+    /** @var string[] */
     private array $paramNames = [];
-    private array $paramRegex = [];
     private int $handlerType;
     /** File path, URL, or "FQCN@method" depending on handler type. */
     private string $target;
     private int $status;
     /** @var callable|null */
     private $callback;
+    /** @var array<string, string|null> */
     private array $params = [];
 
     public function __construct(
@@ -33,7 +36,7 @@ class Route
         int $handlerType,
         string $target = '',
         int $status = 0,
-        callable $callback = null
+        ?callable $callback = null
     ) {
         $this->methods     = $methods;
         $this->path        = $path;
@@ -69,7 +72,6 @@ class Route
                 $name = $m[1];
                 $re   = isset($m[2]) ? $m[2] : '[^\/]+';
                 $this->paramNames[] = $name;
-                $this->paramRegex[] = $re;
                 return '(' . $re . ')';
             },
             $this->path
@@ -87,7 +89,9 @@ class Route
             'PATCH'  => HttpMethod::PATCH,
         ];
         $methodConst = $map[$method] ?? 0;
-        if (!($this->methods & $methodConst)) return false;
+        if (!($this->methods & $methodConst)) {
+            return false;
+        }
 
         if (preg_match($this->regex, $uri, $m)) {
             array_shift($m);
@@ -100,6 +104,7 @@ class Route
         return false;
     }
 
+    /** @return array<string, string|null> */
     public function getParams(): array
     {
         return $this->params;
@@ -139,7 +144,9 @@ class Route
         ];
         $out = [];
         foreach ($map as $name => $bit) {
-            if (($this->methods & $bit) !== 0) $out[] = $name;
+            if (($this->methods & $bit) !== 0) {
+                $out[] = $name;
+            }
         }
         return $out;
     }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Config;
 
 /**
@@ -7,16 +9,8 @@ namespace Spider\Config;
  */
 interface ConfigInterface
 {
-    /**
-     * @param string $key
-     * @return mixed
-     * @throws \InvalidArgumentException When the key is not defined.
-     */
-    public function get($key);
+    /** @throws \InvalidArgumentException When the key is not defined. */
+    public function get(string $key): mixed;
 
-    /**
-     * @param string $key
-     * @return bool
-     */
-    public function has($key);
+    public function has(string $key): bool;
 }

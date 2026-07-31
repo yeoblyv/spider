@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Database\MySQL;
 
-use Spider\Database\DatabaseInterface;
-use Spider\Log\LoggerInterface;
 use PDO;
 use PDOException;
+use Spider\Database\DatabaseInterface;
+use Spider\Log\LoggerInterface;
 
 /**
  * PDO-backed MySQL connection.
@@ -35,21 +37,22 @@ class Connection implements DatabaseInterface
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::ATTR_PERSISTENT         => true
+            PDO::ATTR_PERSISTENT         => true,
         ];
 
         try {
             $this->pdo = new PDO($dsn, $username, $password, $options);
             $this->log->debug("DB Connected: {$database} @ {$host}");
         } catch (PDOException $e) {
-            $this->log->critical("DB Connection Failed: " . $e->getMessage(), [
-                'code' => $e->getCode()
+            $this->log->critical('DB Connection Failed: ' . $e->getMessage(), [
+                'code' => $e->getCode(),
             ]);
 
-            throw new \RuntimeException("Database Connection Failed.");
+            throw new \RuntimeException('Database Connection Failed.');
         }
     }
 
+    /** @param array<int|string, mixed> $params */
     public function query(string $sql, array $params = []): \PDOStatement
     {
         $this->log->debug("SQL Query: {$sql}", ['params' => $params]);
@@ -59,12 +62,12 @@ class Connection implements DatabaseInterface
             $stmt->execute($params);
             return $stmt;
         } catch (PDOException $e) {
-            $this->log->error("SQL Error: " . $e->getMessage(), [
+            $this->log->error('SQL Error: ' . $e->getMessage(), [
                 'query' => $sql,
-                'params' => $params
+                'params' => $params,
             ]);
 
-            throw new \RuntimeException("SQL Execution Error.");
+            throw new \RuntimeException('SQL Execution Error.');
         }
     }
 
@@ -75,19 +78,19 @@ class Connection implements DatabaseInterface
 
     public function beginTransaction(): bool
     {
-        $this->log->debug("DB: Begin Transaction");
+        $this->log->debug('DB: Begin Transaction');
         return $this->pdo->beginTransaction();
     }
 
     public function commit(): bool
     {
-        $this->log->debug("DB: Commit");
+        $this->log->debug('DB: Commit');
         return $this->pdo->commit();
     }
 
     public function rollBack(): bool
     {
-        $this->log->warning("DB: Rollback");
+        $this->log->warning('DB: Rollback');
         return $this->pdo->rollBack();
     }
 }

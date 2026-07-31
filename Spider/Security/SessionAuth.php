@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Security;
 
 final class SessionAuth implements AuthInterface
@@ -22,7 +24,7 @@ final class SessionAuth implements AuthInterface
 
     public function check(): bool
     {
-        return isset($_SESSION[$this->key]) && $_SESSION[$this->key] !== null;
+        return isset($_SESSION[$this->key]);
     }
 
     public function login(mixed $userId): void

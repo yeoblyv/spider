@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
+use Spider\Http\Exception\HttpException;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
-use Spider\Http\Exception\HttpException;
 use Spider\Log\LoggerInterface;
 use Throwable;
 
@@ -67,8 +69,8 @@ final class ErrorMiddleware implements MiddlewareInterface
                         'code' => $e->getCode(),
                         'file' => $e->getFile(),
                         'line' => $e->getLine(),
-                        'trace' => $e->getTraceAsString()
-                    ]
+                        'trace' => $e->getTraceAsString(),
+                    ],
                 ]);
             } else {
                 error_log('[Spider] Uncaught: ' . $e->getMessage() . "\n" . $e->getTraceAsString());

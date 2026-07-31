@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http;
 
 class Response implements ResponseInterface
@@ -19,6 +21,7 @@ class Response implements ResponseInterface
     {
         return $this->headers[$name] ?? null;
     }
+    /** @return array<string, string> */
     public function getHeaders(): array
     {
         return $this->headers;
@@ -36,9 +39,12 @@ class Response implements ResponseInterface
         return $this;
     }
 
+    /** @param array<string, mixed> $params */
     public function render(string $file, array $params = []): self
     {
-        if (!is_readable($file)) throw new \RuntimeException("Template not found: {$file}");
+        if (!is_readable($file)) {
+            throw new \RuntimeException("Template not found: {$file}");
+        }
         $this->filePath = null;
         extract($params, EXTR_SKIP);
         ob_start();
@@ -79,7 +85,9 @@ class Response implements ResponseInterface
     public function send(): void
     {
         http_response_code($this->status);
-        foreach ($this->headers as $n => $v) header("{$n}: {$v}", true);
+        foreach ($this->headers as $n => $v) {
+            header("{$n}: {$v}", true);
+        }
 
         if ($this->filePath !== null) {
             if (!isset($this->headers['Content-Length'])) {

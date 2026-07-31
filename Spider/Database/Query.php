@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Database;
 
 /**
@@ -13,12 +15,16 @@ class Query
 {
     protected DatabaseInterface $db;
     protected string $table;
+    /** @var string[] */
     protected array $where = [];
+    /** @var array<int|string, mixed> */
     protected array $params = [];
+    /** @var mixed[] */
     protected array $bindings = [];
     protected string $select = '*';
     protected ?int $limit = null;
     protected ?int $offset = null;
+    /** @var string[] */
     protected array $orderBy = [];
 
     public function __construct(DatabaseInterface $db)
@@ -38,7 +44,7 @@ class Query
         return $this;
     }
 
-    public function where(string $column, string $operator, $value = null): self
+    public function where(string $column, string $operator, mixed $value = null): self
     {
         if ($value === null) {
             $value = $operator;
@@ -62,29 +68,32 @@ class Query
         return $this;
     }
 
+    /** @return array<int, array<string, mixed>> */
     public function get(): array
     {
         $sql = "SELECT {$this->select} FROM {$this->table}";
         if (!empty($this->where)) {
-            $sql .= " WHERE " . implode(' AND ', $this->where);
+            $sql .= ' WHERE ' . implode(' AND ', $this->where);
         }
         if (!empty($this->orderBy)) {
-            $sql .= " ORDER BY " . implode(', ', $this->orderBy);
+            $sql .= ' ORDER BY ' . implode(', ', $this->orderBy);
         }
         if ($this->limit) {
-            $sql .= " LIMIT " . $this->limit;
+            $sql .= ' LIMIT ' . $this->limit;
         }
 
         return $this->db->query($sql, $this->bindings)->fetchAll();
     }
 
-    public function first()
+    /** @return array<string, mixed>|null */
+    public function first(): ?array
     {
         $this->limit(1);
         $result = $this->get();
         return $result[0] ?? null;
     }
 
+    /** @param array<string, mixed> $data */
     public function insert(array $data): string
     {
         $keys = array_keys($data);
@@ -97,6 +106,7 @@ class Query
         return $this->db->lastInsertId();
     }
 
+    /** @param array<string, mixed> $data */
     public function update(array $data): int
     {
         $set = [];
@@ -110,7 +120,7 @@ class Query
 
         $sql = "UPDATE {$this->table} SET " . implode(', ', $set);
         if (!empty($this->where)) {
-            $sql .= " WHERE " . implode(' AND ', $this->where);
+            $sql .= ' WHERE ' . implode(' AND ', $this->where);
         }
 
         return $this->db->query($sql, $allParams)->rowCount();
@@ -120,7 +130,7 @@ class Query
     {
         $sql = "DELETE FROM {$this->table}";
         if (!empty($this->where)) {
-            $sql .= " WHERE " . implode(' AND ', $this->where);
+            $sql .= ' WHERE ' . implode(' AND ', $this->where);
         }
         return $this->db->query($sql, $this->bindings)->rowCount();
     }

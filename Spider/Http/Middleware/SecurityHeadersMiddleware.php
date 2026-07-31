@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
 use Spider\Http\RequestInterface;
@@ -12,13 +14,15 @@ use Spider\Security\Csp\Nonce;
  */
 final class SecurityHeadersMiddleware implements MiddlewareInterface
 {
-    private $enableCsp;
-    private $csp;
+    private bool $enableCsp;
+    private string $csp;
 
-    public function __construct($enableCsp = true, $csp = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; frame-ancestors 'self'")
-    {
-        $this->enableCsp = (bool)$enableCsp;
-        $this->csp = (string)$csp;
+    public function __construct(
+        bool $enableCsp = true,
+        string $csp = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; frame-ancestors 'self'"
+    ) {
+        $this->enableCsp = $enableCsp;
+        $this->csp = $csp;
     }
 
     public function handle(RequestInterface $request, ResponseInterface $response, callable $next): ResponseInterface

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Path;
 
 class PathProvider implements PathProviderInterface
@@ -7,7 +9,7 @@ class PathProvider implements PathProviderInterface
     /** @var array<string,string> */
     private array $map = [];
 
-    public function setBasePath($key, $path)
+    public function setBasePath(string $key, string $path): void
     {
         $path = rtrim($path, DIRECTORY_SEPARATOR);
         if (!is_dir($path)) {
@@ -16,7 +18,7 @@ class PathProvider implements PathProviderInterface
         $this->map[$key] = $path;
     }
 
-    public function getBasePath($key)
+    public function getBasePath(string $key): string
     {
         if (!isset($this->map[$key])) {
             throw new \InvalidArgumentException("Base path for key '{$key}' is not set.");
@@ -24,7 +26,7 @@ class PathProvider implements PathProviderInterface
         return $this->map[$key];
     }
 
-    public function getFilePath($key, $fileName)
+    public function getFilePath(string $key, string $fileName): string
     {
         $base = $this->getBasePath($key);
         $rel  = ltrim($fileName, DIRECTORY_SEPARATOR);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
 use Spider\Http\RequestInterface;
@@ -35,7 +37,7 @@ final class RequestLogMiddleware implements MiddlewareInterface
 
         $level = LogLevel::INFO;
         $bodyLen = strlen($resp->getBody());
-        if (method_exists($resp, 'isFileResponse') && $resp->isFileResponse()) {
+        if ($resp->isFileResponse()) {
             $bodyLen = (int)($resp->getHeader('Content-Length') ?? 0);
         }
 
@@ -43,8 +45,11 @@ final class RequestLogMiddleware implements MiddlewareInterface
         $st = $resp->getHeader('X-Status-Code');
         if ($st !== null) {
             $code = (int)$st;
-            if ($code >= 500) $level = LogLevel::ERROR;
-            elseif ($code >= 400) $level = LogLevel::WARNING;
+            if ($code >= 500) {
+                $level = LogLevel::ERROR;
+            } elseif ($code >= 400) {
+                $level = LogLevel::WARNING;
+            }
         }
 
         if ($ms >= $this->slowMs && $level === LogLevel::INFO) {
@@ -55,7 +60,7 @@ final class RequestLogMiddleware implements MiddlewareInterface
             'method' => $method,
             'path' => $path,
             'ms' => $ms,
-            'len' => $bodyLen
+            'len' => $bodyLen,
         ]);
         return $resp;
     }

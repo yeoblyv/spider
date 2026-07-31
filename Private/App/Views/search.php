@@ -1,22 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
+/** @var callable $e */
 /** @var string $query */
-/** @var array $results */
-$title = 'Поиск по базе';
+/** @var array<int, array<string, mixed>> $results */
+$title = 'Search articles';
 ?>
 
 <div class="search-container">
-    <h2>Поиск статей</h2>
+    <h2>Search articles</h2>
 
     <form action="/search" method="GET" style="margin-bottom: 30px;">
         <input
             type="text"
             name="q"
             class="form-control"
-            placeholder="Что ищем?"
+            placeholder="What are you looking for?"
             value="<?= $e($query) ?>"
             style="padding: 10px; width: 300px;">
-        <button type="submit" class="btn btn-primary">Найти</button>
+        <button type="submit" class="btn btn-primary">Search</button>
     </form>
 
     <?php if (!empty($query)): ?>
@@ -31,7 +34,7 @@ $title = 'Поиск по базе';
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-            <p>Ничего не найдено по запросу "<strong><?= $e($query) ?></strong>".</p>
+            <p>Nothing found for "<strong><?= $e($query) ?></strong>".</p>
         <?php endif; ?>
     <?php endif; ?>
 </div>

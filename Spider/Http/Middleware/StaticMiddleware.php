@@ -1,12 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
 use Spider\Http\StaticFileServer;
 use Spider\Path\PathProvider;
-use Spider\Http\HttpMethod;
 
 final class StaticMiddleware implements MiddlewareInterface
 {
@@ -24,7 +25,9 @@ final class StaticMiddleware implements MiddlewareInterface
         $method = strtoupper($req->getMethod());
         if ($method === 'GET') {
             $served = $this->static->serve($this->paths->getBasePath('public'), $req->getPath(), $res);
-            if ($served) return $res;
+            if ($served) {
+                return $res;
+            }
         }
         return $next($req, $res);
     }

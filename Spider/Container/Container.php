@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Container;
 
 final class Container implements ContainerInterface
@@ -18,9 +20,11 @@ final class Container implements ContainerInterface
         unset($this->instances[$id]);
     }
 
-    public function get(string $id)
+    public function get(string $id): mixed
     {
-        if (isset($this->instances[$id])) return $this->instances[$id];
+        if (isset($this->instances[$id])) {
+            return $this->instances[$id];
+        }
         if (!isset($this->factories[$id])) {
             throw new \RuntimeException("Service not found: {$id}");
         }

@@ -1,0 +1,8 @@
+parameters:
+    level: 6
+    paths:
+        - Spider
+        - Private/App
+        - index.php
+    tmpDir: storage/cache/phpstan
+    treatPhpDocTypesAsCertain: false

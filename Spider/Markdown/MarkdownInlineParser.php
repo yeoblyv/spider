@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Markdown;
 
 /**
@@ -10,10 +12,16 @@ namespace Spider\Markdown;
  */
 final class MarkdownInlineParser
 {
-    /** URL schemes permitted in links and images. */
+    /**
+     * URL schemes permitted in links and images.
+     * @var string[]
+     */
     private array $allowedSchemes = ['http', 'https', 'mailto'];
 
-    /** Narrow allow-list of data: URIs, images only. */
+    /**
+     * Narrow allow-list of data: URIs, images only.
+     * @var string[]
+     */
     private array $allowedDataImage = ['data:image/png;', 'data:image/jpeg;', 'data:image/gif;', 'data:image/webp;'];
 
     private function esc(string $s): string
@@ -44,8 +52,12 @@ final class MarkdownInlineParser
                 return $url;
             }
             // Reject scheme-less strings that smuggle in a dangerous scheme.
-            if (stripos($url, 'javascript:') === 0) return null;
-            if (stripos($url, 'data:') === 0) return null;
+            if (stripos($url, 'javascript:') === 0) {
+                return null;
+            }
+            if (stripos($url, 'data:') === 0) {
+                return null;
+            }
             return $url;
         }
 
@@ -56,10 +68,10 @@ final class MarkdownInlineParser
         return $url;
     }
 
-    public function parse($text)
+    public function parse(string $text): string
     {
         // Escape everything first so raw HTML can never pass through.
-        $text = $this->esc((string)$text);
+        $text = $this->esc($text);
 
         // Inline code: `code`
         $text = preg_replace_callback('/`([^`]+)`/u', function ($m) {
@@ -86,7 +98,9 @@ final class MarkdownInlineParser
             $alt   = $this->esc($m[1]);
             $url   = $this->sanitizeUrl(html_entity_decode($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), true);
             $title = isset($m[3]) ? $this->esc($m[3]) : null;
-            if ($url === null) return $alt; // Unsafe URL: fall back to plain alt text.
+            if ($url === null) {
+                return $alt;
+            } // Unsafe URL: fall back to plain alt text.
             return '<img src="' . $this->esc($url) . '" alt="' . $alt . '"' . ($title ? ' title="' . $title . '"' : '') . '>';
         }, $text);
 
@@ -95,7 +109,9 @@ final class MarkdownInlineParser
             $label = $m[1]; // already escaped
             $url   = $this->sanitizeUrl(html_entity_decode($m[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
             $title = isset($m[3]) ? $this->esc($m[3]) : null;
-            if ($url === null) return $label; // Unsafe URL: leave the bare label.
+            if ($url === null) {
+                return $label;
+            } // Unsafe URL: leave the bare label.
             return '<a href="' . $this->esc($url) . '"' . ($title ? ' title="' . $title . '"' : '') . '>' . $label . '</a>';
         }, $text);
 

@@ -1,36 +1,36 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controllers;
 
-use Spider\Mvc\AbstractController;
+use Spider\Database\DB;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
-use Spider\Database\DB;
+use Spider\Mvc\AbstractController;
 
 class SearchController extends AbstractController
 {
     public function index(RequestInterface $req, ResponseInterface $res): void
     {
-        // Получаем GET параметр 'q'
-        $query = $req->getQueryParams()['q'] ?? '';
+        $query = (string)($req->getQueryParams()['q'] ?? '');
         $results = [];
 
-        if (!empty($query)) {
-            // Используем сырой SQL, так как нам нужен оператор OR и LIKE
-            $sql = "SELECT * FROM articles 
-                    WHERE title LIKE ? OR content LIKE ? 
-                    ORDER BY id DESC";
+        if ($query !== '') {
+            // LIKE across two columns needs OR, which the query builder does
+            // not express yet, so this goes through the raw parameterized path.
+            $sql = 'SELECT * FROM articles
+                    WHERE title LIKE ? OR content LIKE ?
+                    ORDER BY id DESC';
 
             $term = '%' . $query . '%';
 
-            // Выполняем запрос и забираем массив
             $results = DB::query($sql, [$term, $term])->fetchAll();
         }
 
-        // Рендерим шаблон search.php, оборачивая его в layouts/main.php
         $this->render('search', [
             'results' => $results,
-            'query'   => $query
+            'query'   => $query,
         ], 'layouts/main');
     }
 }

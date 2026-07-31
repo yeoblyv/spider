@@ -1,4 +1,7 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Spider\Http\Exception;
 
 class HttpException extends \RuntimeException
@@ -7,6 +10,7 @@ class HttpException extends \RuntimeException
     /** @var array<string,string> */
     protected array $headers;
 
+    /** @param array<string,string> $headers */
     public function __construct(int $status, string $message = '', array $headers = [], int $code = 0, ?\Throwable $previous = null)
     {
         parent::__construct($message, $code, $previous);
@@ -14,7 +18,13 @@ class HttpException extends \RuntimeException
         $this->headers = $headers;
     }
 
-    public function getStatusCode(): int { return $this->status; }
+    public function getStatusCode(): int
+    {
+        return $this->status;
+    }
     /** @return array<string,string> */
-    public function getHeaders(): array { return $this->headers; }
+    public function getHeaders(): array
+    {
+        return $this->headers;
+    }
 }

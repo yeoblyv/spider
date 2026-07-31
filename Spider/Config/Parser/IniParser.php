@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Config\Parser;
 
 class IniParser implements ConfigParserInterface
 {
-    public function supports($filePath)
+    public function supports(string $filePath): bool
     {
         return strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) === 'ini';
     }
 
-    public function parse($filePath)
+    /** @return array<string, mixed> */
+    public function parse(string $filePath): array
     {
         if (!file_exists($filePath) || !is_readable($filePath)) {
             throw new \RuntimeException("Cannot read INI file: {$filePath}");

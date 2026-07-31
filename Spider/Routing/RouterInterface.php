@@ -1,11 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Routing;
 
 interface RouterInterface
 {
-    /**
-     * @return Route|null The matching route, or null if none matches.
-     */
-    public function match($method, $path);
+    /** The matching route, or null if none matches. */
+    public function match(string $method, string $path): ?Route;
 }

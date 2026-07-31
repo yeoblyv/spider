@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
+use Spider\Http\Exception\MethodNotAllowedHttpException;
+use Spider\Http\Exception\NotFoundHttpException;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
-use Spider\Routing\Router;
 use Spider\Routing\Dispatcher;
-use Spider\Http\Exception\NotFoundHttpException;
-use Spider\Http\Exception\MethodNotAllowedHttpException;
+use Spider\Routing\Router;
 
 final class RoutingMiddleware implements MiddlewareInterface
 {
@@ -31,9 +33,7 @@ final class RoutingMiddleware implements MiddlewareInterface
             return $res;
         }
 
-        $allowed = method_exists($this->router, 'getAllowedMethods')
-            ? (array)$this->router->getAllowedMethods($path)
-            : [];
+        $allowed = $this->router->getAllowedMethods($path);
 
         if ($allowed) {
             throw new MethodNotAllowedHttpException($allowed);

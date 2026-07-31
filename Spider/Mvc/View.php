@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Mvc;
 
 use Spider\Security\Csrf\TokenManager;
@@ -10,9 +12,10 @@ final class View
 
     public function __construct(string $baseDir)
     {
-        $this->baseDir = rtrim($baseDir, "/\\");
+        $this->baseDir = rtrim($baseDir, '/\\');
     }
 
+    /** @param array<string, mixed> $data */
     public function render(string $template, array $data = []): string
     {
         $file = $this->resolve($template);
@@ -34,7 +37,6 @@ final class View
 
         extract($data, EXTR_SKIP);
         ob_start();
-        /** @var callable $e  @var callable $raw  @var callable $csrf_field */
         include $file;
         return (string)ob_get_clean();
     }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Config;
 
 use Spider\Config\Parser\ConfigParserInterface;
@@ -10,8 +12,8 @@ use Spider\Config\Parser\ConfigParserInterface;
  */
 class FileConfig implements ConfigInterface
 {
-    /** @var array */
-    private $settings = array();
+    /** @var array<string, mixed> */
+    private array $settings = [];
 
     /**
      * @param string[]                $filePaths
@@ -35,7 +37,7 @@ class FileConfig implements ConfigInterface
         }
     }
 
-    public function get($key)
+    public function get(string $key): mixed
     {
         if (!$this->has($key)) {
             throw new \InvalidArgumentException("Config key '{$key}' not found.");
@@ -43,7 +45,7 @@ class FileConfig implements ConfigInterface
         return $this->settings[$key];
     }
 
-    public function has($key)
+    public function has(string $key): bool
     {
         return array_key_exists($key, $this->settings);
     }

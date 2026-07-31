@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Http\Middleware;
 
+use Spider\Http\HttpMethod;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
-use Spider\Http\HttpMethod;
 use Spider\Path\PathProvider;
 use Spider\Util\PathPattern;
 
@@ -20,6 +22,7 @@ final class FrameMiddleware implements MiddlewareInterface
     private array $except;
     private PathProvider $paths;
 
+    /** @param string[] $except */
     public function __construct(PathProvider $paths, bool $enabled = true, int $onlyMethods = HttpMethod::GET, array $except = [])
     {
         $this->paths = $paths;
@@ -36,7 +39,7 @@ final class FrameMiddleware implements MiddlewareInterface
             'POST' => HttpMethod::POST,
             'PUT' => HttpMethod::PUT,
             'DELETE' => HttpMethod::DELETE,
-            'PATCH' => HttpMethod::PATCH
+            'PATCH' => HttpMethod::PATCH,
         ][$method] ?? 0;
 
         $path = rtrim($req->getPath(), '/') ?: '/';
@@ -50,8 +53,12 @@ final class FrameMiddleware implements MiddlewareInterface
         if ($should && !$resp->isFileResponse() && stripos($ctype, 'text/html') === 0) {
             $header = $this->paths->getBasePath('public') . '/header.php';
             $footer = $this->paths->getBasePath('public') . '/footer.php';
-            if (is_readable($header)) $resp->render($header);
-            if (is_readable($footer)) $resp->render($footer);
+            if (is_readable($header)) {
+                $resp->render($header);
+            }
+            if (is_readable($footer)) {
+                $resp->render($footer);
+            }
         }
         return $resp;
     }

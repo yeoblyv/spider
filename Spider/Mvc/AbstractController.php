@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Mvc;
 
 use Spider\Http\RequestInterface;
@@ -10,8 +12,10 @@ abstract class AbstractController implements ControllerInterface
     protected RequestInterface $request;
     protected ResponseInterface $response;
     protected View $view;
+    /** @var array<string, string|null> */
     protected array $params = [];
 
+    /** @param array<string, string|null> $routeParams */
     public function __init(RequestInterface $req, ResponseInterface $res, View $view, array $routeParams = []): void
     {
         $this->request  = $req;
@@ -20,7 +24,11 @@ abstract class AbstractController implements ControllerInterface
         $this->params   = $routeParams;
     }
 
-    /** Render a template, optionally wrapping it in a layout via the $content variable. */
+    /**
+     * Render a template, optionally wrapping it in a layout via the $content variable.
+     *
+     * @param array<string, mixed> $data
+     */
     protected function render(string $template, array $data = [], ?string $layout = null): ResponseInterface
     {
         $html = $this->view->render($template, $data);
@@ -32,12 +40,12 @@ abstract class AbstractController implements ControllerInterface
     }
 
     /** Write a JSON response. */
-    protected function json($data, int $status = 200): ResponseInterface
+    protected function json(mixed $data, int $status = 200): ResponseInterface
     {
         $this->response
             ->setStatus($status)
             ->setHeader('Content-Type', 'application/json; charset=utf-8')
-            ->write(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            ->write(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: 'null');
         return $this->response;
     }
 

@@ -1,20 +1,27 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Spider\Markdown;
 
 class MarkdownParagraphBlockParser implements MarkdownBlockParserInterface
 {
-    private $inline;
+    private MarkdownInlineParser $inline;
     public function __construct(MarkdownInlineParser $inline)
     {
         $this->inline = $inline;
     }
 
-    public function match($line)
+    public function match(string $line): bool
     {
         return trim($line) !== '';
     }
 
-    public function parse(array $lines, $startLine)
+    /**
+     * @param string[] $lines
+     * @return array{0: string|null, 1: int}
+     */
+    public function parse(array $lines, int $startLine): array
     {
         $block = [];
         $i = $startLine;

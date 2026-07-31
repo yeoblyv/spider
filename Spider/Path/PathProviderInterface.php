@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Spider\Path;
 
 /**
@@ -11,20 +13,16 @@ interface PathProviderInterface
      * @param string $key  Path identifier, e.g. 'config', 'plugins'.
      * @param string $path Absolute directory path.
      */
-    public function setBasePath($key, $path);
+    public function setBasePath(string $key, string $path): void;
 
-    /**
-     * @return string
-     * @throws \InvalidArgumentException When the key is not registered.
-     */
-    public function getBasePath($key);
+    /** @throws \InvalidArgumentException When the key is not registered. */
+    public function getBasePath(string $key): string;
 
     /**
      * Build a full path to a file inside a registered base directory.
      *
      * @param string $fileName Relative path or file name.
-     * @return string
      * @throws \InvalidArgumentException When the key is not registered.
      */
-    public function getFilePath($key, $fileName);
+    public function getFilePath(string $key, string $fileName): string;
 }
