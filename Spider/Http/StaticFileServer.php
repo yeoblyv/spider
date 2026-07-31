@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Spider\Http;
 
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Spider\Clock\SystemClock;
 use Spider\Http\Exception\ForbiddenHttpException;
 use Spider\Http\Factory\StreamFactory;
 use Spider\Http\Message\Response;
@@ -55,6 +57,12 @@ final class StaticFileServer implements StaticFileServerInterface
     private array $indexFiles = ['index.html', 'index.htm', 'index.md'];
     /** @var string[] */
     private array $noExtTry   = ['html', 'htm', 'md'];
+    private ClockInterface $clock;
+
+    public function __construct(?ClockInterface $clock = null)
+    {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     public function serve(string $baseDir, ServerRequestInterface $request): ?ResponseInterface
     {
@@ -101,7 +109,7 @@ final class StaticFileServer implements StaticFileServerInterface
             throw new ForbiddenHttpException('403 Forbidden: file type is not allowed');
         }
 
-        $mtime = filemtime($abs) ?: time();
+        $mtime = filemtime($abs) ?: $this->clock->now()->getTimestamp();
         $size  = filesize($abs) ?: 0;
         $etag  = 'W/"' . dechex($mtime) . '-' . dechex($size) . '"';
         $lastModified = gmdate('D, d M Y H:i:s', $mtime) . ' GMT';

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Spider\Log;
 
+use Psr\Clock\ClockInterface;
 use Psr\Log\InvalidArgumentException;
 use Psr\Log\LogLevel;
+use Spider\Clock\SystemClock;
 
 final class FileLogger extends AbstractLogger
 {
     private string $dir;
     private string $channel;
     private string $minLevel;
+    private ClockInterface $clock;
 
     /** @var array<string,int> */
     private array $order = [
@@ -25,11 +28,16 @@ final class FileLogger extends AbstractLogger
         LogLevel::DEBUG => 7,
     ];
 
-    public function __construct(string $directory, string $channel = 'app', string $minLevel = LogLevel::DEBUG)
-    {
+    public function __construct(
+        string $directory,
+        string $channel = 'app',
+        string $minLevel = LogLevel::DEBUG,
+        ?ClockInterface $clock = null
+    ) {
         $this->dir = rtrim($directory, DIRECTORY_SEPARATOR);
         $this->channel = $channel;
         $this->minLevel = $minLevel;
+        $this->clock = $clock ?? new SystemClock();
         if (!is_dir($this->dir)) {
             @mkdir($this->dir, 0775, true);
         }
@@ -50,7 +58,7 @@ final class FileLogger extends AbstractLogger
             return;
         }
 
-        $date = new \DateTimeImmutable('now');
+        $date = $this->clock->now();
 
         $line = sprintf(
             "[%s] %s.%s: %s %s\n",

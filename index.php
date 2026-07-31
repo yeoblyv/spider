@@ -5,8 +5,10 @@ declare(strict_types=1);
 require __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\SearchController;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use Spider\Clock\SystemClock;
 use Spider\Config\EnvLoader;
 use Spider\Config\FileConfig;
 use Spider\Config\Parser\IniParser;
@@ -46,6 +48,8 @@ $logLevel = EnvLoader::get('LOG_LEVEL', $appEnv === 'prod' ? LogLevel::WARNING :
 
 $di = new Container();
 
+$di->set(ClockInterface::class, fn () => new SystemClock());
+
 $di->set(PathProvider::class, function () {
     $p = new PathProvider();
     $p->setBasePath('public', __DIR__ . '/Public');
@@ -66,7 +70,9 @@ $di->set(LoggerInterface::class, function ($c) use ($appEnv, $logLevel) {
     /** @var \Spider\Path\PathProvider $paths */
     $paths = $c->get(PathProvider::class);
     $logDir = $paths->getBasePath('private') . '/Logs';
-    return new FileLogger($logDir, "{$appEnv}.spider", $logLevel);
+    /** @var \Psr\Clock\ClockInterface $clock */
+    $clock = $c->get(ClockInterface::class);
+    return new FileLogger($logDir, "{$appEnv}.spider", $logLevel, $clock);
 });
 
 $di->set(DatabaseInterface::class, function ($c) {
@@ -89,7 +95,7 @@ $di->set(DatabaseInterface::class, function ($c) {
     );
 });
 
-$di->set(StaticFileServer::class, fn () => new StaticFileServer());
+$di->set(StaticFileServer::class, fn ($c) => new StaticFileServer($c->get(ClockInterface::class)));
 
 $di->set(RouteCollection::class, function ($c) {
     /** @var \Spider\Path\PathProvider $paths */

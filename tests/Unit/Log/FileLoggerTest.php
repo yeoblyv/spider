@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\InvalidArgumentException;
 use Psr\Log\LogLevel;
 use Spider\Log\FileLogger;
+use Tests\Fixtures\Clock\FixedClock;
 
 final class FileLoggerTest extends TestCase
 {
@@ -56,6 +57,18 @@ final class FileLoggerTest extends TestCase
 
         self::assertStringNotContainsString('should not appear', $contents);
         self::assertStringContainsString('should appear', $contents);
+    }
+
+    public function test_it_timestamps_lines_and_names_the_file_using_the_injected_clock(): void
+    {
+        $clock = new FixedClock(new \DateTimeImmutable('2026-03-04T05:06:07+00:00'));
+        $logger = new FileLogger($this->dir, 'test', LogLevel::DEBUG, $clock);
+
+        $logger->info('message');
+
+        $file = $this->dir . DIRECTORY_SEPARATOR . 'test-2026-03-04.log';
+        self::assertFileExists($file);
+        self::assertStringContainsString('[2026-03-04 05:06:07]', (string)file_get_contents($file));
     }
 
     public function test_it_throws_for_an_unrecognized_level(): void

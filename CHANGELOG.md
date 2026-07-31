@@ -26,6 +26,7 @@ for the ordered path to release.
 - The middleware pipeline is now PSR-15 (`Psr\Http\Server\MiddlewareInterface`), run by `Spider\Http\Middleware\MiddlewareQueue`.
 - Routes support per-route and per-group middleware and prefix grouping via `RouteCollection::group()` — the basis for API versioning (e.g. a `/api/v1` group).
 - `Spider\Database\Identifier` and `Spider\Database\ComparisonOperator`: allow-listed SQL identifiers and comparison operators for the query builder.
+- `Spider\Clock\SystemClock` implements PSR-20; injected into `FileLogger` and `StaticFileServer` (the two places the framework core reads the current time) in place of `new \DateTimeImmutable('now')`/`time()`, so both are deterministically testable.
 
 ### Changed
 - Framework core comments cleaned and standardized for an open-source release.
