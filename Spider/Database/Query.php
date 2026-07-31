@@ -7,9 +7,11 @@ namespace Spider\Database;
 /**
  * Fluent query builder.
  *
- * Values are always bound as parameters. Identifiers (table, column, operator,
- * order direction) are interpolated verbatim and are NOT escaped — callers must
- * never pass unvalidated user input as an identifier.
+ * Values are always bound as parameters. Identifiers (table, column) are
+ * validated against an allow-list and quoted via {@see Identifier::quote()};
+ * the where() operator is validated against {@see ComparisonOperator}. No
+ * caller-supplied string reaches SQL without validation (closes audit
+ * finding F-06).
  */
 class Query
 {
@@ -17,8 +19,6 @@ class Query
     protected string $table;
     /** @var string[] */
     protected array $where = [];
-    /** @var array<int|string, mixed> */
-    protected array $params = [];
     /** @var mixed[] */
     protected array $bindings = [];
     protected string $select = '*';
@@ -32,33 +32,71 @@ class Query
         $this->db = $db;
     }
 
+    /** @throws \InvalidArgumentException When $table is not a valid identifier. */
     public function table(string $table): self
     {
-        $this->table = $table;
+        $this->table = Identifier::quote($table);
         return $this;
     }
 
+    /**
+     * Column list to select. Accepts "*" or a comma-separated list of
+     * identifiers; expressions (aliases, aggregates) are not supported yet.
+     *
+     * @throws \InvalidArgumentException When a column is not a valid identifier.
+     */
     public function select(string $fields): self
     {
-        $this->select = $fields;
+        $this->select = $fields === '*' ? '*' : implode(', ', array_map(
+            static fn (string $f): string => Identifier::quote(trim($f)),
+            explode(',', $fields)
+        ));
         return $this;
     }
 
-    public function where(string $column, string $operator, mixed $value = null): self
+    /**
+     * Two call forms: where($column, $value) shorthand for equality, or
+     * where($column, $operator, $value) with an explicit operator. The forms
+     * are told apart by argument count, not by whether $value is null, so
+     * where($column, 'IS', null) is unambiguous.
+     *
+     * @param mixed $operator The comparison operator (3-arg form) or the
+     *                        equality value (2-arg shorthand form).
+     * @throws \InvalidArgumentException When $column is not a valid identifier,
+     *                                    the 2-arg form's operator position is
+     *                                    used, or $operator is not in {@see ComparisonOperator}.
+     */
+    public function where(string $column, mixed $operator, mixed $value = null): self
     {
-        if ($value === null) {
+        if (func_num_args() === 2) {
             $value = $operator;
-            $operator = '=';
+            $operator = ComparisonOperator::Equal->value;
+        } elseif (!is_string($operator)) {
+            throw new \InvalidArgumentException('Comparison operator must be a string.');
         }
 
-        $this->where[] = "$column $operator ?";
+        $op = ComparisonOperator::tryFrom(strtoupper($operator));
+        if ($op === null) {
+            throw new \InvalidArgumentException("Unsupported comparison operator: \"{$operator}\"");
+        }
+
+        $this->where[] = Identifier::quote($column) . ' ' . $op->value . ' ?';
         $this->bindings[] = $value;
         return $this;
     }
 
+    /**
+     * @throws \InvalidArgumentException When $column is not a valid identifier
+     *                                    or $direction is not "ASC"/"DESC".
+     */
     public function orderBy(string $column, string $direction = 'ASC'): self
     {
-        $this->orderBy[] = "$column $direction";
+        $direction = strtoupper($direction);
+        if ($direction !== 'ASC' && $direction !== 'DESC') {
+            throw new \InvalidArgumentException("Unsupported sort direction: \"{$direction}\"");
+        }
+
+        $this->orderBy[] = Identifier::quote($column) . ' ' . $direction;
         return $this;
     }
 
@@ -93,10 +131,13 @@ class Query
         return $result[0] ?? null;
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     * @throws \InvalidArgumentException When a key of $data is not a valid identifier.
+     */
     public function insert(array $data): string
     {
-        $keys = array_keys($data);
+        $keys = array_map(Identifier::quote(...), array_keys($data));
         $fields = implode(', ', $keys);
         $placeholders = implode(', ', array_fill(0, count($keys), '?'));
 
@@ -106,13 +147,16 @@ class Query
         return $this->db->lastInsertId();
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     * @throws \InvalidArgumentException When a key of $data is not a valid identifier.
+     */
     public function update(array $data): int
     {
         $set = [];
         $values = [];
         foreach ($data as $key => $value) {
-            $set[] = "$key = ?";
+            $set[] = Identifier::quote($key) . ' = ?';
             $values[] = $value;
         }
         // SET bindings must precede WHERE bindings to match placeholder order.
