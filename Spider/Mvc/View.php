@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Spider\Mvc;
 
+use Spider\Security\Csp\Nonce;
 use Spider\Security\Csrf\TokenManager;
 
 final class View
 {
     private string $baseDir;
+    private Nonce $nonce;
 
-    public function __construct(string $baseDir)
+    public function __construct(string $baseDir, Nonce $nonce)
     {
         $this->baseDir = rtrim($baseDir, '/\\');
+        $this->nonce = $nonce;
     }
 
     /** @param array<string, mixed> $data */
@@ -34,6 +37,9 @@ final class View
             return '<input type="hidden" name="_csrf" value="' .
                 htmlspecialchars($token, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
         };
+        // Matches the value SecurityHeadersMiddleware put in the CSP header,
+        // because both resolve the same request-scoped Nonce instance.
+        $nonce = $this->nonce->get();
 
         extract($data, EXTR_SKIP);
         ob_start();

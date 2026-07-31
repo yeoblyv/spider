@@ -46,6 +46,7 @@ final class SafePathTest extends TestCase
         self::assertNull(SafePath::resolveInside($this->base, $requestPath));
     }
 
+    /** @return iterable<string, array{0: string}> */
     public static function traversalAttempts(): iterable
     {
         yield 'simple traversal' => ['/../secret.txt'];

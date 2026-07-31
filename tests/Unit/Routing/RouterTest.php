@@ -41,6 +41,7 @@ final class RouterTest extends TestCase
         self::assertSame(['GET', 'POST'], $router->getAllowedMethods('/users'));
     }
 
+    /** @return iterable<string, array{0: string}> */
     public static function methodMismatchCases(): iterable
     {
         yield 'PUT' => ['PUT'];

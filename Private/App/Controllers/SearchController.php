@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use Spider\Database\DB;
+use Spider\Database\DatabaseInterface;
 use Spider\Http\RequestInterface;
 use Spider\Http\ResponseInterface;
 use Spider\Mvc\AbstractController;
 
 class SearchController extends AbstractController
 {
+    public function __construct(private readonly DatabaseInterface $db)
+    {
+    }
+
     public function index(RequestInterface $req, ResponseInterface $res): void
     {
         $query = (string)($req->getQueryParams()['q'] ?? '');
@@ -25,7 +29,7 @@ class SearchController extends AbstractController
 
             $term = '%' . $query . '%';
 
-            $results = DB::query($sql, [$term, $term])->fetchAll();
+            $results = $this->db->query($sql, [$term, $term])->fetchAll();
         }
 
         $this->render('search', [

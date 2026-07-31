@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /** @var callable $e */
 /** @var callable $raw */
-$nonce = \Spider\Security\Csp\Nonce::get();
+/** @var string $nonce */
 ?>
 <!doctype html>
 <html lang="en">

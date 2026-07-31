@@ -4,5 +4,6 @@ parameters:
         - Spider
         - Private/App
         - index.php
+        - tests
     tmpDir: storage/cache/phpstan
     treatPhpDocTypesAsCertain: false

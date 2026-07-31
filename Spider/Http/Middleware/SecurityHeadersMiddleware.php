@@ -14,13 +14,16 @@ use Spider\Security\Csp\Nonce;
  */
 final class SecurityHeadersMiddleware implements MiddlewareInterface
 {
+    private Nonce $nonce;
     private bool $enableCsp;
     private string $csp;
 
     public function __construct(
+        Nonce $nonce,
         bool $enableCsp = true,
         string $csp = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; frame-ancestors 'self'"
     ) {
+        $this->nonce = $nonce;
         $this->enableCsp = $enableCsp;
         $this->csp = $csp;
     }
@@ -28,7 +31,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
     public function handle(RequestInterface $request, ResponseInterface $response, callable $next): ResponseInterface
     {
         // Generate the nonce before downstream template rendering so views can emit it.
-        $nonce = Nonce::get();
+        $nonce = $this->nonce->get();
 
         $resp = $next($request, $response);
 

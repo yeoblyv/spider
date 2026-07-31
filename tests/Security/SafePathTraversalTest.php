@@ -46,6 +46,7 @@ final class SafePathTraversalTest extends TestCase
         self::assertNull(SafePath::resolveInside($this->base, $payload));
     }
 
+    /** @return iterable<string, array{0: string}> */
     public static function traversalPayloads(): iterable
     {
         yield 'parent segment' => ['/../outside.txt'];
