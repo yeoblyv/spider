@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Security\Token;
+
+use PHPUnit\Framework\TestCase;
+use Spider\Security\Crypto\Crypto;
+use Spider\Security\Crypto\KeyRing;
+use Spider\Security\Token\TokenKind;
+use Spider\Security\Token\TokenReuseException;
+use Spider\Security\Token\TokenService;
+use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Security\Auth\TestIdentity;
+use Tests\Fixtures\Security\Token\InMemoryTokenRepository;
+
+final class TokenServiceTest extends TestCase
+{
+    private InMemoryTokenRepository $repository;
+    private Crypto $crypto;
+
+    protected function setUp(): void
+    {
+        $this->repository = new InMemoryTokenRepository();
+        $this->crypto = new Crypto(new KeyRing([1 => str_repeat('k', 32)], 1));
+    }
+
+    private function service(?\DateTimeImmutable $now = null): TokenService
+    {
+        return new TokenService($this->repository, $this->crypto, new FixedClock($now));
+    }
+
+    public function test_a_freshly_issued_token_resolves_to_matching_claims(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity('42'), scopes: ['posts:write']);
+
+        $claims = $this->service()->resolve($issued->plaintext);
+
+        self::assertNotNull($claims);
+        self::assertSame('42', $claims->subjectId);
+        self::assertSame(['posts:write'], $claims->scopes);
+        self::assertSame(TokenKind::Access, $claims->kind);
+    }
+
+    public function test_the_plaintext_has_at_least_256_bits_of_entropy(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity());
+
+        $decoded = base64_decode(strtr($issued->plaintext, '-_', '+/'), true);
+
+        self::assertNotFalse($decoded);
+        self::assertGreaterThanOrEqual(32, strlen($decoded));
+    }
+
+    public function test_a_bogus_token_does_not_resolve(): void
+    {
+        self::assertNull($this->service()->resolve('not-a-real-token'));
+    }
+
+    public function test_an_expired_token_does_not_resolve(): void
+    {
+        $start = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $issued = $this->service($start)->issue(new TestIdentity(), ttl: 60);
+
+        $later = $start->modify('+61 seconds');
+        self::assertNull($this->service($later)->resolve($issued->plaintext));
+    }
+
+    public function test_a_revoked_token_does_not_resolve(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity());
+        $this->service()->revoke($issued->id);
+
+        self::assertNull($this->service()->resolve($issued->plaintext));
+    }
+
+    public function test_revoking_a_family_invalidates_every_token_in_it(): void
+    {
+        $identity = new TestIdentity();
+        $issued = $this->service()->issue($identity, kind: TokenKind::Refresh);
+        $rotated = $this->service()->rotate($issued->plaintext);
+
+        $this->service()->revokeFamily($issued->family);
+
+        self::assertNull($this->service()->resolve($rotated->plaintext));
+    }
+
+    public function test_rotating_a_refresh_token_issues_a_new_one_in_the_same_family(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity(), scopes: ['a'], kind: TokenKind::Refresh);
+
+        $rotated = $this->service()->rotate($issued->plaintext);
+
+        self::assertSame($issued->family, $rotated->family);
+        self::assertNotSame($issued->plaintext, $rotated->plaintext);
+        self::assertSame(['a'], $rotated->scopes);
+        self::assertSame(TokenKind::Refresh, $rotated->kind);
+    }
+
+    public function test_a_rotated_token_no_longer_resolves(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity(), kind: TokenKind::Refresh);
+        $this->service()->rotate($issued->plaintext);
+
+        self::assertNull($this->service()->resolve($issued->plaintext));
+    }
+
+    public function test_presenting_an_already_rotated_token_again_throws_and_revokes_the_family(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity(), kind: TokenKind::Refresh);
+        $rotated = $this->service()->rotate($issued->plaintext);
+
+        try {
+            $this->service()->rotate($issued->plaintext);
+            self::fail('Expected TokenReuseException.');
+        } catch (TokenReuseException) {
+            // Expected — assertion is that the family below is now dead.
+        }
+
+        self::assertNull($this->service()->resolve($rotated->plaintext));
+    }
+
+    public function test_rotating_an_access_token_is_rejected(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity(), kind: TokenKind::Access);
+
+        $this->expectException(\RuntimeException::class);
+        $this->service()->rotate($issued->plaintext);
+    }
+
+    public function test_rotating_an_expired_refresh_token_is_rejected(): void
+    {
+        $start = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $issued = $this->service($start)->issue(new TestIdentity(), ttl: 60, kind: TokenKind::Refresh);
+
+        $later = $start->modify('+61 seconds');
+        $this->expectException(\RuntimeException::class);
+        $this->service($later)->rotate($issued->plaintext);
+    }
+
+    public function test_rotating_a_bogus_token_is_rejected(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->service()->rotate('not-a-real-token');
+    }
+}
