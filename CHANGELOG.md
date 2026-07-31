@@ -33,6 +33,14 @@ for the ordered path to release.
 - A migration system: `Spider\Database\Migration\{MigrationInterface,MigrationRegistry,MigrationRunner,MigrationStatus}`. A migration file returns a `MigrationInterface` instance directly (an anonymous class), discovered from one or more registered paths and applied/rolled back inside a transaction, tracked in a `migrations` table.
 - Database seeding: `Spider\Database\Seeding\{SeederInterface,SeederRegistry,SeederRunner}`, each seeder running inside its own transaction.
 - `Query` gains `join()`/`leftJoin()`/`rightJoin()` (identifier- and operator-validated, like `where()`), `offset()` (the property existed but had no setter and was never applied to the generated SQL — now wired in), aggregates (`count()`/`sum()`/`avg()`/`min()`/`max()`), and `paginate()` returning a `Paginator` value object.
+- `Spider\Security\Crypto\{Crypto,KeyRing}`: a libsodium-backed facade over encrypt/decrypt (XChaCha20-Poly1305 AEAD), sign/verify (Ed25519), and hmac/hmacVerify (HMAC-SHA-256). Every operation derives a purpose-specific subkey from `KeyRing`'s current root key via HKDF, so one rotatable key per version serves all three purposes; ciphertext and signatures embed their key version so rotation keeps old material readable/verifiable. No custom cryptographic algorithm is used anywhere.
+- `Spider\Security\Password\Argon2PasswordHasher`: argon2id hashing with an application-wide pepper applied via HMAC-SHA-256 before hashing; `needsRehash()` supports transparent upgrade of stored hashes when cost parameters change.
+- `Spider\Security\Token\TokenService`: opaque, ≥256-bit tokens whose plaintext is shown once and never persisted — only their HMAC hash is stored. `resolve()` looks up by hash; `rotate()` implements refresh-token rotation with reuse detection (a single-use refresh token presented a second time revokes its entire family and throws `TokenReuseException`). Storage is behind `TokenRepositoryInterface`; `DatabaseTokenRepository` implements it on the query builder, with its own `tokens` table migration.
+- `Spider\Security\Auth\{SessionGuard,BearerGuard,ApiKeyGuard}` implement `GuardInterface`: password login via the session, and token-based authentication from the `Authorization`/`X-Api-Key` headers (sharing resolve-from-request logic via `AbstractTokenGuard`). `SessionGuard::attempt()` runs a `password_verify()`-shaped check against a fixed dummy hash even for an unknown identifier and throws an identical message either way, so neither timing nor response content leaks account existence; a matching hash with outdated cost parameters is upgraded transparently on login.
+- `Spider\Security\Auth\Throttle\{Throttler,DatabaseThrottleStore}`: exponential-backoff throttling per login identifier and per client IP, database-backed (with its own `login_throttle` table migration) rather than in-process, since PHP-FPM's shared-nothing model (ADR-0001) means per-worker memory would not persist between requests.
+- `Spider\Http\Session\{SessionInterface,NativeSession}`: the one place `$_SESSION`/`session_*()` is touched, following the same seam pattern used for the request and formerly applied to `Nonce`/`DB` (audit finding F-07). `SessionGuard` rotates the session ID on both login and logout (fixation prevention) and enforces idle + absolute timeouts.
+- `Spider\Security\Auth\CredentialStoreInterface`: the storage boundary between Guards and an application's own user model, implemented once per application.
+- `Spider\Security\Authorization\Gate`: the single, deny-by-default authorization enforcement point (docs/auth-toolkit-spec.md §6's "complete mediation") — a resource type with no registered `PolicyInterface` is denied outright. `PolicyInterface::allows()` takes either a resource instance (object-level, anti-BOLA/IDOR) or a class-string (function-level, anti-BFLA) from the same shape. `OwnerPolicy` grants actions only to a resource's own owner, read from the instance itself, never a client-supplied id; `RolePolicy` is the RBAC baseline (ABAC needs no dedicated class — `PolicyInterface` is already general enough for an application's own attribute logic).
 
 ### Changed
 - Framework core comments cleaned and standardized for an open-source release.
@@ -43,6 +51,7 @@ for the ordered path to release.
 - `Spider\Log\LoggerInterface`/`LogLevel` (a hand-rolled PSR-3 lookalike) are gone; every consumer depends on `psr/log` directly.
 - Controllers now return `Psr\Http\Message\ResponseInterface` from their action methods instead of mutating a passed-in response; `AbstractController::render()`/`json()`/`redirect()` build and return a new response.
 - The static `Spider\Database\DB` facade and the `$GLOBALS`-backed `Nonce` are gone; both are container-managed, request-scoped services now (closes audit finding F-07).
+- `AuthEnforceMiddleware` now depends on `Spider\Security\Auth\GuardInterface` instead of the removed `AuthInterface`.
 
 ### Fixed
 - `SafePath::resolveInside()` now rejects an embedded null byte reliably: `parse_url()` silently rewrites `\0` to `_`, which made the previous check (run on its output) unreachable.
@@ -62,10 +71,12 @@ for the ordered path to release.
 - `SafePath` null-byte bypass (see Fixed) closed, with a permanent regression test under `tests/Security/`.
 - SQL identifiers (table/column names) and `where()` operators in the query builder are now allow-listed rather than interpolated verbatim (closes audit finding F-06); regression tests under `tests/Security/`.
 - PSR-7 header names/values are validated against RFC 7230 token syntax and embedded CR/LF/NUL on every write — a header-injection (request/response-splitting) control, not just formatting.
+- Auth foundations (docs/auth-toolkit-spec.md phases A1–A4): passwords are argon2id + pepper, never reversible; tokens are opaque and stored only as an HMAC hash, never their plaintext. A full dump of the `tokens`/`login_throttle` tables yields no usable credential — see the Added section above for `Crypto`, `PasswordHasher`, `TokenService`, Guards, throttling, and the `Gate`/`Policy` authorization layer.
 
 ### Removed
 - `AGENTS.md`, and every citation of it across `docs/`, `README.md`, and `CONTRIBUTING.md`; the practical conventions it stated for contributors (strict typing, PSR-12, PHPDoc, tests) are now stated inline where they were previously linked.
 - The unused, write-only `Route::$paramRegex` property.
+- `Spider\Security\{AuthInterface,SessionAuth}`, a pre-PSR-7 placeholder that read `$_SESSION` directly with no throttling, timeout, or fixation handling; superseded by `Spider\Security\Auth\{GuardInterface,SessionGuard}`.
 
 ---
 
