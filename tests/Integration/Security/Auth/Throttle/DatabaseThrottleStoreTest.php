@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Security\Auth\Throttle;
+
+use PHPUnit\Framework\TestCase;
+use Spider\Database\Migration\MigrationRegistry;
+use Spider\Database\Migration\MigrationRunner;
+use Spider\Security\Auth\Throttle\DatabaseThrottleStore;
+use Tests\Fixtures\Database\SqliteDatabase;
+
+final class DatabaseThrottleStoreTest extends TestCase
+{
+    private SqliteDatabase $db;
+    private DatabaseThrottleStore $store;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteDatabase();
+
+        $registry = new MigrationRegistry();
+        $registry->addPath(__DIR__ . '/../../../../../Spider/Security/Auth/Throttle/Migrations');
+        (new MigrationRunner($this->db, $registry))->up();
+
+        $this->store = new DatabaseThrottleStore($this->db);
+    }
+
+    public function test_an_unknown_key_returns_null(): void
+    {
+        self::assertNull($this->store->get('k'));
+    }
+
+    public function test_increment_creates_and_then_updates_state(): void
+    {
+        $when = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+
+        $this->store->increment('k', $when);
+        $state = $this->store->increment('k', $when->modify('+1 second'));
+
+        self::assertSame(2, $state->attempts);
+        self::assertSame($when->modify('+1 second')->getTimestamp(), $state->lastAttemptAt->getTimestamp());
+    }
+
+    public function test_get_reflects_the_persisted_state(): void
+    {
+        $when = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $this->store->increment('k', $when);
+
+        $state = $this->store->get('k');
+
+        self::assertNotNull($state);
+        self::assertSame(1, $state->attempts);
+        self::assertSame($when->getTimestamp(), $state->lastAttemptAt->getTimestamp());
+    }
+
+    public function test_clear_removes_the_state(): void
+    {
+        $this->store->increment('k', new \DateTimeImmutable());
+
+        $this->store->clear('k');
+
+        self::assertNull($this->store->get('k'));
+    }
+
+    public function test_different_keys_are_tracked_independently(): void
+    {
+        $when = new \DateTimeImmutable();
+        $this->store->increment('a', $when);
+        $this->store->increment('b', $when);
+        $this->store->increment('b', $when);
+
+        self::assertSame(1, $this->store->get('a')->attempts);
+        self::assertSame(2, $this->store->get('b')->attempts);
+    }
+}

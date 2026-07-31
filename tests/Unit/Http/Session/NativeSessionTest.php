@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Http\Session;
+
+use PHPUnit\Framework\TestCase;
+use Spider\Http\Session\NativeSession;
+
+final class NativeSessionTest extends TestCase
+{
+    protected function tearDown(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+        session_write_close();
+    }
+
+    public function test_set_and_get_round_trip(): void
+    {
+        $session = new NativeSession();
+
+        $session->set('key', 'value');
+
+        self::assertSame('value', $session->get('key'));
+    }
+
+    public function test_get_returns_the_default_for_a_missing_key(): void
+    {
+        $session = new NativeSession();
+
+        self::assertSame('fallback', $session->get('missing', 'fallback'));
+    }
+
+    public function test_has_reflects_presence(): void
+    {
+        $session = new NativeSession();
+
+        self::assertFalse($session->has('key'));
+        $session->set('key', 'value');
+        self::assertTrue($session->has('key'));
+    }
+
+    public function test_remove_clears_a_key(): void
+    {
+        $session = new NativeSession();
+        $session->set('key', 'value');
+
+        $session->remove('key');
+
+        self::assertFalse($session->has('key'));
+    }
+
+    public function test_regenerate_keeps_data_but_changes_the_session_id(): void
+    {
+        $session = new NativeSession();
+        $session->set('key', 'value');
+        $before = session_id();
+
+        $session->regenerate();
+
+        self::assertNotSame($before, session_id());
+        self::assertSame('value', $session->get('key'));
+    }
+
+    public function test_destroy_clears_all_data(): void
+    {
+        $session = new NativeSession();
+        $session->set('key', 'value');
+
+        $session->destroy();
+
+        self::assertFalse($session->has('key'));
+    }
+}

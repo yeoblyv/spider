@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Security\Auth;
+
+use PHPUnit\Framework\TestCase;
+use Spider\Security\Auth\AuthenticationException;
+use Spider\Security\Auth\SessionGuard;
+use Spider\Security\Auth\Throttle\Throttler;
+use Spider\Security\Password\Argon2PasswordHasher;
+use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Http\Session\InMemorySession;
+use Tests\Fixtures\Security\Auth\InMemoryCredentialStore;
+use Tests\Fixtures\Security\Auth\TestIdentity;
+use Tests\Fixtures\Security\Auth\Throttle\InMemoryThrottleStore;
+
+final class SessionGuardTest extends TestCase
+{
+    private const FAST_ARGON2 = ['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1];
+
+    private InMemorySession $session;
+    private InMemoryCredentialStore $credentials;
+    private Argon2PasswordHasher $passwords;
+    private InMemoryThrottleStore $throttleStore;
+    private \DateTimeImmutable $now;
+
+    protected function setUp(): void
+    {
+        $this->session = new InMemorySession();
+        $this->credentials = new InMemoryCredentialStore();
+        $this->passwords = new Argon2PasswordHasher('pepper', self::FAST_ARGON2);
+        $this->throttleStore = new InMemoryThrottleStore();
+        $this->now = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+
+        $this->credentials->register('alice@example.com', new TestIdentity('1'), $this->passwords->hash('correct-password'));
+    }
+
+    private function guard(
+        ?\DateTimeImmutable $now = null,
+        int $idleTimeoutSeconds = 1800,
+        int $absoluteTimeoutSeconds = 43200,
+        string $clientIp = '203.0.113.1',
+    ): SessionGuard {
+        $clock = new FixedClock($now ?? $this->now);
+        return new SessionGuard(
+            $this->session,
+            $this->credentials,
+            $this->passwords,
+            new Throttler($this->throttleStore, $clock),
+            $clock,
+            $clientIp,
+            $idleTimeoutSeconds,
+            $absoluteTimeoutSeconds,
+        );
+    }
+
+    public function test_a_correct_login_returns_the_identity_and_marks_the_guard_checked(): void
+    {
+        $guard = $this->guard();
+
+        $identity = $guard->attempt('alice@example.com', 'correct-password');
+
+        self::assertSame('1', $identity->id());
+        self::assertTrue($guard->check());
+    }
+
+    public function test_login_rotates_the_session_id(): void
+    {
+        $this->guard()->attempt('alice@example.com', 'correct-password');
+
+        self::assertSame(1, $this->session->regenerations());
+    }
+
+    public function test_a_wrong_password_throws_and_does_not_authenticate(): void
+    {
+        $guard = $this->guard();
+
+        try {
+            $guard->attempt('alice@example.com', 'wrong-password');
+            self::fail('Expected AuthenticationException.');
+        } catch (AuthenticationException) {
+            // Expected.
+        }
+
+        self::assertFalse($guard->check());
+    }
+
+    public function test_an_unknown_identifier_throws_the_same_message_as_a_wrong_password(): void
+    {
+        $unknownMessage = null;
+        $wrongPasswordMessage = null;
+
+        try {
+            $this->guard()->attempt('nobody@example.com', 'whatever');
+        } catch (AuthenticationException $e) {
+            $unknownMessage = $e->getMessage();
+        }
+
+        try {
+            $this->guard()->attempt('alice@example.com', 'wrong-password');
+        } catch (AuthenticationException $e) {
+            $wrongPasswordMessage = $e->getMessage();
+        }
+
+        self::assertNotNull($unknownMessage);
+        self::assertSame($wrongPasswordMessage, $unknownMessage);
+    }
+
+    public function test_repeated_failures_past_the_free_budget_lock_out_the_identifier(): void
+    {
+        for ($i = 0; $i < 4; $i++) {
+            try {
+                $this->guard()->attempt('alice@example.com', 'wrong-password');
+            } catch (AuthenticationException) {
+            }
+        }
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('Too many attempts. Try again later.');
+        $this->guard()->attempt('alice@example.com', 'correct-password');
+    }
+
+    public function test_a_successful_login_clears_prior_throttle_state(): void
+    {
+        for ($i = 0; $i < 2; $i++) {
+            try {
+                $this->guard()->attempt('alice@example.com', 'wrong-password');
+            } catch (AuthenticationException) {
+            }
+        }
+
+        $identity = $this->guard()->attempt('alice@example.com', 'correct-password');
+
+        self::assertSame('1', $identity->id());
+    }
+
+    public function test_check_is_false_before_any_login(): void
+    {
+        self::assertFalse($this->guard()->check());
+    }
+
+    public function test_check_is_false_after_the_idle_timeout_elapses(): void
+    {
+        $this->guard($this->now, idleTimeoutSeconds: 60)->attempt('alice@example.com', 'correct-password');
+
+        $later = $this->guard($this->now->modify('+61 seconds'), idleTimeoutSeconds: 60);
+        self::assertFalse($later->check());
+    }
+
+    public function test_check_is_false_after_the_absolute_timeout_elapses_even_with_recent_activity(): void
+    {
+        $this->guard($this->now, absoluteTimeoutSeconds: 100)->attempt('alice@example.com', 'correct-password');
+
+        $later = $this->guard($this->now->modify('+101 seconds'), absoluteTimeoutSeconds: 100);
+        self::assertFalse($later->check());
+    }
+
+    public function test_logout_clears_the_authenticated_state_and_rotates_the_session(): void
+    {
+        $guard = $this->guard();
+        $guard->attempt('alice@example.com', 'correct-password');
+
+        $guard->logout();
+
+        self::assertFalse($guard->check());
+        self::assertSame(2, $this->session->regenerations());
+    }
+
+    public function test_a_needs_rehash_hash_is_transparently_upgraded_on_login(): void
+    {
+        $weakHasher = new Argon2PasswordHasher('pepper', ['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1]);
+        $strongOptions = ['memory_cost' => 2048, 'time_cost' => 2, 'threads' => 1];
+        $this->credentials->register('bob@example.com', new TestIdentity('2'), $weakHasher->hash('bobs-password'));
+
+        $strongHasher = new Argon2PasswordHasher('pepper', $strongOptions);
+        $clock = new FixedClock($this->now);
+        $guard = new SessionGuard(
+            $this->session,
+            $this->credentials,
+            $strongHasher,
+            new Throttler($this->throttleStore, $clock),
+            $clock,
+            '203.0.113.1',
+        );
+
+        $guard->attempt('bob@example.com', 'bobs-password');
+
+        $upgraded = $this->credentials->findByLoginId('bob@example.com');
+        self::assertFalse($strongHasher->needsRehash($upgraded->passwordHash));
+    }
+}

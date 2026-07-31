@@ -9,7 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Spider\Http\Message\Response;
-use Spider\Security\AuthInterface;
+use Spider\Security\Auth\GuardInterface;
 use Spider\Util\PathPattern;
 
 /**
@@ -18,13 +18,13 @@ use Spider\Util\PathPattern;
  */
 final class AuthEnforceMiddleware implements MiddlewareInterface
 {
-    private AuthInterface $auth;
+    private GuardInterface $auth;
     /** @var string[] */
     private array $except;
     private string $redirectTo;
 
     /** @param string[] $except Path patterns that remain public. */
-    public function __construct(AuthInterface $auth, array $except, string $redirectTo = '/login')
+    public function __construct(GuardInterface $auth, array $except, string $redirectTo = '/login')
     {
         $this->auth = $auth;
         $this->except = $except;
