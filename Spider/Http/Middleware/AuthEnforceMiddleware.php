@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Spider\Http\Message\Response;
 use Spider\Security\AuthInterface;
 use Spider\Util\PathPattern;
 
@@ -20,9 +23,7 @@ final class AuthEnforceMiddleware implements MiddlewareInterface
     private array $except;
     private string $redirectTo;
 
-    /**
-     * @param string[] $except Path patterns that remain public.
-     */
+    /** @param string[] $except Path patterns that remain public. */
     public function __construct(AuthInterface $auth, array $except, string $redirectTo = '/login')
     {
         $this->auth = $auth;
@@ -30,13 +31,12 @@ final class AuthEnforceMiddleware implements MiddlewareInterface
         $this->redirectTo = $redirectTo;
     }
 
-    public function handle(RequestInterface $req, ResponseInterface $res, callable $next): ResponseInterface
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $path = rtrim($req->getPath(), '/') ?: '/';
+        $path = rtrim($request->getUri()->getPath(), '/') ?: '/';
         if (!PathPattern::any($this->except, $path) && !$this->auth->check()) {
-            $res->redirect($this->redirectTo, 302);
-            return $res;
+            return (new Response(302))->withHeader('Location', $this->redirectTo);
         }
-        return $next($req, $res);
+        return $handler->handle($request);
     }
 }

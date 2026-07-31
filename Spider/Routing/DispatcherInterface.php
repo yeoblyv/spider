@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Spider\Routing;
 
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 interface DispatcherInterface
 {
-    /**
-     * Invoke the handler for a matched route.
-     */
-    public function dispatch(Route $route, RequestInterface $request, ResponseInterface $response): void;
+    /** Invoke the handler for a matched route and return the response it produces. */
+    public function dispatch(Route $route, ServerRequestInterface $request): ResponseInterface;
 }

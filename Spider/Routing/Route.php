@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Spider\Routing;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Spider\Http\HttpMethod;
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Spider\Http\Message\Response;
+use Spider\Http\Message\Stream;
 
 /**
  * A single route: HTTP methods, path pattern, handler type and target.
@@ -29,6 +32,8 @@ class Route
     private $callback;
     /** @var array<string, string|null> */
     private array $params = [];
+    /** @var MiddlewareInterface[] */
+    private array $middleware = [];
 
     public function __construct(
         int $methods,
@@ -64,8 +69,30 @@ class Route
         return new self($methods, $path, HandlerType::CONTROLLER, $class . '@' . $method);
     }
 
+    /** Attach middleware that runs only around this route, innermost around the final handler. */
+    public function middleware(MiddlewareInterface ...$middleware): self
+    {
+        array_push($this->middleware, ...$middleware);
+        return $this;
+    }
+
+    /** @return MiddlewareInterface[] */
+    public function getMiddleware(): array
+    {
+        return $this->middleware;
+    }
+
+    /** Rebase the route onto a group prefix; called by {@see RouteCollection::group()} only. */
+    public function withPrefix(string $prefix): self
+    {
+        $this->path = rtrim($prefix, '/') . '/' . ltrim($this->path, '/');
+        $this->compilePath();
+        return $this;
+    }
+
     private function compilePath(): void
     {
+        $this->paramNames = [];
         $pattern = preg_replace_callback(
             '/\{([a-zA-Z_][a-zA-Z0-9_]*)(?::([^}]+))?\}/',
             function ($m) {
@@ -155,24 +182,38 @@ class Route
      * Self-dispatch for non-controller handler types. CONTROLLER routes are
      * handled by {@see Dispatcher} and intentionally throw here.
      */
-    public function dispatch(RequestInterface $req, ResponseInterface $res): void
+    public function dispatch(ServerRequestInterface $request): ResponseInterface
     {
         switch ($this->handlerType) {
             case HandlerType::SERVER:
-                $res->render($this->target);
-                break;
+                return $this->renderFile($this->target);
             case HandlerType::REDIRECT:
-                $res->redirect($this->target, $this->status > 0 ? $this->status : 302);
-                break;
+                return (new Response($this->status > 0 ? $this->status : 302))
+                    ->withHeader('Location', $this->target);
             case HandlerType::CALLBACK:
-                if ($this->callback) {
-                    ($this->callback)($req, $res, $this->params);
+                if ($this->callback === null) {
+                    throw new \RuntimeException('CALLBACK route has no callback.');
                 }
-                break;
+                return ($this->callback)($request, $this->params);
             case HandlerType::CONTROLLER:
                 throw new \RuntimeException('CONTROLLER handled by Dispatcher');
             default:
                 throw new \RuntimeException('Unknown handler type');
         }
+    }
+
+    private function renderFile(string $file): ResponseInterface
+    {
+        if (!is_readable($file)) {
+            throw new \RuntimeException("Template not found: {$file}");
+        }
+
+        ob_start();
+        include $file;
+        $html = (string)ob_get_clean();
+
+        return (new Response())
+            ->withHeader('Content-Type', 'text/html; charset=utf-8')
+            ->withBody(Stream::fromString($html));
     }
 }

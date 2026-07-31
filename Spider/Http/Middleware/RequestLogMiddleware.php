@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
 
 /**
  * Logs one line per request with method, path, response size and duration.
@@ -25,31 +27,24 @@ final class RequestLogMiddleware implements MiddlewareInterface
         $this->slowMs = $slowThresholdMs;
     }
 
-    public function handle(RequestInterface $req, ResponseInterface $res, callable $next): ResponseInterface
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $t0 = microtime(true);
-        $method = strtoupper($req->getMethod());
-        $path   = $req->getPath();
+        $method = strtoupper($request->getMethod());
+        $path   = $request->getUri()->getPath();
 
-        $resp = $next($req, $res);
+        $response = $handler->handle($request);
 
         $ms = (int) round((microtime(true) - $t0) * 1000);
 
         $level = LogLevel::INFO;
-        $bodyLen = strlen($resp->getBody());
-        if ($resp->isFileResponse()) {
-            $bodyLen = (int)($resp->getHeader('Content-Length') ?? 0);
-        }
+        $bodyLen = $response->getBody()->getSize() ?? strlen((string)$response->getBody());
 
-        // X-Status-Code is set by ErrorMiddleware; use it to classify severity.
-        $st = $resp->getHeader('X-Status-Code');
-        if ($st !== null) {
-            $code = (int)$st;
-            if ($code >= 500) {
-                $level = LogLevel::ERROR;
-            } elseif ($code >= 400) {
-                $level = LogLevel::WARNING;
-            }
+        $code = $response->getStatusCode();
+        if ($code >= 500) {
+            $level = LogLevel::ERROR;
+        } elseif ($code >= 400) {
+            $level = LogLevel::WARNING;
         }
 
         if ($ms >= $this->slowMs && $level === LogLevel::INFO) {
@@ -62,6 +57,6 @@ final class RequestLogMiddleware implements MiddlewareInterface
             'ms' => $ms,
             'len' => $bodyLen,
         ]);
-        return $resp;
+        return $response;
     }
 }

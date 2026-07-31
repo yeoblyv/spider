@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Spider\Database\DatabaseInterface;
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
 use Spider\Mvc\AbstractController;
 
 class SearchController extends AbstractController
@@ -15,7 +15,7 @@ class SearchController extends AbstractController
     {
     }
 
-    public function index(RequestInterface $req, ResponseInterface $res): void
+    public function index(ServerRequestInterface $req): ResponseInterface
     {
         $query = (string)($req->getQueryParams()['q'] ?? '');
         $results = [];
@@ -32,7 +32,7 @@ class SearchController extends AbstractController
             $results = $this->db->query($sql, [$term, $term])->fetchAll();
         }
 
-        $this->render('search', [
+        return $this->render('search', [
             'results' => $results,
             'query'   => $query,
         ], 'layouts/main');

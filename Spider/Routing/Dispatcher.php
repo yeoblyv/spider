@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Spider\Routing;
 
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Spider\Mvc\ControllerInterface;
 use Spider\Mvc\View;
 use Spider\Security\Csp\Nonce;
@@ -34,40 +34,37 @@ class Dispatcher implements DispatcherInterface
         $this->nonce = $nonce ?? new Nonce();
     }
 
-    public function dispatch(Route $route, RequestInterface $request, ResponseInterface $response): void
+    public function dispatch(Route $route, ServerRequestInterface $request): ResponseInterface
     {
-        switch ($route->getHandlerType()) {
-            case HandlerType::SERVER:
-            case HandlerType::REDIRECT:
-            case HandlerType::CALLBACK:
-                $route->dispatch($request, $response);
-                return;
-
-            case HandlerType::CONTROLLER:
-                $target = $route->getTarget();
-                if (strpos($target, '@') === false) {
-                    throw new \RuntimeException("Bad controller target: {$target}");
-                }
-                list($class, $method) = explode('@', $target, 2);
-                if (!class_exists($class)) {
-                    throw new \RuntimeException("Controller class not found: {$class}");
-                }
-                $controller = $this->controllerFactory
-                    ? call_user_func($this->controllerFactory, $class)
-                    : new $class();
-
-                // Only framework controllers receive the request/response/view context.
-                if ($controller instanceof ControllerInterface) {
-                    $controller->__init($request, $response, new View($this->viewsPath, $this->nonce), $route->getParams());
-                }
-                if (!method_exists($controller, $method)) {
-                    throw new \RuntimeException("Controller method not found: {$class}::{$method}()");
-                }
-                $controller->{$method}($request, $response, $route->getParams());
-                return;
-
-            default:
-                throw new \RuntimeException('Unknown handler type');
+        if ($route->getHandlerType() !== HandlerType::CONTROLLER) {
+            return $route->dispatch($request);
         }
+
+        $target = $route->getTarget();
+        if (strpos($target, '@') === false) {
+            throw new \RuntimeException("Bad controller target: {$target}");
+        }
+        [$class, $method] = explode('@', $target, 2);
+        if (!class_exists($class)) {
+            throw new \RuntimeException("Controller class not found: {$class}");
+        }
+
+        $controller = $this->controllerFactory
+            ? call_user_func($this->controllerFactory, $class)
+            : new $class();
+
+        // Only framework controllers receive the request/view context.
+        if ($controller instanceof ControllerInterface) {
+            $controller->__init($request, new View($this->viewsPath, $this->nonce), $route->getParams());
+        }
+        if (!method_exists($controller, $method)) {
+            throw new \RuntimeException("Controller method not found: {$class}::{$method}()");
+        }
+
+        $response = $controller->{$method}($request, $route->getParams());
+        if (!$response instanceof ResponseInterface) {
+            throw new \RuntimeException("Controller action {$class}::{$method}() must return a ResponseInterface.");
+        }
+        return $response;
     }
 }

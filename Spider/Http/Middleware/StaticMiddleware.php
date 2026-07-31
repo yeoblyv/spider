@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Spider\Http\StaticFileServer;
 use Spider\Path\PathProvider;
 
@@ -20,15 +22,14 @@ final class StaticMiddleware implements MiddlewareInterface
         $this->paths = $paths;
     }
 
-    public function handle(RequestInterface $req, ResponseInterface $res, callable $next): ResponseInterface
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $method = strtoupper($req->getMethod());
-        if ($method === 'GET') {
-            $served = $this->static->serve($this->paths->getBasePath('public'), $req->getPath(), $res);
-            if ($served) {
-                return $res;
+        if (strtoupper($request->getMethod()) === 'GET') {
+            $response = $this->static->serve($this->paths->getBasePath('public'), $request);
+            if ($response !== null) {
+                return $response;
             }
         }
-        return $next($req, $res);
+        return $handler->handle($request);
     }
 }

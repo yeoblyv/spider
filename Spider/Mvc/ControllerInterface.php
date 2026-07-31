@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Spider\Mvc;
 
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 interface ControllerInterface
 {
@@ -14,5 +13,5 @@ interface ControllerInterface
      *
      * @param array<string, string|null> $routeParams
      */
-    public function __init(RequestInterface $req, ResponseInterface $res, View $view, array $routeParams = []): void;
+    public function __init(ServerRequestInterface $req, View $view, array $routeParams = []): void;
 }

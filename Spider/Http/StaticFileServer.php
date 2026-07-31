@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Spider\Http;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Spider\Http\Exception\ForbiddenHttpException;
+use Spider\Http\Factory\StreamFactory;
+use Spider\Http\Message\Response;
 use Spider\Path\SafePath;
 
 /**
@@ -52,27 +56,27 @@ final class StaticFileServer implements StaticFileServerInterface
     /** @var string[] */
     private array $noExtTry   = ['html', 'htm', 'md'];
 
-    public function serve(string $baseDir, string $requestPath, ResponseInterface $response): bool
+    public function serve(string $baseDir, ServerRequestInterface $request): ?ResponseInterface
     {
         $baseDir = rtrim($baseDir, DIRECTORY_SEPARATOR);
-        $resolved = SafePath::resolveInside($baseDir, $requestPath);
-        // Returning false hands the request on to the router (and ultimately 404).
+        $resolved = SafePath::resolveInside($baseDir, $request->getUri()->getPath());
+        // Returning null hands the request on to the router (and ultimately 404).
         if ($resolved === null) {
-            return false;
+            return null;
         }
 
         if (is_file($resolved) && is_readable($resolved)) {
-            return $this->serveFile($resolved, $response);
+            return $this->serveFile($resolved, $request);
         }
 
         if (is_dir($resolved)) {
             foreach ($this->indexFiles as $name) {
                 $idx = rtrim($resolved, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $name;
                 if (is_readable($idx)) {
-                    return $this->serveFile($idx, $response);
+                    return $this->serveFile($idx, $request);
                 }
             }
-            return false;
+            return null;
         }
 
         // Extensionless request: try "/about" as "/about.html", ".md", etc.
@@ -81,15 +85,15 @@ final class StaticFileServer implements StaticFileServerInterface
             foreach ($this->noExtTry as $try) {
                 $candidate = $resolved . '.' . $try;
                 if (is_readable($candidate)) {
-                    return $this->serveFile($candidate, $response);
+                    return $this->serveFile($candidate, $request);
                 }
             }
         }
 
-        return false;
+        return null;
     }
 
-    private function serveFile(string $abs, ResponseInterface $response): bool
+    private function serveFile(string $abs, ServerRequestInterface $request): ResponseInterface
     {
         $ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
 
@@ -100,37 +104,36 @@ final class StaticFileServer implements StaticFileServerInterface
         $mtime = filemtime($abs) ?: time();
         $size  = filesize($abs) ?: 0;
         $etag  = 'W/"' . dechex($mtime) . '-' . dechex($size) . '"';
-        $lm    = gmdate('D, d M Y H:i:s', $mtime) . ' GMT';
+        $lastModified = gmdate('D, d M Y H:i:s', $mtime) . ' GMT';
 
-        $inm = $_SERVER['HTTP_IF_NONE_MATCH'] ?? null;
-        $ims = $_SERVER['HTTP_IF_MODIFIED_SINCE'] ?? null;
+        $withConditionalHeaders = (new Response())
+            // Internal marker only: tells FrameMiddleware this is a served file
+            // (not a template needing header/footer decoration); stripped before
+            // the response reaches the client.
+            ->withHeader('X-Spider-Static-File', '1')
+            ->withHeader('ETag', $etag)
+            ->withHeader('Last-Modified', $lastModified)
+            ->withHeader('Cache-Control', 'public, max-age=604800, immutable')
+            ->withHeader('Content-Type', ContentType::fromExtension($ext));
 
-        if ($inm && trim($inm) === $etag) {
-            $response->setStatus(304)
-                ->setHeader('ETag', $etag)
-                ->setHeader('Last-Modified', $lm)
-                ->setHeader('Cache-Control', 'public, max-age=604800, immutable')
-                ->setHeader('Content-Type', ContentType::fromExtension($ext));
-            return true;
-        }
-        if ($ims && strtotime($ims) >= $mtime) {
-            $response->setStatus(304)
-                ->setHeader('ETag', $etag)
-                ->setHeader('Last-Modified', $lm)
-                ->setHeader('Cache-Control', 'public, max-age=604800, immutable')
-                ->setHeader('Content-Type', ContentType::fromExtension($ext));
-            return true;
+        $ifNoneMatch = $request->getHeaderLine('If-None-Match');
+        if ($ifNoneMatch !== '' && trim($ifNoneMatch) === $etag) {
+            return $withConditionalHeaders->withStatus(304);
         }
 
-        $response
-            ->setHeader('Content-Type', ContentType::fromExtension($ext))
-            ->setHeader('Content-Length', (string)$size)
-            ->setHeader('ETag', $etag)
-            ->setHeader('Last-Modified', $lm)
-            ->setHeader('Cache-Control', 'public, max-age=604800, immutable')
-            ->setHeader('Accept-Ranges', 'bytes')
-            ->sendFile($abs);
+        $ifModifiedSince = $request->getHeaderLine('If-Modified-Since');
+        if ($ifModifiedSince !== '' && strtotime($ifModifiedSince) >= $mtime) {
+            return $withConditionalHeaders->withStatus(304);
+        }
 
-        return true;
+        $resource = fopen($abs, 'rb');
+        if ($resource === false) {
+            throw new \RuntimeException("Unable to open file: \"{$abs}\"");
+        }
+
+        return $withConditionalHeaders
+            ->withHeader('Content-Length', (string)$size)
+            ->withHeader('Accept-Ranges', 'bytes')
+            ->withBody((new StreamFactory())->createStreamFromResource($resource));
     }
 }

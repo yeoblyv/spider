@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Spider\Http\HttpMethod;
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Spider\Http\Message\Stream;
 use Spider\Path\PathProvider;
 use Spider\Util\PathPattern;
 
 /**
  * Wraps HTML responses in the shared header/footer layout.
- * Streamed file responses and non-HTML content are left untouched.
+ * Static files (marked by {@see \Spider\Http\StaticFileServer}) and
+ * non-HTML content are left untouched.
  */
 final class FrameMiddleware implements MiddlewareInterface
 {
@@ -31,9 +35,9 @@ final class FrameMiddleware implements MiddlewareInterface
         $this->except = $except;
     }
 
-    public function handle(RequestInterface $req, ResponseInterface $res, callable $next): ResponseInterface
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $method = strtoupper($req->getMethod());
+        $method = strtoupper($request->getMethod());
         $mask = [
             'GET' => HttpMethod::GET,
             'POST' => HttpMethod::POST,
@@ -42,24 +46,46 @@ final class FrameMiddleware implements MiddlewareInterface
             'PATCH' => HttpMethod::PATCH,
         ][$method] ?? 0;
 
-        $path = rtrim($req->getPath(), '/') ?: '/';
+        $path = rtrim($request->getUri()->getPath(), '/') ?: '/';
         $should = $this->enabled
             && (($this->onlyMethods & $mask) !== 0)
             && !PathPattern::any($this->except, $path);
 
-        $resp = $next($req, $res);
+        $response = $handler->handle($request);
 
-        $ctype = $resp->getHeader('Content-Type') ?? '';
-        if ($should && !$resp->isFileResponse() && stripos($ctype, 'text/html') === 0) {
-            $header = $this->paths->getBasePath('public') . '/header.php';
-            $footer = $this->paths->getBasePath('public') . '/footer.php';
-            if (is_readable($header)) {
-                $resp->render($header);
-            }
-            if (is_readable($footer)) {
-                $resp->render($footer);
-            }
+        $isStaticFile = $response->hasHeader('X-Spider-Static-File');
+        if ($isStaticFile) {
+            $response = $response->withoutHeader('X-Spider-Static-File');
         }
-        return $resp;
+
+        $ctype = $response->getHeaderLine('Content-Type');
+        if ($should && !$isStaticFile && stripos($ctype, 'text/html') === 0) {
+            $response = $this->wrap($response);
+        }
+
+        return $response;
+    }
+
+    private function wrap(ResponseInterface $response): ResponseInterface
+    {
+        $header = $this->paths->getBasePath('public') . '/header.php';
+        $footer = $this->paths->getBasePath('public') . '/footer.php';
+
+        $body = (string)$response->getBody();
+        if (is_readable($header)) {
+            $body = $this->renderFile($header) . $body;
+        }
+        if (is_readable($footer)) {
+            $body .= $this->renderFile($footer);
+        }
+
+        return $response->withBody(Stream::fromString($body));
+    }
+
+    private function renderFile(string $file): string
+    {
+        ob_start();
+        include $file;
+        return (string)ob_get_clean();
     }
 }

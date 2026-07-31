@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Spider\Http;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
 interface StaticFileServerInterface
 {
-    /**
-     * Attempt to serve $requestPath from $baseDir.
-     *
-     * @return bool True if a file or template was served, false otherwise.
-     */
-    public function serve(string $baseDir, string $requestPath, ResponseInterface $response): bool;
+    /** Attempt to serve the file $request's path resolves to inside $baseDir; null if nothing matches. */
+    public function serve(string $baseDir, ServerRequestInterface $request): ?ResponseInterface;
 }

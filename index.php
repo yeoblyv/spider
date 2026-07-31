@@ -14,16 +14,18 @@ use Spider\Config\Parser\JsonParser;
 use Spider\Container\Container;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection as MySqlConnection;
+use Spider\Http\Factory\ServerRequestFactory;
 use Spider\Http\HttpMethod;
 use Spider\Http\Middleware\CsrfMiddleware;
 use Spider\Http\Middleware\ErrorMiddleware;
 use Spider\Http\Middleware\FrameMiddleware;
+use Spider\Http\Middleware\MiddlewareQueue;
 use Spider\Http\Middleware\RequestLogMiddleware;
 use Spider\Http\Middleware\RoutingMiddleware;
 use Spider\Http\Middleware\SecurityHeadersMiddleware;
 use Spider\Http\Middleware\StaticMiddleware;
-use Spider\Http\Request;
-use Spider\Http\Response;
+use Spider\Http\Middleware\UnreachableRequestHandler;
+use Spider\Http\ResponseEmitter;
 use Spider\Http\StaticFileServer;
 use Spider\Log\FileLogger;
 use Spider\Path\PathProvider;
@@ -87,8 +89,6 @@ $di->set(DatabaseInterface::class, function ($c) {
     );
 });
 
-$di->set(Request::class, fn () => new Request(), false);
-$di->set(Response::class, fn () => new Response(), false);
 $di->set(StaticFileServer::class, fn () => new StaticFileServer());
 
 $di->set(RouteCollection::class, function ($c) {
@@ -130,29 +130,21 @@ $di->set('__error_tpl', function ($c) {
 });
 
 // Pipeline order is significant. Logging wraps everything. Security headers
-// sit above error handling so they still apply when a handler throws and
-// ErrorMiddleware returns a response directly — a middleware's header-setting
-// code after next() never runs on a request that unwinds through an
-// exception, only on one that returns normally to it. The layout wrapper
-// runs last so it can decorate the final HTML body.
+// and the layout wrapper both post-process the response after next(), so
+// both sit above error handling — otherwise a caught exception's response
+// would skip their code and reach the client with neither security headers
+// nor the header/footer layout. Error handling sits above CSRF/routing so
+// it can catch what they throw.
 $middlewares = [
     new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
     $di->get(SecurityHeadersMiddleware::class),
+    new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/api', '/login']),
     new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class)),
     new CsrfMiddleware(['/api/public*']),
     new StaticMiddleware($di->get(StaticFileServer::class), $di->get(PathProvider::class)),
     new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
-    new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/api', '/login']),
 ];
 
-$kernel = fn ($req, $res) => $res;
-$runner = array_reduce(
-    array_reverse($middlewares),
-    fn ($next, $mw) => fn ($req, $res) => $mw->handle($req, $res, $next),
-    $kernel
-);
-
-$request  = $di->get(Request::class);
-$response = $di->get(Response::class);
-$final    = $runner($request, $response);
-$final->send();
+$request = (new ServerRequestFactory())->fromGlobals();
+$response = (new MiddlewareQueue($middlewares, new UnreachableRequestHandler()))->handle($request);
+(new ResponseEmitter())->emit($response);

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Spider\Security\Csp\Nonce;
 
 /**
@@ -28,24 +30,22 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         $this->csp = $csp;
     }
 
-    public function handle(RequestInterface $request, ResponseInterface $response, callable $next): ResponseInterface
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         // Generate the nonce before downstream template rendering so views can emit it.
         $nonce = $this->nonce->get();
 
-        $resp = $next($request, $response);
-
-        $resp->setHeader('X-Content-Type-Options', 'nosniff');
-        $resp->setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $resp->setHeader('X-Frame-Options', 'SAMEORIGIN');
-        $resp->setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+        $response = $handler->handle($request)
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->withHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->withHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
         if ($this->enableCsp) {
-            $policy = $this->withScriptNonce($this->csp, $nonce);
-            $resp->setHeader('Content-Security-Policy', $policy);
+            $response = $response->withHeader('Content-Security-Policy', $this->withScriptNonce($this->csp, $nonce));
         }
 
-        return $resp;
+        return $response;
     }
 
     /**

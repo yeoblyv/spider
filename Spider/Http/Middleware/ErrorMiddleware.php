@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Spider\Http\Middleware;
 
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use Spider\Http\Exception\HttpException;
-use Spider\Http\RequestInterface;
-use Spider\Http\ResponseInterface;
+use Spider\Http\Message\Response;
+use Spider\Http\Message\Stream;
 use Throwable;
 
 /**
@@ -32,34 +36,28 @@ final class ErrorMiddleware implements MiddlewareInterface
         $this->log    = $logger;
     }
 
-    public function handle(RequestInterface $req, ResponseInterface $res, callable $next): ResponseInterface
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         try {
-            return $next($req, $res);
+            return $handler->handle($request);
         } catch (HttpException $e) {
             if ($this->log) {
-                $lvl = $e->getStatusCode() >= 500 ? 'error' : 'warning';
-                $this->log->{$lvl}('HttpException {code}: {msg}', [
+                $level = $e->getStatusCode() >= 500 ? 'error' : 'warning';
+                $this->log->{$level}('HttpException {code}: {msg}', [
                     'code' => $e->getStatusCode(),
                     'msg'  => $e->getMessage(),
                 ]);
             }
 
             $status = $e->getStatusCode();
-            $res->setStatus($status)->setHeader('X-Status-Code', (string)$status);
-
-            foreach ($e->getHeaders() as $h => $v) {
-                $res->setHeader($h, $v);
+            $response = new Response($status);
+            foreach ($e->getHeaders() as $name => $value) {
+                $response = $response->withHeader($name, $value);
             }
 
-            $tpl = $this->tplMap[$status] ?? null;
-            if ($tpl && is_readable($tpl)) {
-                $res->render($tpl, ['e' => $e]);
-            } else {
-                $res->setHeader('Content-Type', 'text/plain; charset=utf-8')
-                    ->write($e->getMessage() ?: ($status . ' Error'));
-            }
-            return $res;
+            return $this->render($response, $status, ['e' => $e]) ?? $response
+                ->withHeader('Content-Type', 'text/plain; charset=utf-8')
+                ->withBody(Stream::fromString($e->getMessage() ?: ($status . ' Error')));
         } catch (Throwable $e) {
             if ($this->log) {
                 $this->log->error('Unhandled exception: {msg}', [
@@ -77,16 +75,29 @@ final class ErrorMiddleware implements MiddlewareInterface
             }
 
             $status = 500;
-            $res->setStatus($status)->setHeader('X-Status-Code', '500');
+            $response = new Response($status);
 
-            $tpl = $this->tplMap[$status] ?? null;
-            if ($tpl && is_readable($tpl)) {
-                $res->render($tpl, ['e' => $e]);
-            } else {
-                $res->setHeader('Content-Type', 'text/plain; charset=utf-8')
-                    ->write('500 Internal Server Error');
-            }
-            return $res;
+            return $this->render($response, $status, ['e' => $e]) ?? $response
+                ->withHeader('Content-Type', 'text/plain; charset=utf-8')
+                ->withBody(Stream::fromString('500 Internal Server Error'));
         }
+    }
+
+    /** @param array<string, mixed> $data */
+    private function render(ResponseInterface $response, int $status, array $data): ?ResponseInterface
+    {
+        $tpl = $this->tplMap[$status] ?? null;
+        if ($tpl === null || !is_readable($tpl)) {
+            return null;
+        }
+
+        ob_start();
+        extract($data, EXTR_SKIP);
+        include $tpl;
+        $html = (string)ob_get_clean();
+
+        return $response
+            ->withHeader('Content-Type', 'text/html; charset=utf-8')
+            ->withBody(Stream::fromString($html));
     }
 }
