@@ -8,6 +8,7 @@ use PDO;
 use PDOException;
 use Psr\Log\LoggerInterface;
 use Spider\Database\DatabaseInterface;
+use Spider\Database\TransactionalTrait;
 
 /**
  * PDO-backed MySQL connection.
@@ -18,6 +19,8 @@ use Spider\Database\DatabaseInterface;
  */
 class Connection implements DatabaseInterface
 {
+    use TransactionalTrait;
+
     private PDO $pdo;
     private LoggerInterface $log;
 

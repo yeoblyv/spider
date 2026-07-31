@@ -6,10 +6,13 @@ namespace Tests\Fixtures\Database;
 
 use PDO;
 use Spider\Database\DatabaseInterface;
+use Spider\Database\TransactionalTrait;
 
 /** In-memory SQLite DatabaseInterface for tests, per docs/testing.md §4. */
 final class SqliteDatabase implements DatabaseInterface
 {
+    use TransactionalTrait;
+
     private PDO $pdo;
 
     public function __construct()

@@ -27,6 +27,10 @@ for the ordered path to release.
 - Routes support per-route and per-group middleware and prefix grouping via `RouteCollection::group()` — the basis for API versioning (e.g. a `/api/v1` group).
 - `Spider\Database\Identifier` and `Spider\Database\ComparisonOperator`: allow-listed SQL identifiers and comparison operators for the query builder.
 - `Spider\Clock\SystemClock` implements PSR-20; injected into `FileLogger` and `StaticFileServer` (the two places the framework core reads the current time) in place of `new \DateTimeImmutable('now')`/`time()`, so both are deterministically testable.
+- ADR-0002: multi-tenancy is out of scope until a concrete tenant requirement exists; ADR-0003: Data Mapper/Repository over Active Record, so persistence never needs static/global access to a connection.
+- `DatabaseInterface::transaction(callable $callback): mixed` — commits on a normal return, rolls back and re-throws on an exception; a nested call joins the outer transaction rather than starting a new one. Shared across drivers via `Spider\Database\TransactionalTrait`.
+- `Spider\Database\ConnectionManager`: resolves named database connections lazily, so an application can configure more than one (a read replica, a legacy database) without any hard-coded static access.
+- A migration system: `Spider\Database\Migration\{MigrationInterface,MigrationRegistry,MigrationRunner,MigrationStatus}`. A migration file returns a `MigrationInterface` instance directly (an anonymous class), discovered from one or more registered paths and applied/rolled back inside a transaction, tracked in a `migrations` table.
 
 ### Changed
 - Framework core comments cleaned and standardized for an open-source release.
