@@ -19,6 +19,7 @@ for the ordered path to release.
 - `declare(strict_types=1)` in every PHP file.
 - PHPStan (level 6) and php-cs-fixer (PSR-12) configuration; both run clean.
 - A test suite skeleton under `tests/` (unit/integration/functional/contract/security) with an initial set of unit and security-regression tests.
+- CI (`.github/workflows/ci.yml`): lint, static analysis, tests, and dependency audit across an `ubuntu-latest`/`macos-latest`/`windows-latest` × PHP 8.2/8.3 matrix.
 
 ### Changed
 - Framework core comments cleaned and standardized for an open-source release.
