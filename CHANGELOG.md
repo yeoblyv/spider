@@ -26,6 +26,9 @@ for the ordered path to release.
 - Removed the database password from `config.ini`/`conf.json`; it is now read exclusively from the environment.
 - `StaticFileServer` no longer executes `.php` files it discovers; static assets are served as bytes only, and PHP handlers run exclusively through explicit routes.
 
+### Removed
+- `AGENTS.md`, and every citation of it across `docs/`, `README.md`, and `CONTRIBUTING.md`; the practical conventions it stated for contributors (strict typing, PSR-12, PHPDoc, tests) are now stated inline where they were previously linked.
+
 ---
 
 Spider has been in development since 2022.

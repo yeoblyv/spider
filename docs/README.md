@@ -13,7 +13,7 @@ status: draft
 ![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
-Spider is a small, PSR-oriented PHP framework: a PSR-4 kernel, a middleware pipeline, a dependency container, and a security-first toolkit. This is the documentation home and navigation index. Every page follows one [standard template](./_TEMPLATE.md) and a shared [citation system](../AGENTS.md#34-navigation--citation-system).
+Spider is a small, PSR-oriented PHP framework: a PSR-4 kernel, a middleware pipeline, a dependency container, and a security-first toolkit. This is the documentation home and navigation index. Every page follows one [standard template](./_TEMPLATE.md) and a shared citation system.
 
 ## Quickstart
 
@@ -34,7 +34,7 @@ php -S localhost:8000 -t public
 
 ## Contents
 
-The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part of the target information architecture ([AGENTS §3.2](../AGENTS.md#32-information-architecture)) and not yet written.
+The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part of the target information architecture and not yet written.
 
 ### Getting Started
 
@@ -67,7 +67,6 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 
 ### Contributing
 
-- [Engineering & Documentation Standard](../AGENTS.md) — code and docs rules for every contributor
 - [Documentation page template](./_TEMPLATE.md) — start every new page here
 
 ### Reports
@@ -77,7 +76,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 
 ## Conventions
 
-- **Language.** Every page and code comment is written in English ([AGENTS §Golden Rules](../AGENTS.md#1-golden-rules)).
+- **Language.** Every page and code comment is written in English.
 - **One topic per page.** Pages are isolated logical modules.
 - **Stable identity.** Each page declares a permanent `id` in its front matter; files may move, `id` does not. The mapping lives in the [reference index](./reference-index.md).
 - **Citations.** Prose that relies on another page cites it with a bracketed marker (`[R1]`) resolved in a per-page **References** section.
@@ -88,6 +87,5 @@ The [reference index](./reference-index.md) maps every stable page `id` to its c
 
 ## References
 
-- [R1]: ../AGENTS.md#3-documentation-standard "Documentation standard"
 - [R2]: ./reference-index.md "Documentation ID → path registry"
 - [R3]: ./_TEMPLATE.md "Canonical documentation page template"

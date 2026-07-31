@@ -2,7 +2,7 @@
 ================================================================================
  CANONICAL PAGE TEMPLATE  —  Spider documentation
  Copy this file to create a new page. Fill every placeholder. Delete the
- HTML comments (like this one) before committing. Rules: ../AGENTS.md §3.
+ HTML comments (like this one) before committing.
 ================================================================================
 -->
 ---
@@ -88,8 +88,8 @@ Task-oriented, self-contained snippets. Each must run as shown.
 
 ## API
 
-Link to the per-symbol reference for every function/method mentioned here
-(see AGENTS.md §3.7). Every function in code has an entry.
+Link to the per-symbol reference for every function/method mentioned here.
+Every function in code has an entry.
 
 - [`Class::method()`](../api/class.md#class-method)
 

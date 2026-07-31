@@ -41,11 +41,10 @@ Full documentation lives in [`docs/`](docs/README.md). Start with:
 - [Documentation home](docs/README.md)
 - [Execution plan — from here to 1.0](docs/execution-plan.md)
 - [Development plan & capability register](docs/roadmap.md)
-- [Engineering & documentation standard](AGENTS.md)
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. All code and documentation follow the [engineering standard](AGENTS.md).
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first.
 
 ## Security
 

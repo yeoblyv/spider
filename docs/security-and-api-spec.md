@@ -306,6 +306,4 @@ These require an explicit choice before S2/S5; defaults are proposed.
 ## References
 
 - [R1]: ./plugin-architecture.md "Plugin system architecture RFC (trust boundary: core ↔ plugins)"
-- [R2]: ../AGENTS.md#2-code-standard "Engineering standard — code & security rules"
-- [R3]: ../AGENTS.md#25-error-handling--security "Error handling & security requirements"
 - [R4]: ./_TEMPLATE.md "Canonical documentation page template"

@@ -196,7 +196,7 @@ Mutation testing is what stops "coverage theatre": Infection mutates the code an
 ## 8. CI integration
 
 - Runs on every pull request; **MUST** be green to merge.
-- **Two-dimensional matrix: OS × PHP.** Operating systems `ubuntu-latest`, `macos-latest`, `windows-latest`; PHP versions 8.2, 8.3, …. A change is done only when green on every cell — this is how cross-platform support ([AGENTS §2.8](../AGENTS.md#28-cross-platform-portability)) stays real rather than aspirational.
+- **Two-dimensional matrix: OS × PHP.** Operating systems `ubuntu-latest`, `macos-latest`, `windows-latest`; PHP versions 8.2, 8.3, …. A change is done only when green on every cell — this is how cross-platform support stays real rather than aspirational.
 - Ordered gates: lint (php-cs-fixer) → static analysis (PHPStan/Psalm) → unit/integration/functional/contract → **security suite** → coverage threshold → mutation score.
 - Coverage and mutation reports published as build artifacts; ASVS-mapping report attached.
 - The security suite failure blocks release regardless of other results.
@@ -243,6 +243,5 @@ Mutation testing is what stops "coverage theatre": Infection mutates the code an
 
 ## References
 
-- [R1]: ../AGENTS.md#26-testing "Engineering standard — testing rules"
 - [R2]: ./security-and-api-spec.md "Security & REST API specification (ASVS, threat model, phases)"
 - [R3]: ./plugin-architecture.md "Plugin system architecture RFC (contract tests)"

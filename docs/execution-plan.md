@@ -38,7 +38,7 @@ This is the **ordered, step-by-step path** from today's codebase to a published 
 
 ## Where we are today
 
-The design is thorough; the code is not yet started. We have an audited legacy core, a comment-clean codebase, and a full set of specifications ([security][R1], [testing][R2], [auth][R3], [plugins][R4], [standards][R5], [capability register][R6]). The transition ahead is from *specification* to *implementation*, executed in the order below.
+The design is thorough; the code is not yet started. We have an audited legacy core, a comment-clean codebase, and a full set of specifications ([security][R1], [testing][R2], [auth][R3], [plugins][R4], [capability register][R6]). The transition ahead is from *specification* to *implementation*, executed in the order below.
 
 ## The documentation set
 
@@ -46,7 +46,6 @@ Structure of all project documents. Fill the "to write" items at the stage noted
 
 | Document | Purpose | Status | Fill at |
 |---|---|---|---|
-| `AGENTS.md` | Engineering & documentation standard | ✅ exists | — |
 | `docs/README.md` | Documentation home & sidebar | ✅ exists | — |
 | `docs/reference-index.md` | ID → path registry | ✅ exists | — |
 | `docs/_TEMPLATE.md` | Canonical page template | ✅ exists | — |
@@ -93,7 +92,7 @@ Structure of all project documents. Fill the "to write" items at the stage noted
 
 **Entry.** Current repository.
 **Exit.** Repo boots identically on Linux (case-sensitive), macOS, and Windows; `.gitattributes` enforces LF; no secrets in history; dangling doc links resolved.
-**Governed by.** [Security spec §II.2][R1], [roadmap §10][R6], [AGENTS §2.8][R7].
+**Governed by.** [Security spec §II.2][R1], [roadmap §10][R6].
 
 ## Stage 1 — Quality harness
 
@@ -108,7 +107,7 @@ Structure of all project documents. Fill the "to write" items at the stage noted
 
 **Entry.** Stage 0 complete.
 **Exit.** CI is green on all three operating systems and enforces every gate on an (initially small) suite.
-**Governed by.** [AGENTS §2.7][R5], [testing §8][R2].
+**Governed by.** [testing §8][R2].
 
 ## Stage 2 — Core rewrite
 
@@ -126,7 +125,7 @@ Structure of all project documents. Fill the "to write" items at the stage noted
 
 **Entry.** Stage 1 complete.
 **Exit.** Core (routing, container, HTTP, query) ≥ 70 % covered; no global state; PSR-11/3/7/15/20 in place.
-**Governed by.** [PSR status][R5], [security §II.2][R1].
+**Governed by.** [security §II.2][R1].
 
 ## Stage 3 — Persistence
 
@@ -243,6 +242,4 @@ Everything between is nine ordered stages: **safety → quality harness → core
 - [R2]: ./testing.md "Testing Strategy & Procedure"
 - [R3]: ./auth-toolkit-spec.md "Authentication & Authorization Toolkit specification"
 - [R4]: ./plugin-architecture.md "Plugin System Architecture RFC"
-- [R5]: ../AGENTS.md "Engineering & Documentation Standard"
 - [R6]: ./roadmap.md "Development Plan & Capability Register"
-- [R7]: ../AGENTS.md#28-cross-platform-portability "AGENTS §2.8 — Cross-platform portability"

@@ -6,7 +6,7 @@ By participating, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md
 
 ## Before you start
 
-- Read the [Engineering & Documentation Standard](AGENTS.md). It is normative: every change must follow it.
+- Every change follows the project's engineering conventions: strict typing, PSR-12 style, PHPDoc on every public symbol, tests for new or changed behavior, and comments that explain *why*, not *how*.
 - For anything non-trivial, open an issue first to discuss the approach.
 - For security problems, **do not** open a public issue — follow [SECURITY.md](SECURITY.md).
 
@@ -30,7 +30,7 @@ composer install
 ## Development workflow
 
 1. Create a branch from `main` (`feature/...`, `fix/...`).
-2. Make your change following [AGENTS.md](AGENTS.md): `declare(strict_types=1)`, PSR-12, PHPDoc on every function, comments that explain *why*.
+2. Make your change following the project's conventions: `declare(strict_types=1)`, PSR-12, PHPDoc on every function, comments that explain *why*.
 3. Add or update tests. A behavior change without tests will not be merged. See the [testing strategy](docs/testing.md).
 4. Run the local checks before pushing:
 

@@ -63,7 +63,7 @@ Each area is described with four fields:
 | 9 | Compatibility & DI maturity | partial | P1 | E |
 | 10 | Loose ends (open decisions, audit fixes, PSR) | partial | P0 | E |
 
-Security, testing, auth, plugins, and documentation standards are already specified in depth: see [R1], [R2], [R3], [R4], [R5]. This document covers what those do **not**.
+Security, testing, auth, and plugins are already specified in depth: see [R1], [R2], [R3], [R4]. This document covers what those do **not**.
 
 ---
 
@@ -211,7 +211,7 @@ Security, testing, auth, plugins, and documentation standards are already specif
 
 **Requirements.**
 
-- **MUST** support Linux, macOS, and Windows out of the box with no OS-specific setup; all platform divergences (paths, filesystem case, line endings, permissions, temp dirs, console, signals, extensions, file locking) are handled centrally per [AGENTS §2.8][R7].
+- **MUST** support Linux, macOS, and Windows out of the box with no OS-specific setup; all platform divergences (paths, filesystem case, line endings, permissions, temp dirs, console, signals, extensions, file locking) are handled centrally in one portability layer.
 - **MUST** run CI on `ubuntu-latest`, `macos-latest`, and `windows-latest`; a feature is done only when green on all three ([testing][R2]).
 - **MUST** publish a compatibility matrix: OS × PHP versions, required extensions (`ext-pdo`, `ext-sodium`, `ext-mbstring`) with per-OS install notes, and deployment targets (Nginx/Apache/containers).
 - **MUST** provide a container-based dev environment (Docker) so contributors get identical behavior regardless of host OS.
@@ -244,5 +244,3 @@ Items already identified elsewhere that must not be dropped.
 - [R2]: ./testing.md "Testing Strategy & Procedure"
 - [R3]: ./auth-toolkit-spec.md "Authentication & Authorization Toolkit specification"
 - [R4]: ./plugin-architecture.md "Plugin System Architecture RFC"
-- [R5]: ../AGENTS.md "Engineering & Documentation Standard"
-- [R7]: ../AGENTS.md#28-cross-platform-portability "AGENTS §2.8 — Cross-platform portability"

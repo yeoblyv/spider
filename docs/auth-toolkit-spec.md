@@ -220,6 +220,5 @@ Aligns with the security spec phases [R2].
 
 ## References
 
-- [R1]: ../AGENTS.md#25-error-handling--security "Engineering standard — security rules"
 - [R2]: ./security-and-api-spec.md "Security & REST API specification (threat model, phases, ASVS)"
 - [R3]: ./testing.md#3-security-test-suite "Security test suite (leaked-data-unusable, auth tests)"
