@@ -15,6 +15,7 @@ use Spider\Console\Command\ContainerCacheCommand;
 use Spider\Console\Command\ContainerClearCommand;
 use Spider\Console\Command\MakeControllerCommand;
 use Spider\Console\Command\MakeMigrationCommand;
+use Spider\Console\Command\QueueWorkCommand;
 use Spider\Console\Command\RouteCacheCommand;
 use Spider\Console\Command\RouteClearCommand;
 use Spider\Console\Command\ScheduleRunCommand;
@@ -22,6 +23,7 @@ use Spider\Console\Output;
 use Spider\Console\Scheduling\ShellProcessRunner;
 use Spider\Container\AutowiringCache;
 use Spider\Path\PathProvider;
+use Spider\Queue\QueueInterface;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
 
@@ -48,6 +50,8 @@ $app->register(new ContainerCacheCommand($di, $freshRoutes, $di->get(AutowiringC
 $app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
 
 $app->register(new ScheduleRunCommand($di->get(PathProvider::class), $di->get(ClockInterface::class), new ShellProcessRunner()));
+
+$app->register(new QueueWorkCommand($di->get(QueueInterface::class)));
 
 /** @var list<string> $argv */
 $argv = $_SERVER['argv'] ?? [];

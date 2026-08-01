@@ -34,6 +34,8 @@ use Spider\Observability\Tracing\LogSpanExporter;
 use Spider\Observability\Tracing\OtlpHttpSpanExporter;
 use Spider\Observability\Tracing\Tracer;
 use Spider\Path\PathProvider;
+use Spider\Queue\DatabaseQueue;
+use Spider\Queue\QueueInterface;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\HandlerType;
 use Spider\Routing\Route;
@@ -138,6 +140,11 @@ function buildContainer(): Container
     $di->set(StaticFileServer::class, fn ($c) => new StaticFileServer($c->get(ClockInterface::class)));
 
     $di->set(RateLimiterInterface::class, fn ($c) => new DatabaseRateLimiter($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
+
+    // The DB-backed driver by default, same as RateLimiterInterface above —
+    // RedisQueue (Spider\Queue\RedisQueue) is a drop-in swap once a real
+    // Redis server is available to the app.
+    $di->set(QueueInterface::class, fn ($c) => new DatabaseQueue($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 
     // Logs at CRITICAL by default — a real error-tracking service (Sentry and
     // similar) is a drop-in replacement behind the same interface.
