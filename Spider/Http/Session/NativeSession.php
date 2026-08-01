@@ -10,9 +10,19 @@ namespace Spider\Http\Session;
  * SessionInterface instead, the same seam pattern used for the request
  * (ServerRequestFactory::fromGlobals()) and formerly applied to Nonce/DB
  * (closes the same class of issue as audit finding F-07).
+ *
+ * $handler, when given, replaces PHP's default file-based session storage
+ * with a shared store (e.g. {@see \Spider\Session\RedisSessionHandler}) — the
+ * "session" entry in roadmap §5's swappable-backend requirement, since the
+ * default file handler only works on a single server without a shared
+ * filesystem.
  */
 final class NativeSession implements SessionInterface
 {
+    public function __construct(private readonly ?\SessionHandlerInterface $handler = null)
+    {
+    }
+
     public function start(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
@@ -21,6 +31,9 @@ final class NativeSession implements SessionInterface
                 'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
                 'samesite' => 'Lax',
             ]);
+            if ($this->handler !== null) {
+                session_set_save_handler($this->handler, true);
+            }
             session_start();
         }
     }

@@ -160,4 +160,12 @@ final class PredisClientTest extends TestCase
 
         self::assertSame(['a', 'b'], (new PredisClient($mock))->zrangebyscore('zset', 0.0, 100.0));
     }
+
+    public function test_keys_forwards_the_pattern(): void
+    {
+        $mock = $this->createMock(ClientInterface::class);
+        $mock->expects($this->once())->method('__call')->with('keys', ['cache:*'])->willReturn(['cache:a', 'cache:b']);
+
+        self::assertSame(['cache:a', 'cache:b'], (new PredisClient($mock))->keys('cache:*'));
+    }
 }

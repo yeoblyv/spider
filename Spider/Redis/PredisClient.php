@@ -60,6 +60,11 @@ final class PredisClient implements RedisClientInterface
         $this->client->expire($key, $seconds);
     }
 
+    public function ttl(string $key): int
+    {
+        return (int)$this->client->ttl($key);
+    }
+
     public function rpush(string $key, string $value): void
     {
         $this->client->rpush($key, [$value]);
@@ -105,5 +110,13 @@ final class PredisClient implements RedisClientInterface
         $members = $this->client->zrangebyscore($key, (string)$min, (string)$max);
 
         return $members;
+    }
+
+    public function keys(string $pattern): array
+    {
+        /** @var list<string> $keys */
+        $keys = $this->client->keys($pattern);
+
+        return $keys;
     }
 }

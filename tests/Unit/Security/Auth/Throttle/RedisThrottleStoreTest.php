@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Security\Auth\Throttle;
+
+use PHPUnit\Framework\TestCase;
+use Spider\Security\Auth\Throttle\RedisThrottleStore;
+use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Redis\InMemoryRedisClient;
+
+final class RedisThrottleStoreTest extends TestCase
+{
+    public function test_an_unknown_key_returns_null(): void
+    {
+        $store = new RedisThrottleStore(new InMemoryRedisClient(new FixedClock()));
+
+        self::assertNull($store->get('k'));
+    }
+
+    public function test_increment_creates_and_then_updates_state(): void
+    {
+        $store = new RedisThrottleStore(new InMemoryRedisClient(new FixedClock()));
+        $when = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+
+        $store->increment('k', $when);
+        $state = $store->increment('k', $when->modify('+1 second'));
+
+        self::assertSame(2, $state->attempts);
+        self::assertSame($when->modify('+1 second')->getTimestamp(), $state->lastAttemptAt->getTimestamp());
+    }
+
+    public function test_get_reflects_the_persisted_state(): void
+    {
+        $store = new RedisThrottleStore(new InMemoryRedisClient(new FixedClock()));
+        $when = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $store->increment('k', $when);
+
+        $state = $store->get('k');
+
+        self::assertNotNull($state);
+        self::assertSame(1, $state->attempts);
+        self::assertSame($when->getTimestamp(), $state->lastAttemptAt->getTimestamp());
+    }
+
+    public function test_clear_removes_the_state(): void
+    {
+        $store = new RedisThrottleStore(new InMemoryRedisClient(new FixedClock()));
+        $store->increment('k', new \DateTimeImmutable());
+
+        $store->clear('k');
+
+        self::assertNull($store->get('k'));
+    }
+
+    public function test_different_keys_are_tracked_independently(): void
+    {
+        $store = new RedisThrottleStore(new InMemoryRedisClient(new FixedClock()));
+        $when = new \DateTimeImmutable();
+        $store->increment('a', $when);
+        $store->increment('b', $when);
+        $store->increment('b', $when);
+
+        self::assertSame(1, $store->get('a')->attempts);
+        self::assertSame(2, $store->get('b')->attempts);
+    }
+
+    public function test_a_custom_prefix_keeps_two_stores_isolated_on_the_same_redis(): void
+    {
+        $redis = new InMemoryRedisClient(new FixedClock());
+        $a = new RedisThrottleStore($redis, 'app-a:');
+        $b = new RedisThrottleStore($redis, 'app-b:');
+
+        $a->increment('k', new \DateTimeImmutable());
+
+        self::assertNull($b->get('k'));
+    }
+}

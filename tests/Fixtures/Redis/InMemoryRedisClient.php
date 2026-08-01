@@ -51,8 +51,8 @@ final class InMemoryRedisClient implements RedisClientInterface
     {
         $count = 0;
         foreach ($keys as $key) {
-            if (isset($this->strings[$key])) {
-                unset($this->strings[$key], $this->expiresAt[$key]);
+            if ($this->keyExists($key)) {
+                unset($this->strings[$key], $this->expiresAt[$key], $this->lists[$key], $this->hashes[$key], $this->sortedSets[$key]);
                 $count++;
             }
         }
@@ -62,7 +62,7 @@ final class InMemoryRedisClient implements RedisClientInterface
 
     public function exists(string $key): bool
     {
-        return $this->isLive($key);
+        return $this->keyExists($key);
     }
 
     public function incr(string $key): int
@@ -81,6 +81,18 @@ final class InMemoryRedisClient implements RedisClientInterface
         }
     }
 
+    public function ttl(string $key): int
+    {
+        if (!$this->isLive($key)) {
+            return -2;
+        }
+        if (!isset($this->expiresAt[$key])) {
+            return -1;
+        }
+
+        return max(0, $this->expiresAt[$key] - $this->clock->now()->getTimestamp());
+    }
+
     public function rpush(string $key, string $value): void
     {
         $this->lists[$key][] = $value;
@@ -92,7 +104,12 @@ final class InMemoryRedisClient implements RedisClientInterface
             return null;
         }
 
-        return array_shift($this->lists[$key]);
+        $value = array_shift($this->lists[$key]);
+        if ($this->lists[$key] === []) {
+            unset($this->lists[$key]);
+        }
+
+        return $value;
     }
 
     public function hset(string $key, string $field, string $value): void
@@ -108,6 +125,9 @@ final class InMemoryRedisClient implements RedisClientInterface
     public function hdel(string $key, string $field): void
     {
         unset($this->hashes[$key][$field]);
+        if (($this->hashes[$key] ?? null) === []) {
+            unset($this->hashes[$key]);
+        }
     }
 
     public function zadd(string $key, float $score, string $member): void
@@ -118,6 +138,9 @@ final class InMemoryRedisClient implements RedisClientInterface
     public function zrem(string $key, string $member): void
     {
         unset($this->sortedSets[$key][$member]);
+        if (($this->sortedSets[$key] ?? null) === []) {
+            unset($this->sortedSets[$key]);
+        }
     }
 
     public function zrangebyscore(string $key, float $min, float $max): array
@@ -127,6 +150,27 @@ final class InMemoryRedisClient implements RedisClientInterface
         asort($matching);
 
         return array_keys($matching);
+    }
+
+    public function keys(string $pattern): array
+    {
+        $regex = '/^' . str_replace('\*', '.*', preg_quote($pattern, '/')) . '$/';
+        $allKeys = array_unique([...array_keys($this->strings), ...array_keys($this->lists), ...array_keys($this->hashes), ...array_keys($this->sortedSets)]);
+
+        return array_values(array_filter(
+            $allKeys,
+            fn (string $key): bool => $this->keyExists($key) && preg_match($regex, $key) === 1
+        ));
+    }
+
+    /** Whether $key exists under any data type — real Redis has one unified keyspace, unlike this fixture's per-type arrays. */
+    private function keyExists(string $key): bool
+    {
+        if (isset($this->lists[$key]) || isset($this->hashes[$key]) || isset($this->sortedSets[$key])) {
+            return true;
+        }
+
+        return $this->isLive($key);
     }
 
     private function isLive(string $key): bool

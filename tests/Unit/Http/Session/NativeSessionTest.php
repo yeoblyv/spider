@@ -6,6 +6,9 @@ namespace Tests\Unit\Http\Session;
 
 use PHPUnit\Framework\TestCase;
 use Spider\Http\Session\NativeSession;
+use Spider\Http\Session\RedisSessionHandler;
+use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Redis\InMemoryRedisClient;
 
 final class NativeSessionTest extends TestCase
 {
@@ -72,5 +75,25 @@ final class NativeSessionTest extends TestCase
         $session->destroy();
 
         self::assertFalse($session->has('key'));
+    }
+
+    public function test_a_custom_handler_is_registered_and_actually_used(): void
+    {
+        $redis = new InMemoryRedisClient(new FixedClock());
+        $handler = new RedisSessionHandler($redis);
+        $session = new NativeSession($handler);
+
+        $session->set('key', 'value');
+        $id = session_id();
+        self::assertNotFalse($id);
+
+        // PHP only calls the handler's write() when the session closes
+        // (script end or an explicit close), not on every $_SESSION mutation.
+        session_write_close();
+
+        // Read back directly through the handler, bypassing $_SESSION —
+        // proves the data actually landed in Redis, not just PHP's default
+        // file store alongside an ignored handler registration.
+        self::assertStringContainsString('value', $handler->read($id));
     }
 }

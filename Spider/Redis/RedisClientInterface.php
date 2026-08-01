@@ -29,6 +29,9 @@ interface RedisClientInterface
 
     public function expire(string $key, int $seconds): void;
 
+    /** Seconds until $key expires; -1 if it exists with no TTL; -2 if it doesn't exist — matching Redis's own TTL semantics. */
+    public function ttl(string $key): int;
+
     public function rpush(string $key, string $value): void;
 
     public function lpop(string $key): ?string;
@@ -45,4 +48,14 @@ interface RedisClientInterface
 
     /** @return list<string> Members scored within [$min, $max], ascending. */
     public function zrangebyscore(string $key, float $min, float $max): array;
+
+    /**
+     * Every key matching $pattern (Redis glob syntax, e.g. "cache:*"). Not a
+     * hot-path operation — backed by KEYS, which blocks the server for the
+     * duration of the scan on a large keyspace; used here only for the rare,
+     * deliberate case of wiping an entire cache/queue namespace at once.
+     *
+     * @return list<string>
+     */
+    public function keys(string $pattern): array;
 }
