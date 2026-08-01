@@ -6,11 +6,11 @@ namespace Tests\Unit\Cache;
 
 use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\RedisCache;
-use Tests\Contract\SimpleCacheContractTest;
+use Tests\Contract\SimpleCacheContractTestCase;
 use Tests\Fixtures\Clock\MutableClock;
 use Tests\Fixtures\Redis\InMemoryRedisClient;
 
-final class RedisCacheTest extends SimpleCacheContractTest
+final class RedisCacheTest extends SimpleCacheContractTestCase
 {
     private \DateTimeImmutable $now;
 

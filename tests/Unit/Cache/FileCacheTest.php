@@ -6,11 +6,11 @@ namespace Tests\Unit\Cache;
 
 use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\FileCache;
-use Tests\Contract\SimpleCacheContractTest;
+use Tests\Contract\SimpleCacheContractTestCase;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Clock\MutableClock;
 
-final class FileCacheTest extends SimpleCacheContractTest
+final class FileCacheTest extends SimpleCacheContractTestCase
 {
     private string $dir;
     private \DateTimeImmutable $now;

@@ -9,7 +9,7 @@ use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\InvalidArgumentException;
 
 /** Behavior every PSR-16 backend must share; concrete backends extend this and add their own TTL/expiry tests. */
-abstract class SimpleCacheContractTest extends TestCase
+abstract class SimpleCacheContractTestCase extends TestCase
 {
     abstract protected function cache(): CacheInterface;
 

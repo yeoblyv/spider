@@ -11,6 +11,10 @@ use Psr\Log\LogLevel;
 use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\FileCache;
 use Spider\Clock\SystemClock;
+use Spider\Compliance\Consent\ConsentLoggerInterface;
+use Spider\Compliance\Consent\DatabaseConsentLogger;
+use Spider\Compliance\Erasure\ErasureRegistry;
+use Spider\Compliance\Erasure\ErasureRegistryInterface;
 use Spider\Config\ConfigCache;
 use Spider\Config\ConfigInterface;
 use Spider\Config\EnvLoader;
@@ -57,6 +61,8 @@ use Spider\Routing\Route;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
 use Spider\Routing\Router;
+use Spider\Security\Audit\AuditLoggerInterface;
+use Spider\Security\Audit\Psr3AuditLogger;
 use Spider\Security\Csp\Nonce;
 
 /**
@@ -240,6 +246,14 @@ function buildContainer(): Container
     // Logs at CRITICAL by default — a real error-tracking service (Sentry and
     // similar) is a drop-in replacement behind the same interface.
     $di->set(ErrorReporterInterface::class, fn ($c) => new LogErrorReporter($c->get(LoggerInterface::class)));
+
+    $di->set(AuditLoggerInterface::class, fn ($c) => new Psr3AuditLogger($c->get(LoggerInterface::class)));
+
+    $di->set(ConsentLoggerInterface::class, fn ($c) => new DatabaseConsentLogger($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
+
+    // A single shared instance: erasure handlers register() against it at
+    // boot, so it must be the same object every consumer resolves.
+    $di->set(ErasureRegistryInterface::class, fn () => new ErasureRegistry());
 
     // OTEL_EXPORTER_OTLP_ENDPOINT is the standard OpenTelemetry env var name,
     // honored here without depending on the OpenTelemetry SDK itself (see
