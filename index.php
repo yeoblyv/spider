@@ -6,6 +6,7 @@ require __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Spider\Clock\SystemClock;
@@ -18,6 +19,12 @@ use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection as MySqlConnection;
 use Spider\Http\Factory\ServerRequestFactory;
 use Spider\Http\HttpMethod;
+use Spider\Http\Message\Response;
+use Spider\Http\Message\Stream;
+use Spider\Http\Middleware\Api\ApiErrorMiddleware;
+use Spider\Http\Middleware\Api\CorsMiddleware;
+use Spider\Http\Middleware\Api\JsonBodyMiddleware;
+use Spider\Http\Middleware\Api\RateLimitMiddleware;
 use Spider\Http\Middleware\CsrfMiddleware;
 use Spider\Http\Middleware\ErrorMiddleware;
 use Spider\Http\Middleware\FrameMiddleware;
@@ -27,6 +34,8 @@ use Spider\Http\Middleware\RoutingMiddleware;
 use Spider\Http\Middleware\SecurityHeadersMiddleware;
 use Spider\Http\Middleware\StaticMiddleware;
 use Spider\Http\Middleware\UnreachableRequestHandler;
+use Spider\Http\RateLimit\DatabaseRateLimiter;
+use Spider\Http\RateLimit\RateLimiterInterface;
 use Spider\Http\ResponseEmitter;
 use Spider\Http\StaticFileServer;
 use Spider\Log\FileLogger;
@@ -97,6 +106,8 @@ $di->set(DatabaseInterface::class, function ($c) {
 
 $di->set(StaticFileServer::class, fn ($c) => new StaticFileServer($c->get(ClockInterface::class)));
 
+$di->set(RateLimiterInterface::class, fn ($c) => new DatabaseRateLimiter($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
+
 $di->set(RouteCollection::class, function ($c) {
     /** @var \Spider\Path\PathProvider $paths */
     $paths = $c->get(PathProvider::class);
@@ -106,9 +117,19 @@ $di->set(RouteCollection::class, function ($c) {
 
     $routes->add(new Route(HttpMethod::GET, '/login', HandlerType::SERVER, $public . '/login.php'));
     $routes->add(new Route(HttpMethod::POST, '/login', HandlerType::SERVER, $public . '/login.post.php'));
-    $routes->add(new Route(HttpMethod::GET, '/api', HandlerType::SERVER, $public . '/api.php'));
 
     $routes->add(Route::controller(HttpMethod::GET, '/search', SearchController::class, 'index'));
+
+    // Own pipeline (see $apiMiddlewares below): no session, CSRF, or CSP —
+    // token-authenticated and stateless (docs/security-and-api-spec.md §I.2).
+    $routes->group('/api/v1', function (RouteCollection $api) {
+        $api->add(Route::callback(HttpMethod::GET, '/ping', function (ServerRequestInterface $req) {
+            return (new Response(200))
+                ->withHeader('Content-Type', 'application/json')
+                ->withBody(Stream::fromString(json_encode(['status' => 'ok'], JSON_THROW_ON_ERROR)));
+        }));
+        $api->add(Route::controller(HttpMethod::GET, '/search', SearchController::class, 'api'));
+    });
 
     return $routes;
 });
@@ -135,22 +156,51 @@ $di->set('__error_tpl', function ($c) {
     ];
 });
 
-// Pipeline order is significant. Logging wraps everything. Security headers
-// and the layout wrapper both post-process the response after next(), so
-// both sit above error handling — otherwise a caught exception's response
-// would skip their code and reach the client with neither security headers
-// nor the header/footer layout. Error handling sits above CSRF/routing so
-// it can catch what they throw.
-$middlewares = [
-    new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
-    $di->get(SecurityHeadersMiddleware::class),
-    new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/api', '/login']),
-    new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class)),
-    new CsrfMiddleware(['/api/public*']),
-    new StaticMiddleware($di->get(StaticFileServer::class), $di->get(PathProvider::class)),
-    new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
-];
-
 $request = (new ServerRequestFactory())->fromGlobals();
+$isApiRequest = str_starts_with($request->getUri()->getPath(), '/api/');
+
+// The two pipelines are built one at a time — never both — so a web
+// request never resolves API-only services (e.g. the database-backed rate
+// limiter) and vice versa.
+if ($isApiRequest) {
+    // The API runs its own pipeline, entirely separate from the web pipeline
+    // below: no session, CSRF, CSP, or HTML layout — stateless, token-
+    // authenticated, JSON in and out (docs/security-and-api-spec.md §I.2).
+    // Errors render as RFC 7807 problem+json instead of HTML/text.
+    $corsOrigins = array_values(array_filter(array_map('trim', explode(',', EnvLoader::get('API_CORS_ORIGINS', '')))));
+
+    // SecurityHeadersMiddleware and CorsMiddleware both post-process the
+    // response after next() returns, so both sit above ApiErrorMiddleware —
+    // otherwise an exception caught below would skip their code and an error
+    // response would reach the client with neither security nor CORS
+    // headers (the same class of bug fixed in the web pipeline; see
+    // MiddlewarePipelineTest).
+    $middlewares = [
+        new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
+        new SecurityHeadersMiddleware($di->get(Nonce::class), false),
+        new CorsMiddleware($corsOrigins),
+        new ApiErrorMiddleware($di->get(LoggerInterface::class)),
+        new JsonBodyMiddleware(),
+        new RateLimitMiddleware($di->get(RateLimiterInterface::class)),
+        new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
+    ];
+} else {
+    // Pipeline order is significant. Logging wraps everything. Security
+    // headers and the layout wrapper both post-process the response after
+    // next(), so both sit above error handling — otherwise a caught
+    // exception's response would skip their code and reach the client with
+    // neither security headers nor the header/footer layout. Error handling
+    // sits above CSRF/routing so it can catch what they throw.
+    $middlewares = [
+        new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
+        $di->get(SecurityHeadersMiddleware::class),
+        new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),
+        new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class)),
+        new CsrfMiddleware(),
+        new StaticMiddleware($di->get(StaticFileServer::class), $di->get(PathProvider::class)),
+        new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
+    ];
+}
+
 $response = (new MiddlewareQueue($middlewares, new UnreachableRequestHandler()))->handle($request);
 (new ResponseEmitter())->emit($response);
