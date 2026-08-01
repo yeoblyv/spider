@@ -27,6 +27,11 @@ use Spider\Http\Middleware\SecurityHeadersMiddleware;
 use Spider\Http\RateLimit\DatabaseRateLimiter;
 use Spider\Http\RateLimit\RateLimiterInterface;
 use Spider\Http\StaticFileServer;
+use Spider\I18n\FileMessageLoader;
+use Spider\I18n\Locale;
+use Spider\I18n\PluralRules;
+use Spider\I18n\Translator;
+use Spider\I18n\TranslatorInterface;
 use Spider\Log\FileLogger;
 use Spider\Observability\ErrorReporting\ErrorReporterInterface;
 use Spider\Observability\ErrorReporting\LogErrorReporter;
@@ -77,6 +82,7 @@ function buildContainer(): Container
     $paths->setBasePath('private', __DIR__ . '/Private');
     $paths->setBasePath('configs', __DIR__ . '/Private/Configs');
     $paths->setBasePath('plugins', __DIR__ . '/Private/Plugins');
+    $paths->setBasePath('lang', __DIR__ . '/Private/Lang');
     $cache = new FileCache($paths->getBasePath('private') . '/Cache', $clock);
     $autowiringCache = new AutowiringCache($cache);
 
@@ -145,6 +151,20 @@ function buildContainer(): Container
     // RedisQueue (Spider\Queue\RedisQueue) is a drop-in swap once a real
     // Redis server is available to the app.
     $di->set(QueueInterface::class, fn ($c) => new DatabaseQueue($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
+
+    $di->set(Locale::class, fn () => new Locale(
+        EnvLoader::get('APP_LOCALE', 'en'),
+        EnvLoader::get('APP_FALLBACK_LOCALE', 'en'),
+        EnvLoader::get('APP_TIMEZONE', 'UTC')
+    ));
+
+    $di->set(TranslatorInterface::class, function ($c) {
+        /** @var \Spider\Path\PathProvider $paths */
+        $paths = $c->get(PathProvider::class);
+        /** @var \Spider\I18n\Locale $locale */
+        $locale = $c->get(Locale::class);
+        return new Translator(new FileMessageLoader($paths->getBasePath('lang')), new PluralRules(), $locale);
+    });
 
     // Logs at CRITICAL by default — a real error-tracking service (Sentry and
     // similar) is a drop-in replacement behind the same interface.
