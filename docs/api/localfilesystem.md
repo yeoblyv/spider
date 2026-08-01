@@ -1,0 +1,75 @@
+---
+id: api.localfilesystem
+title: LocalFilesystem
+slug: /api/localfilesystem
+category: API Reference
+since: 1.0.0
+status: draft
+---
+
+[Docs](../README.md) / [API Reference](./README.md) / **LocalFilesystem**
+
+# LocalFilesystem
+
+*Class* · `Spider\Filesystem\LocalFilesystem`
+
+Stores files on local disk, under $rootDir. Every path goes through {@see SafePath::resolveInside()} — the same traversal guard the static file server uses for request paths — since $path here is just as capable of carrying "../../etc/passwd" if it originates from user input (e.g. an upload's original filename).
+
+## Methods
+
+### `__construct(string $rootDir, string $baseUrl): mixed` {#localfilesystem-__construct}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$rootDir` | `string` |  |
+| `$baseUrl` | `string` |  |
+
+**Returns** `mixed`
+**Since** 1.0.0
+
+### `write(string $path, string $contents): void` {#localfilesystem-write}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+| `$contents` | `string` |  |
+
+**Returns** `void`
+**Since** 1.0.0
+
+### `read(string $path): string` {#localfilesystem-read}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+
+**Returns** `string`
+**Since** 1.0.0
+
+### `exists(string $path): bool` {#localfilesystem-exists}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+
+**Returns** `bool`
+**Since** 1.0.0
+
+### `delete(string $path): void` {#localfilesystem-delete}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+
+**Returns** `void`
+**Since** 1.0.0
+
+### `url(string $path): string` {#localfilesystem-url}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+
+**Returns** `string`
+**Since** 1.0.0
+

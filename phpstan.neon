@@ -6,6 +6,7 @@ parameters:
         - index.php
         - bootstrap.php
         - bin
+        - scripts
         - tests
     tmpDir: storage/cache/phpstan
     treatPhpDocTypesAsCertain: false

@@ -1,0 +1,77 @@
+---
+id: api.tokenservice
+title: TokenService
+slug: /api/tokenservice
+category: API Reference
+since: 1.0.0
+status: draft
+---
+
+[Docs](../README.md) / [API Reference](./README.md) / **TokenService**
+
+# TokenService
+
+*Class* · `Spider\Security\Token\TokenService`
+
+## Methods
+
+### `__construct(Spider\Security\Token\TokenRepositoryInterface $repository, Spider\Security\Crypto\CryptoInterface $crypto, Psr\Clock\ClockInterface $clock): mixed` {#tokenservice-__construct}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$repository` | `Spider\Security\Token\TokenRepositoryInterface` |  |
+| `$crypto` | `Spider\Security\Crypto\CryptoInterface` |  |
+| `$clock` | `Psr\Clock\ClockInterface` |  |
+
+**Returns** `mixed`
+**Since** 1.0.0
+
+### `issue(Spider\Security\Auth\Identity $who, array $scopes, int $ttl, Spider\Security\Token\TokenKind $kind): Spider\Security\Token\IssuedToken` {#tokenservice-issue}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+| `$scopes` | `array` |  |
+| `$ttl` | `int` |  |
+| `$kind` | `Spider\Security\Token\TokenKind` |  |
+
+**Returns** `Spider\Security\Token\IssuedToken`
+**Since** 1.0.0
+
+### `resolve(string $plaintext): ?Spider\Security\Token\TokenClaims` {#tokenservice-resolve}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$plaintext` | `string` |  |
+
+**Returns** `?Spider\Security\Token\TokenClaims`
+**Since** 1.0.0
+
+### `revoke(string $tokenId): void` {#tokenservice-revoke}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$tokenId` | `string` |  |
+
+**Returns** `void`
+**Since** 1.0.0
+
+### `revokeFamily(string $family): void` {#tokenservice-revokefamily}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$family` | `string` |  |
+
+**Returns** `void`
+**Since** 1.0.0
+
+### `rotate(string $plaintextRefreshToken, int $ttl): Spider\Security\Token\IssuedToken` {#tokenservice-rotate}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$plaintextRefreshToken` | `string` |  |
+| `$ttl` | `int` |  |
+
+**Returns** `Spider\Security\Token\IssuedToken`
+**Since** 1.0.0
+
