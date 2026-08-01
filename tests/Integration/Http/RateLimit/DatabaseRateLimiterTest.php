@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Http\RateLimit;
+
+use PHPUnit\Framework\TestCase;
+use Spider\Database\Migration\MigrationRegistry;
+use Spider\Database\Migration\MigrationRunner;
+use Spider\Http\RateLimit\DatabaseRateLimiter;
+use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Database\SqliteDatabase;
+
+final class DatabaseRateLimiterTest extends TestCase
+{
+    private SqliteDatabase $db;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteDatabase();
+
+        $registry = new MigrationRegistry();
+        $registry->addPath(__DIR__ . '/../../../../Spider/Http/RateLimit/Migrations');
+        (new MigrationRunner($this->db, $registry))->up();
+    }
+
+    private function limiter(?\DateTimeImmutable $now = null): DatabaseRateLimiter
+    {
+        return new DatabaseRateLimiter($this->db, new FixedClock($now));
+    }
+
+    public function test_the_first_hit_is_allowed(): void
+    {
+        $decision = $this->limiter()->hit('k', limit: 5, windowSeconds: 60);
+
+        self::assertTrue($decision->allowed);
+        self::assertSame(4, $decision->remaining);
+    }
+
+    public function test_hits_beyond_the_limit_are_denied(): void
+    {
+        $limiter = $this->limiter();
+        for ($i = 0; $i < 3; $i++) {
+            $limiter->hit('k', limit: 3, windowSeconds: 60);
+        }
+
+        $decision = $limiter->hit('k', limit: 3, windowSeconds: 60);
+
+        self::assertFalse($decision->allowed);
+        self::assertSame(0, $decision->remaining);
+    }
+
+    public function test_the_window_resets_after_it_expires(): void
+    {
+        $start = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $atStart = $this->limiter($start);
+        for ($i = 0; $i < 3; $i++) {
+            $atStart->hit('k', limit: 3, windowSeconds: 60);
+        }
+        self::assertFalse($atStart->hit('k', limit: 3, windowSeconds: 60)->allowed);
+
+        $afterWindow = $this->limiter($start->modify('+61 seconds'));
+        self::assertTrue($afterWindow->hit('k', limit: 3, windowSeconds: 60)->allowed);
+    }
+
+    public function test_different_keys_are_limited_independently(): void
+    {
+        $limiter = $this->limiter();
+
+        self::assertTrue($limiter->hit('a', limit: 1, windowSeconds: 60)->allowed);
+        self::assertTrue($limiter->hit('b', limit: 1, windowSeconds: 60)->allowed);
+    }
+
+    public function test_retry_after_reflects_the_remaining_window_time(): void
+    {
+        $start = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $limiter = $this->limiter($start);
+        $limiter->hit('k', limit: 1, windowSeconds: 60);
+
+        $laterLimiter = $this->limiter($start->modify('+10 seconds'));
+        $decision = $laterLimiter->hit('k', limit: 1, windowSeconds: 60);
+
+        self::assertFalse($decision->allowed);
+        self::assertSame(50, $decision->retryAfterSeconds);
+    }
+}
