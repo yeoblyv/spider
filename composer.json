@@ -20,6 +20,7 @@
         "ext-mbstring": "*",
         "ext-pdo": "*",
         "ext-sodium": "*",
+        "predis/predis": "^2.0",
         "psr/clock": "^1.0",
         "psr/container": "^2.0",
         "psr/http-factory": "^1.1",
