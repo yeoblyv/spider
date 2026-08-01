@@ -82,4 +82,28 @@ final class RateLimitMiddlewareTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
     }
+
+    public function test_an_excepted_path_is_never_throttled(): void
+    {
+        $middleware = new RateLimitMiddleware(new InMemoryRateLimiter(), limit: 1, windowSeconds: 60, except: ['/api/v1/health']);
+        $request = new ServerRequest('GET', new Uri('http://example.com/api/v1/health'), null, ['REMOTE_ADDR' => '203.0.113.1']);
+
+        $middleware->process($request, $this->handler());
+        $response = $middleware->process($request, $this->handler());
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertFalse($response->hasHeader('X-RateLimit-Limit'));
+    }
+
+    public function test_an_excepted_path_does_not_affect_a_non_excepted_paths_limit(): void
+    {
+        $middleware = new RateLimitMiddleware(new InMemoryRateLimiter(), limit: 1, windowSeconds: 60, except: ['/api/v1/health']);
+        $health = new ServerRequest('GET', new Uri('http://example.com/api/v1/health'), null, ['REMOTE_ADDR' => '203.0.113.1']);
+
+        $middleware->process($health, $this->handler());
+        $middleware->process($health, $this->handler());
+        $response = $middleware->process($this->request('203.0.113.1'), $this->handler());
+
+        self::assertSame(200, $response->getStatusCode());
+    }
 }

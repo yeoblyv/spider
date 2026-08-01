@@ -6,7 +6,6 @@ require __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Spider\Clock\SystemClock;
@@ -18,13 +17,13 @@ use Spider\Container\Container;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection as MySqlConnection;
 use Spider\Http\Factory\ServerRequestFactory;
+use Spider\Http\Health\HealthController;
 use Spider\Http\HttpMethod;
-use Spider\Http\Message\Response;
-use Spider\Http\Message\Stream;
 use Spider\Http\Middleware\Api\ApiErrorMiddleware;
 use Spider\Http\Middleware\Api\CorsMiddleware;
 use Spider\Http\Middleware\Api\JsonBodyMiddleware;
 use Spider\Http\Middleware\Api\RateLimitMiddleware;
+use Spider\Http\Middleware\CorrelationIdMiddleware;
 use Spider\Http\Middleware\CsrfMiddleware;
 use Spider\Http\Middleware\ErrorMiddleware;
 use Spider\Http\Middleware\FrameMiddleware;
@@ -123,11 +122,8 @@ $di->set(RouteCollection::class, function ($c) {
     // Own pipeline (see $apiMiddlewares below): no session, CSRF, or CSP —
     // token-authenticated and stateless (docs/security-and-api-spec.md §I.2).
     $routes->group('/api/v1', function (RouteCollection $api) {
-        $api->add(Route::callback(HttpMethod::GET, '/ping', function (ServerRequestInterface $req) {
-            return (new Response(200))
-                ->withHeader('Content-Type', 'application/json')
-                ->withBody(Stream::fromString(json_encode(['status' => 'ok'], JSON_THROW_ON_ERROR)));
-        }));
+        $api->add(Route::controller(HttpMethod::GET, '/health', HealthController::class, 'health'));
+        $api->add(Route::controller(HttpMethod::GET, '/ready', HealthController::class, 'ready'));
         $api->add(Route::controller(HttpMethod::GET, '/search', SearchController::class, 'api'));
     });
 
@@ -176,22 +172,25 @@ if ($isApiRequest) {
     // headers (the same class of bug fixed in the web pipeline; see
     // MiddlewarePipelineTest).
     $middlewares = [
+        new CorrelationIdMiddleware(),
         new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
         new SecurityHeadersMiddleware($di->get(Nonce::class), false),
         new CorsMiddleware($corsOrigins),
         new ApiErrorMiddleware($di->get(LoggerInterface::class)),
         new JsonBodyMiddleware(),
-        new RateLimitMiddleware($di->get(RateLimiterInterface::class)),
+        new RateLimitMiddleware($di->get(RateLimiterInterface::class), except: ['/api/v1/health']),
         new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
     ];
 } else {
-    // Pipeline order is significant. Logging wraps everything. Security
-    // headers and the layout wrapper both post-process the response after
-    // next(), so both sit above error handling — otherwise a caught
-    // exception's response would skip their code and reach the client with
-    // neither security headers nor the header/footer layout. Error handling
-    // sits above CSRF/routing so it can catch what they throw.
+    // Pipeline order is significant. Correlation ID and logging wrap
+    // everything. Security headers and the layout wrapper both post-process
+    // the response after next(), so both sit above error handling —
+    // otherwise a caught exception's response would skip their code and
+    // reach the client with neither security headers nor the header/footer
+    // layout. Error handling sits above CSRF/routing so it can catch what
+    // they throw.
     $middlewares = [
+        new CorrelationIdMiddleware(),
         new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
         $di->get(SecurityHeadersMiddleware::class),
         new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),

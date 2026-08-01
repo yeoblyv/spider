@@ -56,6 +56,7 @@ final class RequestLogMiddleware implements MiddlewareInterface
             'path' => $path,
             'ms' => $ms,
             'len' => $bodyLen,
+            'correlation_id' => $request->getAttribute(CorrelationIdMiddleware::ATTRIBUTE),
         ]);
         return $response;
     }
