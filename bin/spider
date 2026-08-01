@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../bootstrap.php';
+
+use Spider\Console\Application;
+use Spider\Console\Output;
+
+$app = new Application();
+// Commands are registered here as each one lands; see the Console\* namespace.
+
+exit($app->run(array_slice($argv, 1), new Output()));
