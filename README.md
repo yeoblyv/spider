@@ -44,7 +44,7 @@ Full documentation lives in [`docs/`](docs/README.md). Start with:
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. Substantial changes go through an [RFC](docs/contributing/rfc-process.md); see [GOVERNANCE.md](GOVERNANCE.md) for how the project makes decisions and [UPGRADING.md](UPGRADING.md) for the release, deprecation, and support-window policy.
 
 ## Security
 

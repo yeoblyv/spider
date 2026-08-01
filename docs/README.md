@@ -18,11 +18,13 @@ Spider is a small, PSR-oriented PHP framework: a PSR-4 kernel, a middleware pipe
 ## Quickstart
 
 ```bash
-git clone https://github.com/<org>/spider-app.git
-cd spider-app
+git clone https://github.com/yeoblyv/spider.git
+cd spider
 composer install
-php -S localhost:8000 -t public
+php -S localhost:8000 -t Public
 ```
+
+See [Installation](./getting-started/installation.md) for prerequisites and configuration.
 
 ## On this page
 
@@ -39,16 +41,24 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 ### Getting Started
 
 - Introduction — *planned*
-- [Quickstart](#quickstart) — on this page
-- Installation — *planned*
+- [Quickstart](./getting-started/quickstart.md) — the shortest path to a running instance
+- [Installation](./getting-started/installation.md) — prerequisites, directory layout, configuration
 
 ### Architecture
 
-- Kernel & request pipeline — *planned*
-- Container (dependency injection) — *planned*
+- [Kernel](./architecture/kernel.md) — the two request pipelines and how they're assembled
+- [Container](./architecture/container.md) — autowiring, lifecycle, contextual bindings
 - Middleware — *planned*
-- Routing — *planned*
+- [Routing](./architecture/routing.md) — route declaration, groups, caching
 - MVC — *planned*
+
+### Extending
+
+- [Plugin Authoring Tutorial](./extending/plugin-tutorial.md) — the planned plugin contract, worked example
+
+### API Reference
+
+- [API Reference](./api/README.md) — generated per-symbol reference for every public class/interface/enum/trait under `Spider/`
 
 ### Plugins
 
@@ -68,6 +78,8 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 ### Contributing
 
 - [Documentation page template](./_TEMPLATE.md) — start every new page here
+- [RFC Process](./contributing/rfc-process.md) — how a substantial change is proposed and decided
+- [Developer Certificate of Origin](./contributing/dco.md) — sign-off requirement for contributions
 
 ### Reports
 

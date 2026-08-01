@@ -8,6 +8,7 @@ By participating, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md
 
 - Every change follows the project's engineering conventions: strict typing, PSR-12 style, PHPDoc on every public symbol, tests for new or changed behavior, and comments that explain *why*, not *how*.
 - For anything non-trivial, open an issue first to discuss the approach.
+- For major architectural changes or new core features, propose a Request for Comments (RFC). See the [RFC Process](docs/contributing/rfc-process.md) and [GOVERNANCE.md](GOVERNANCE.md) for how such changes get decided.
 - For security problems, **do not** open a public issue — follow [SECURITY.md](SECURITY.md).
 
 ## Prerequisites

@@ -1,0 +1,83 @@
+---
+id: architecture.kernel
+title: Kernel
+slug: /architecture/kernel
+category: Architecture
+since: 1.0.0
+status: draft
+---
+
+[Docs](../README.md) / [Architecture](./README.md) / **Kernel**
+
+# Kernel
+
+![status](https://img.shields.io/badge/status-draft-9e9e9e)
+![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
+![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+
+Spider has no single `Kernel` class. `index.php` (the HTTP front controller) builds a PSR-15 middleware pipeline directly from an ordered array and hands it to `Spider\Http\Middleware\MiddlewareQueue`, which is what turns a PSR-7 `ServerRequestInterface` into a `ResponseInterface` [R1]. `bin/spider` is the equivalent entry point for CLI commands, sharing the same container.
+
+## On this page
+
+- [Overview](#overview)
+- [Two pipelines, never both](#two-pipelines-never-both)
+- [Pipeline assembly and ordering](#pipeline-assembly-and-ordering)
+- [See also](#see-also)
+- [References](#references)
+
+---
+
+## Overview
+
+<!-- FIGURE: replace with docs/assets/pipeline.svg -->
+```text
+ServerRequestFactory::fromGlobals()
+        │
+        ▼
+MiddlewareQueue: CorrelationId → Tracing → RequestLog → SecurityHeaders
+        → [Csrf|Frame|Cors|ApiError|...] → RoutingMiddleware
+        │
+        ▼
+Dispatcher → controller/closure/server handler → ResponseInterface
+        │
+        ▼
+ResponseEmitter (writes status/headers/body to the real response)
+```
+
+`RoutingMiddleware` is the last entry: it resolves the matched route via `Router`, dispatches it through `Dispatcher`, and returns the resulting response back up through every middleware that wraps it — each middleware can inspect/modify the response on the way out, which is how `SecurityHeadersMiddleware` and `FrameMiddleware` attach headers or wrap HTML around whatever the route produced.
+
+## Two pipelines, never both
+
+`index.php` inspects the request path once, before building anything: a path starting with `/api/` gets the API pipeline; everything else gets the web pipeline. Only one is ever constructed per request — the API pipeline never touches session/CSRF/CSP, and the web pipeline never resolves the database-backed rate limiter the API pipeline needs, so neither pays for the other's dependencies.
+
+| | Web pipeline | API pipeline |
+|---|---|---|
+| Session, CSRF, CSP | Yes | No — stateless, token-authenticated |
+| Error format | HTML/text via `ErrorMiddleware` | RFC 7807 `application/problem+json` via `ApiErrorMiddleware` |
+| Body parsing | Form-encoded, framework-native | `JsonBodyMiddleware` (size + depth limits) |
+| Rate limiting | No | `RateLimitMiddleware`, `/api/v1/health` excepted |
+
+## Pipeline assembly and ordering
+
+Order is load-bearing, not cosmetic — it has been the source of real bugs (see `CHANGELOG.md`'s Fixed section for two: `SecurityHeadersMiddleware` sitting below `ErrorMiddleware` shipped error responses with no security headers, and `RoutingMiddleware` never calling `next()` made everything after it in the array unreachable). The rule both pipelines follow:
+
+1. **Correlation/tracing/logging wrap everything.** `CorrelationIdMiddleware` and `TracingMiddleware` run first so every later middleware and the application code itself can read the request/trace ID; `RequestLogMiddleware` needs to see the final response, so it also has to wrap what comes after it.
+2. **Anything that post-processes the response sits above error handling.** `SecurityHeadersMiddleware` and `FrameMiddleware` (web) or `SecurityHeadersMiddleware` and `CorsMiddleware` (API) add headers/wrapping *after* calling `next()` — if they sat below the error middleware, a caught exception's response would skip them entirely.
+3. **Error handling sits above whatever it needs to catch** — CSRF checks and routing, on the web side; JSON body parsing, rate limiting, and routing, on the API side.
+
+Every service the pipeline needs (`Tracer`, `LoggerInterface`, `Router`, `Dispatcher`, …) is resolved once from the container `bootstrap.php` builds — `index.php` holds only the two pipeline arrays and request/response handling that has no CLI equivalent; everything else lives in `buildContainer()` so `bin/spider` gets identical wiring.
+
+## See also
+
+- [Container](./container.md)
+- [Routing](./routing.md)
+
+## References
+
+- [R1]: ./container.md#overview "Container — Overview"
+
+## Changelog
+
+- `1.0.0` — Initial version.
+
+[Changelog]: ../../CHANGELOG.md

@@ -38,11 +38,20 @@ Paths are relative to the repository root.
 | `spec.auth-toolkit` | Authentication & Authorization Toolkit | `docs/auth-toolkit-spec.md` | Specification | draft |
 | `plan.roadmap` | Development Plan & Capability Register | `docs/roadmap.md` | Planning | draft |
 | `plan.execution` | Execution Plan — From Here to 1.0 | `docs/execution-plan.md` | Planning | draft |
+| `contributing.rfc-process` | RFC Process | `docs/contributing/rfc-process.md` | Contributing | stable |
+| `contributing.dco` | Developer Certificate of Origin | `docs/contributing/dco.md` | Contributing | stable |
+| `getting-started.installation` | Installation | `docs/getting-started/installation.md` | Getting Started | draft |
+| `getting-started.quickstart` | Quickstart | `docs/getting-started/quickstart.md` | Getting Started | draft |
+| `architecture.kernel` | Kernel | `docs/architecture/kernel.md` | Architecture | draft |
+| `architecture.container` | Container | `docs/architecture/container.md` | Architecture | draft |
+| `architecture.routing` | Routing | `docs/architecture/routing.md` | Architecture | draft |
+| `extending.plugin-tutorial` | Authoring a Plugin | `docs/extending/plugin-tutorial.md` | Extending | draft |
+| `api.index` | API Reference | `docs/api/README.md` | API Reference | draft |
 
 ## Rules
 
 - **`id` is permanent.** Once assigned, an `id` is never reused or renamed. If a page's topic changes fundamentally, retire the `id` and create a new one.
-- **One row per page.** Every Markdown page under `docs/` has exactly one row.
+- **One row per page.** Every Markdown page under `docs/` has exactly one row — with one carve-out: the individual pages under `docs/api/` (everything but `docs/api/README.md`, already listed as `api.index`). Their `id`/`slug` is generated deterministically from the class name by `scripts/generate_api_docs.php` on every run, and `docs/api/README.md` is itself their authoritative, always-current index — a per-page row here would only duplicate that and drift the moment a class is added, renamed, or removed.
 - **Update on move.** Moving or renaming a file changes only its `Path` cell here; all `[Rn]` citations elsewhere continue to resolve because they point at paths that this index keeps authoritative.
 - **New page checklist.** Create from [`_TEMPLATE.md`](./_TEMPLATE.md) → assign a unique `id` in front matter → add a row here → link it from the [documentation home](./README.md) sidebar.
 - **Status values.** `draft` · `stable` · `deprecated` · `normative` (for standards) · `n/a` (for the template).
