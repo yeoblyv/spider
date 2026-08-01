@@ -27,7 +27,7 @@ Spider provides long-term support (LTS) to ensure predictability for enterprise 
 
 | Version | Status | Active Support Ends | Security Support Ends |
 |---|---|---|---|
-| `1.x` | In Development | TBD | TBD |
+| `1.x` | Active | Until `2.0.0` ships | 2 years after `2.0.0` ships |
 
 ## 3. Deprecation Policy
 
@@ -44,7 +44,7 @@ This ensures that developers can safely upgrade minor versions without their cod
 
 ### Upgrading to 1.0
 
-Spider is currently in pre-1.0 development. The public API is not yet stable. An upgrade guide will be published alongside the 1.0.0 release.
+`1.0.0` is Spider's first stable release — there is no prior public API to migrate from. Starting here, a breaking change is a major-version bump, per the deprecation policy above.
 
 ## Changelog
 

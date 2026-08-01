@@ -1,13 +1,13 @@
 # Spider
 
-![status](https://img.shields.io/badge/status-in%20development-orange)
+![status](https://img.shields.io/badge/status-1.0.0-2ea44f)
 ![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
 ![platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-2ea44f)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 A small, security-first PHP framework: a PSR-oriented kernel, a middleware pipeline, a dependency container, and a native security toolkit — with secure defaults built in rather than bolted on.
 
-> **Project status.** Spider is being built in the open toward its 1.0 release. The architecture and specifications are complete; implementation is in progress. Follow the [execution plan](docs/execution-plan.md) to see what is being built and in what order. APIs are not yet stable.
+> **Project status.** `1.0.0` is Spider's first stable release — the public API now follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html); see `UPGRADING.md` for the deprecation policy and support window. See the [execution plan](docs/execution-plan.md) for how it was built.
 
 ## Why Spider
 

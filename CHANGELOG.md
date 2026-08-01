@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Spider is pre-1.0 and under active development toward its first stable release.
-Until `1.0.0`, the public API may change. See the [execution plan](docs/execution-plan.md)
-for the ordered path to release.
+## [1.0.0] - 2026-08-02
+
+First stable release. The public API is now covered by [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
+a breaking change bumps the major version, and `UPGRADING.md` documents the deprecation
+policy and support window going forward. Everything below was built across the ordered
+path in the [execution plan](docs/execution-plan.md), Stage 0 through Stage 9.
 
 ### Added
 - Project specifications, engineering standard, and documentation set.
@@ -146,4 +149,5 @@ for the ordered path to release.
 
 Spider has been in development since 2022.
 
-[Unreleased]: https://github.com/yeoblyv/spider/commits/main
+[Unreleased]: https://github.com/yeoblyv/spider/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/yeoblyv/spider/releases/tag/v1.0.0
