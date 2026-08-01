@@ -4,10 +4,47 @@ declare(strict_types=1);
 
 require __DIR__ . '/../bootstrap.php';
 
+use Psr\Clock\ClockInterface;
+use Psr\SimpleCache\CacheInterface;
+use Spider\Config\ConfigCache;
+use Spider\Config\FileConfig;
 use Spider\Console\Application;
+use Spider\Console\Command\ConfigCacheCommand;
+use Spider\Console\Command\ConfigClearCommand;
+use Spider\Console\Command\ContainerCacheCommand;
+use Spider\Console\Command\ContainerClearCommand;
+use Spider\Console\Command\MakeControllerCommand;
+use Spider\Console\Command\MakeMigrationCommand;
+use Spider\Console\Command\RouteCacheCommand;
+use Spider\Console\Command\RouteClearCommand;
 use Spider\Console\Output;
+use Spider\Container\AutowiringCache;
+use Spider\Path\PathProvider;
+use Spider\Routing\RouteCache;
+use Spider\Routing\RouteCollection;
+
+$di = buildContainer();
 
 $app = new Application();
-// Commands are registered here as each one lands; see the Console\* namespace.
 
+$app->register(new MakeControllerCommand($di->get(PathProvider::class)));
+$app->register(new MakeMigrationCommand($di->get(PathProvider::class), $di->get(ClockInterface::class)));
+
+// route:cache/container:cache seed from '__fresh_routes', not RouteCollection::class,
+// which reads the cache back once it exists — caching an already-cached
+// snapshot would freeze it instead of ever refreshing it.
+/** @var RouteCollection $freshRoutes */
+$freshRoutes = $di->get('__fresh_routes');
+
+$app->register(new RouteCacheCommand($freshRoutes, new RouteCache($di->get(CacheInterface::class))));
+$app->register(new RouteClearCommand(new RouteCache($di->get(CacheInterface::class))));
+
+$app->register(new ConfigCacheCommand($di->get(FileConfig::class), new ConfigCache($di->get(CacheInterface::class))));
+$app->register(new ConfigClearCommand(new ConfigCache($di->get(CacheInterface::class))));
+
+$app->register(new ContainerCacheCommand($di, $freshRoutes, $di->get(AutowiringCache::class)));
+$app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
+
+/** @var list<string> $argv */
+$argv = $_SERVER['argv'] ?? [];
 exit($app->run(array_slice($argv, 1), new Output()));

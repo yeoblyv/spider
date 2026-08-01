@@ -8,11 +8,16 @@ use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use Psr\SimpleCache\CacheInterface;
+use Spider\Cache\FileCache;
 use Spider\Clock\SystemClock;
+use Spider\Config\ConfigCache;
+use Spider\Config\ConfigInterface;
 use Spider\Config\EnvLoader;
 use Spider\Config\FileConfig;
 use Spider\Config\Parser\IniParser;
 use Spider\Config\Parser\JsonParser;
+use Spider\Container\AutowiringCache;
 use Spider\Container\Container;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection as MySqlConnection;
@@ -32,6 +37,7 @@ use Spider\Path\PathProvider;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\HandlerType;
 use Spider\Routing\Route;
+use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
 use Spider\Routing\Router;
 use Spider\Security\Csp\Nonce;
@@ -42,6 +48,12 @@ use Spider\Security\Csp\Nonce;
  * is defined exactly once. HTTP-only concerns (the pipeline arrays
  * themselves, request-scoped services with no CLI equivalent) still live in
  * index.php; everything a console command might also need lives here.
+ *
+ * Route/config/container caching (roadmap §1) is consulted here — the
+ * "transparent in production" half of that requirement — while the
+ * `route:cache`/`config:cache`/`container:cache` console commands are the
+ * "off in development until warmed" half: nothing here ever writes a cache
+ * entry, only reads one if already present.
  */
 function buildContainer(): Container
 {
@@ -53,24 +65,45 @@ function buildContainer(): Container
     $appEnv = EnvLoader::get('APP_ENV', 'dev');
     $logLevel = EnvLoader::get('LOG_LEVEL', $appEnv === 'prod' ? LogLevel::WARNING : LogLevel::DEBUG);
 
-    $di = new Container();
+    // The autowiring cache has to be consulted before the container itself
+    // exists (its recipes are constructor arguments, not a lazy service), so
+    // clock/paths/cache-backend are built directly here rather than resolved
+    // from it.
+    $clock = new SystemClock();
+    $paths = new PathProvider();
+    $paths->setBasePath('public', __DIR__ . '/Public');
+    $paths->setBasePath('private', __DIR__ . '/Private');
+    $paths->setBasePath('configs', __DIR__ . '/Private/Configs');
+    $paths->setBasePath('plugins', __DIR__ . '/Private/Plugins');
+    $cache = new FileCache($paths->getBasePath('private') . '/Cache', $clock);
+    $autowiringCache = new AutowiringCache($cache);
 
-    $di->set(ClockInterface::class, fn () => new SystemClock());
+    $di = new Container($autowiringCache->has() ? $autowiringCache->load() : []);
 
-    $di->set(PathProvider::class, function () {
-        $p = new PathProvider();
-        $p->setBasePath('public', __DIR__ . '/Public');
-        $p->setBasePath('private', __DIR__ . '/Private');
-        $p->setBasePath('configs', __DIR__ . '/Private/Configs');
-        $p->setBasePath('plugins', __DIR__ . '/Private/Plugins');
-        return $p;
-    });
+    $di->set(ClockInterface::class, fn () => $clock);
+    $di->set(PathProvider::class, fn () => $paths);
+    $di->set(CacheInterface::class, fn () => $cache);
+    $di->set(AutowiringCache::class, fn () => $autowiringCache);
 
+    // Always parses the config files fresh — the source config:cache snapshots.
     $di->set(FileConfig::class, function ($c) {
         /** @var \Spider\Path\PathProvider $paths */
         $paths = $c->get(PathProvider::class);
         $dir = $paths->getBasePath('configs');
         return new FileConfig([$dir . '/config.ini', $dir . '/conf.json'], [new IniParser(), new JsonParser()]);
+    });
+
+    // The config the application actually reads: the cached snapshot when
+    // config:cache has been run, otherwise the freshly parsed FileConfig.
+    $di->set(ConfigInterface::class, function ($c) {
+        /** @var \Psr\SimpleCache\CacheInterface $cache */
+        $cache = $c->get(CacheInterface::class);
+        $configCache = new ConfigCache($cache);
+        if ($configCache->has()) {
+            return $configCache->load();
+        }
+
+        return $c->get(FileConfig::class);
     });
 
     $di->set(LoggerInterface::class, function ($c) use ($appEnv, $logLevel) {
@@ -83,8 +116,8 @@ function buildContainer(): Container
     });
 
     $di->set(DatabaseInterface::class, function ($c) {
-        /** @var \Spider\Config\FileConfig $conf */
-        $conf = $c->get(FileConfig::class);
+        /** @var \Spider\Config\ConfigInterface $conf */
+        $conf = $c->get(ConfigInterface::class);
         /** @var \Psr\Log\LoggerInterface $logger */
         $logger = $c->get(LoggerInterface::class);
 
@@ -128,7 +161,8 @@ function buildContainer(): Container
         return new Tracer($clock, $exporter);
     });
 
-    $di->set(RouteCollection::class, function ($c) {
+    // Always builds the live route table — the source route:cache snapshots.
+    $di->set('__fresh_routes', function ($c) {
         /** @var \Spider\Path\PathProvider $paths */
         $paths = $c->get(PathProvider::class);
         $public = $paths->getBasePath('public');
@@ -148,6 +182,21 @@ function buildContainer(): Container
             $api->add(Route::controller(HttpMethod::GET, '/search', SearchController::class, 'api'));
         });
 
+        return $routes;
+    });
+
+    // The route table the application actually uses: the cached snapshot
+    // when route:cache has been run, otherwise the freshly built one.
+    $di->set(RouteCollection::class, function ($c) {
+        /** @var \Psr\SimpleCache\CacheInterface $cache */
+        $cache = $c->get(CacheInterface::class);
+        $routeCache = new RouteCache($cache);
+        if ($routeCache->has()) {
+            return $routeCache->load();
+        }
+
+        /** @var \Spider\Routing\RouteCollection $routes */
+        $routes = $c->get('__fresh_routes');
         return $routes;
     });
 
