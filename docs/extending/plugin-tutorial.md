@@ -102,6 +102,8 @@ Once published, installing it is a single command — no manual registration ste
 composer require acme/blog
 ```
 
+A ready-to-copy starting point with this exact layout lives at [`skeleton/spider-plugin/`](https://github.com/yeoblyv/spider/tree/main/skeleton/spider-plugin) in the framework repository.
+
 ## See also
 
 - [Kernel](../architecture/kernel.md)

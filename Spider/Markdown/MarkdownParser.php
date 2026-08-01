@@ -9,12 +9,14 @@ class MarkdownParser implements MarkdownParserInterface
     /** @var MarkdownBlockParserInterface[] */
     private array $blockParsers = [];
     private MarkdownInlineParser $inlineParser;
+    private MarkdownHeaderBlockParser $headerParser;
 
     public function __construct()
     {
         $this->inlineParser = new MarkdownInlineParser();
+        $this->headerParser = new MarkdownHeaderBlockParser($this->inlineParser);
         $this->blockParsers = [
-            new MarkdownHeaderBlockParser($this->inlineParser),
+            $this->headerParser,
             new MarkdownHrBlockParser(),
             new MarkdownCodeBlockParser(),
             new MarkdownBlockquoteBlockParser($this->inlineParser),
@@ -26,6 +28,8 @@ class MarkdownParser implements MarkdownParserInterface
 
     public function parse(string $markdown): string
     {
+        $this->headerParser->reset();
+
         $lines = preg_split('/\r\n|\r|\n/', $markdown) ?: [];
         $result = '';
         $i = 0;

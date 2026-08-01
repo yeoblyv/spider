@@ -73,9 +73,19 @@ final class MarkdownInlineParser
         // Escape everything first so raw HTML can never pass through.
         $text = $this->esc($text);
 
-        // Inline code: `code`
-        $text = preg_replace_callback('/`([^`]+)`/u', function ($m) {
-            return '<code>' . $this->esc($m[1]) . '</code>';
+        // Inline code spans are pulled out to a placeholder and restored
+        // verbatim at the very end, protected from every transformation
+        // below: without this, a bold/italic regex re-scanning the whole
+        // string could match literal underscores/asterisks inside code
+        // content (e.g. Python's `__init__`), corrupting it — and since
+        // $m[1] here is already-escaped text (from the esc() call above),
+        // escaping it again would double-escape every entity it contains.
+        $codeSpans = [];
+        $text = preg_replace_callback('/`([^`]+)`/u', function ($m) use (&$codeSpans) {
+            $token = "\x00" . count($codeSpans) . "\x00";
+            $codeSpans[$token] = '<code>' . $m[1] . '</code>';
+
+            return $token;
         }, $text);
 
         // ***bold+italic***
@@ -115,6 +125,6 @@ final class MarkdownInlineParser
             return '<a href="' . $this->esc($url) . '"' . ($title ? ' title="' . $title . '"' : '') . '>' . $label . '</a>';
         }, $text);
 
-        return $text;
+        return strtr($text, $codeSpans);
     }
 }

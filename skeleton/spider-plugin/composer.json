@@ -1,0 +1,15 @@
+{
+    "name": "vendor/plugin-name",
+    "description": "An example Spider plugin.",
+    "type": "spider-plugin",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "spider/framework": "^1.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Vendor\\PluginName\\": "src/"
+        }
+    }
+}

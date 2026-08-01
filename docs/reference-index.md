@@ -38,13 +38,17 @@ Paths are relative to the repository root.
 | `spec.auth-toolkit` | Authentication & Authorization Toolkit | `docs/auth-toolkit-spec.md` | Specification | draft |
 | `plan.roadmap` | Development Plan & Capability Register | `docs/roadmap.md` | Planning | draft |
 | `plan.execution` | Execution Plan — From Here to 1.0 | `docs/execution-plan.md` | Planning | draft |
+| `contributing.index` | Contributing | `docs/contributing/README.md` | Contributing | draft |
 | `contributing.rfc-process` | RFC Process | `docs/contributing/rfc-process.md` | Contributing | stable |
 | `contributing.dco` | Developer Certificate of Origin | `docs/contributing/dco.md` | Contributing | stable |
+| `getting-started.index` | Getting Started | `docs/getting-started/README.md` | Getting Started | draft |
 | `getting-started.installation` | Installation | `docs/getting-started/installation.md` | Getting Started | draft |
 | `getting-started.quickstart` | Quickstart | `docs/getting-started/quickstart.md` | Getting Started | draft |
+| `architecture.index` | Architecture | `docs/architecture/README.md` | Architecture | draft |
 | `architecture.kernel` | Kernel | `docs/architecture/kernel.md` | Architecture | draft |
 | `architecture.container` | Container | `docs/architecture/container.md` | Architecture | draft |
 | `architecture.routing` | Routing | `docs/architecture/routing.md` | Architecture | draft |
+| `extending.index` | Extending | `docs/extending/README.md` | Extending | draft |
 | `extending.plugin-tutorial` | Authoring a Plugin | `docs/extending/plugin-tutorial.md` | Extending | draft |
 | `api.index` | API Reference | `docs/api/README.md` | API Reference | draft |
 

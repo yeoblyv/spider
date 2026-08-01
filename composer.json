@@ -54,7 +54,9 @@
         "analyse": "phpstan analyse",
         "cs-check": "php-cs-fixer fix --dry-run --diff",
         "cs-fix": "php-cs-fixer fix",
-        "audit": "composer audit"
+        "audit": "composer audit",
+        "docs:build": "php scripts/build_docs_site.php",
+        "docs:api": "php scripts/generate_api_docs.php"
     },
     "config": {
         "sort-packages": true,
