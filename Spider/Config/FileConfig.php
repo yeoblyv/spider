@@ -49,4 +49,10 @@ class FileConfig implements ConfigInterface
     {
         return array_key_exists($key, $this->settings);
     }
+
+    /** @return array<string, mixed> Every loaded setting, e.g. for ConfigCache to snapshot. */
+    public function all(): array
+    {
+        return $this->settings;
+    }
 }

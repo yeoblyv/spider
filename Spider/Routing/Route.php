@@ -131,6 +131,12 @@ class Route
         return false;
     }
 
+    /** The fully resolved path pattern, including any group prefix already applied via {@see withPrefix()}. */
+    public function getPath(): string
+    {
+        return $this->path;
+    }
+
     /** @return array<string, string|null> */
     public function getParams(): array
     {
