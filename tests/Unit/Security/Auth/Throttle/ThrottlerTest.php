@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Security\Auth\Throttle;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Observability\Alerting\AlertNotifierInterface;
+use Spider\Observability\Alerting\AlertSeverity;
 use Spider\Security\Auth\Throttle\Throttler;
 use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Observability\Alerting\SpyAlertNotifier;
 use Tests\Fixtures\Security\Auth\Throttle\InMemoryThrottleStore;
 
 final class ThrottlerTest extends TestCase
@@ -20,9 +23,14 @@ final class ThrottlerTest extends TestCase
         $this->now = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
     }
 
-    private function throttler(?\DateTimeImmutable $now = null, int $freeAttempts = 3, int $baseDelaySeconds = 1, int $maxDelaySeconds = 900): Throttler
-    {
-        return new Throttler($this->store, new FixedClock($now ?? $this->now), $freeAttempts, $baseDelaySeconds, $maxDelaySeconds);
+    private function throttler(
+        ?\DateTimeImmutable $now = null,
+        int $freeAttempts = 3,
+        int $baseDelaySeconds = 1,
+        int $maxDelaySeconds = 900,
+        ?AlertNotifierInterface $alerts = null,
+    ): Throttler {
+        return new Throttler($this->store, new FixedClock($now ?? $this->now), $freeAttempts, $baseDelaySeconds, $maxDelaySeconds, $alerts);
     }
 
     public function test_an_unknown_key_is_not_throttled(): void
@@ -99,6 +107,33 @@ final class ThrottlerTest extends TestCase
         $t->clear('k');
 
         self::assertFalse($t->tooManyAttempts('k'));
+    }
+
+    public function test_crossing_into_lockout_fires_exactly_one_alert(): void
+    {
+        $alerts = new SpyAlertNotifier();
+        $t = $this->throttler(alerts: $alerts);
+
+        for ($i = 0; $i < 6; $i++) {
+            $t->recordFailure('k');
+        }
+
+        $recorded = $alerts->alerts();
+        self::assertCount(1, $recorded);
+        self::assertSame(AlertSeverity::Warning, $recorded[0]['severity']);
+        self::assertSame(4, $recorded[0]['context']['attempts']);
+    }
+
+    public function test_attempts_within_the_free_budget_do_not_alert(): void
+    {
+        $alerts = new SpyAlertNotifier();
+        $t = $this->throttler(alerts: $alerts);
+
+        $t->recordFailure('k');
+        $t->recordFailure('k');
+        $t->recordFailure('k');
+
+        self::assertSame([], $alerts->alerts());
     }
 
     public function test_different_keys_are_throttled_independently(): void

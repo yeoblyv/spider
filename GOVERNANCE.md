@@ -22,7 +22,7 @@ Spider is a single-owner open-source project. Currently, all maintainer roles ar
 | Version bump (type and number) | Owner | |
 | License selection or change | Owner | |
 | Cutting and publishing a release | Owner | |
-| Security incident triage | Maintainers | |
+| Security incident triage | Maintainers | See [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md). |
 | Public disclosure of an incident | Owner | Never automated. |
 
 ## 4. RFC Process

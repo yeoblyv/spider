@@ -32,9 +32,10 @@
     },
     "require-dev": {
         "ext-pdo_sqlite": "*",
-        "phpunit/phpunit": "^10.5",
+        "cyclonedx/cyclonedx-php-composer": "^6.2",
+        "friendsofphp/php-cs-fixer": "^3.59",
         "phpstan/phpstan": "^2.2",
-        "friendsofphp/php-cs-fixer": "^3.59"
+        "phpunit/phpunit": "^10.5"
     },
     "autoload": {
         "psr-4": {
@@ -57,7 +58,10 @@
     },
     "config": {
         "sort-packages": true,
-        "optimize-autoloader": true
+        "optimize-autoloader": true,
+        "allow-plugins": {
+            "cyclonedx/cyclonedx-php-composer": true
+        }
     },
     "minimum-stability": "stable",
     "prefer-stable": true

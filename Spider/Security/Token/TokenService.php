@@ -5,16 +5,23 @@ declare(strict_types=1);
 namespace Spider\Security\Token;
 
 use Psr\Clock\ClockInterface;
+use Spider\Observability\Alerting\AlertNotifierInterface;
+use Spider\Observability\Alerting\AlertSeverity;
+use Spider\Observability\Alerting\NullAlertNotifier;
 use Spider\Security\Auth\Identity;
 use Spider\Security\Crypto\CryptoInterface;
 
 final class TokenService implements TokenServiceInterface
 {
+    private readonly AlertNotifierInterface $alerts;
+
     public function __construct(
         private readonly TokenRepositoryInterface $repository,
         private readonly CryptoInterface $crypto,
         private readonly ClockInterface $clock,
+        ?AlertNotifierInterface $alerts = null,
     ) {
+        $this->alerts = $alerts ?? new NullAlertNotifier();
     }
 
     public function issue(Identity $who, array $scopes = [], int $ttl = 3600, TokenKind $kind = TokenKind::Access): IssuedToken
@@ -71,6 +78,11 @@ final class TokenService implements TokenServiceInterface
             // a copy of it exists somewhere it shouldn't — fail closed for
             // the whole family, not just this request.
             $this->repository->revokeByFamily($record->family);
+            $this->alerts->alert(
+                "Refresh token reuse detected for family \"{$record->family}\"",
+                AlertSeverity::Critical,
+                ['subject_id' => $record->subjectId, 'family' => $record->family]
+            );
             throw new TokenReuseException("Refresh token reuse detected for family \"{$record->family}\".");
         }
         if ($record->expiresAt <= $this->clock->now()) {

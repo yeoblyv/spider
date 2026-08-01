@@ -17,7 +17,9 @@
 /.phpunit.result.cache
 /.phpunit.cache/
 /coverage/
+/coverage.xml
 /build/
+/bom.xml
 
 # Internal (non-public) material — strategy, notes, drafts
 /internal/

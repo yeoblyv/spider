@@ -31,3 +31,7 @@ Please act in good faith: avoid privacy violations, data destruction, and servic
 ## Machine-readable contact
 
 See [`.well-known/security.txt`](.well-known/security.txt) (RFC 9116).
+
+## After a report
+
+See [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) for how a report is triaged, contained, fixed, and disclosed.

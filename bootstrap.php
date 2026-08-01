@@ -47,6 +47,9 @@ use Spider\Mail\MailerInterface;
 use Spider\Mail\Smtp\SmtpEncryption;
 use Spider\Mail\Smtp\SmtpMailer;
 use Spider\Mail\Smtp\StreamSmtpConnection;
+use Spider\Observability\Alerting\AlertNotifierInterface;
+use Spider\Observability\Alerting\NullAlertNotifier;
+use Spider\Observability\Alerting\WebhookAlertNotifier;
 use Spider\Observability\ErrorReporting\ErrorReporterInterface;
 use Spider\Observability\ErrorReporting\LogErrorReporter;
 use Spider\Observability\Tracing\LogSpanExporter;
@@ -248,6 +251,15 @@ function buildContainer(): Container
     $di->set(ErrorReporterInterface::class, fn ($c) => new LogErrorReporter($c->get(LoggerInterface::class)));
 
     $di->set(AuditLoggerInterface::class, fn ($c) => new Psr3AuditLogger($c->get(LoggerInterface::class)));
+
+    // ALERT_WEBHOOK_URL unset in dev: alerts (token-reuse detection, throttle
+    // lockouts, ...) are discarded, the same "off unless configured" default
+    // as Mailer/Tracer above.
+    $di->set(AlertNotifierInterface::class, function () {
+        $webhookUrl = EnvLoader::get('ALERT_WEBHOOK_URL', '');
+
+        return $webhookUrl === '' ? new NullAlertNotifier() : new WebhookAlertNotifier($webhookUrl);
+    });
 
     $di->set(ConsentLoggerInterface::class, fn ($c) => new DatabaseConsentLogger($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 

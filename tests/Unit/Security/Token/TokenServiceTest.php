@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Tests\Unit\Security\Token;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Observability\Alerting\AlertNotifierInterface;
+use Spider\Observability\Alerting\AlertSeverity;
 use Spider\Security\Crypto\Crypto;
 use Spider\Security\Crypto\KeyRing;
 use Spider\Security\Token\TokenKind;
 use Spider\Security\Token\TokenReuseException;
 use Spider\Security\Token\TokenService;
 use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Observability\Alerting\SpyAlertNotifier;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 use Tests\Fixtures\Security\Token\InMemoryTokenRepository;
 
@@ -25,9 +28,9 @@ final class TokenServiceTest extends TestCase
         $this->crypto = new Crypto(new KeyRing([1 => str_repeat('k', 32)], 1));
     }
 
-    private function service(?\DateTimeImmutable $now = null): TokenService
+    private function service(?\DateTimeImmutable $now = null, ?AlertNotifierInterface $alerts = null): TokenService
     {
-        return new TokenService($this->repository, $this->crypto, new FixedClock($now));
+        return new TokenService($this->repository, $this->crypto, new FixedClock($now), $alerts);
     }
 
     public function test_a_freshly_issued_token_resolves_to_matching_claims(): void
@@ -118,6 +121,24 @@ final class TokenServiceTest extends TestCase
         }
 
         self::assertNull($this->service()->resolve($rotated->plaintext));
+    }
+
+    public function test_presenting_an_already_rotated_token_again_fires_a_critical_alert(): void
+    {
+        $alerts = new SpyAlertNotifier();
+        $issued = $this->service(alerts: $alerts)->issue(new TestIdentity('7'), kind: TokenKind::Refresh);
+        $this->service(alerts: $alerts)->rotate($issued->plaintext);
+
+        try {
+            $this->service(alerts: $alerts)->rotate($issued->plaintext);
+            self::fail('Expected TokenReuseException.');
+        } catch (TokenReuseException) {
+        }
+
+        $recorded = $alerts->alerts();
+        self::assertCount(1, $recorded);
+        self::assertSame(AlertSeverity::Critical, $recorded[0]['severity']);
+        self::assertSame('7', $recorded[0]['context']['subject_id']);
     }
 
     public function test_rotating_an_access_token_is_rejected(): void

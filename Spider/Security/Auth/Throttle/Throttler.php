@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Spider\Security\Auth\Throttle;
 
 use Psr\Clock\ClockInterface;
+use Spider\Observability\Alerting\AlertNotifierInterface;
+use Spider\Observability\Alerting\AlertSeverity;
+use Spider\Observability\Alerting\NullAlertNotifier;
 
 /**
  * Exponential-backoff throttling (docs/auth-toolkit-spec.md §4): the first
@@ -15,13 +18,17 @@ use Psr\Clock\ClockInterface;
  */
 final class Throttler
 {
+    private readonly AlertNotifierInterface $alerts;
+
     public function __construct(
         private readonly ThrottleStoreInterface $store,
         private readonly ClockInterface $clock,
         private readonly int $freeAttempts = 3,
         private readonly int $baseDelaySeconds = 1,
         private readonly int $maxDelaySeconds = 900,
+        ?AlertNotifierInterface $alerts = null,
     ) {
+        $this->alerts = $alerts ?? new NullAlertNotifier();
     }
 
     public function tooManyAttempts(string $key): bool
@@ -47,7 +54,19 @@ final class Throttler
 
     public function recordFailure(string $key): void
     {
-        $this->store->increment($key, $this->clock->now());
+        $state = $this->store->increment($key, $this->clock->now());
+
+        // Fires exactly once per lockout episode — on the attempt that
+        // first crosses the threshold — rather than on every subsequent
+        // failed attempt while still locked, so a sustained brute-force
+        // run doesn't spam one alert per request.
+        if ($state->attempts === $this->freeAttempts + 1) {
+            $this->alerts->alert(
+                "Throttle lockout triggered for \"{$key}\"",
+                AlertSeverity::Warning,
+                ['attempts' => $state->attempts]
+            );
+        }
     }
 
     public function clear(string $key): void
