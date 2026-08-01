@@ -32,12 +32,16 @@ use Spider\Http\Middleware\RequestLogMiddleware;
 use Spider\Http\Middleware\RoutingMiddleware;
 use Spider\Http\Middleware\SecurityHeadersMiddleware;
 use Spider\Http\Middleware\StaticMiddleware;
+use Spider\Http\Middleware\TracingMiddleware;
 use Spider\Http\Middleware\UnreachableRequestHandler;
 use Spider\Http\RateLimit\DatabaseRateLimiter;
 use Spider\Http\RateLimit\RateLimiterInterface;
 use Spider\Http\ResponseEmitter;
 use Spider\Http\StaticFileServer;
 use Spider\Log\FileLogger;
+use Spider\Observability\Tracing\LogSpanExporter;
+use Spider\Observability\Tracing\OtlpHttpSpanExporter;
+use Spider\Observability\Tracing\Tracer;
 use Spider\Path\PathProvider;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\HandlerType;
@@ -107,6 +111,24 @@ $di->set(StaticFileServer::class, fn ($c) => new StaticFileServer($c->get(ClockI
 
 $di->set(RateLimiterInterface::class, fn ($c) => new DatabaseRateLimiter($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 
+// OTEL_EXPORTER_OTLP_ENDPOINT is the standard OpenTelemetry env var name,
+// honored here without depending on the OpenTelemetry SDK itself (see
+// Spider\Observability\Tracing\OtlpHttpSpanExporter). Unset in dev: spans
+// go to the application log instead of nowhere.
+$di->set(Tracer::class, function ($c) {
+    /** @var \Psr\Log\LoggerInterface $logger */
+    $logger = $c->get(LoggerInterface::class);
+    $otlpEndpoint = EnvLoader::get('OTEL_EXPORTER_OTLP_ENDPOINT', '');
+
+    $exporter = $otlpEndpoint !== ''
+        ? new OtlpHttpSpanExporter($otlpEndpoint, EnvLoader::get('OTEL_SERVICE_NAME', 'spider'), $logger)
+        : new LogSpanExporter($logger);
+
+    /** @var \Psr\Clock\ClockInterface $clock */
+    $clock = $c->get(ClockInterface::class);
+    return new Tracer($clock, $exporter);
+});
+
 $di->set(RouteCollection::class, function ($c) {
     /** @var \Spider\Path\PathProvider $paths */
     $paths = $c->get(PathProvider::class);
@@ -173,6 +195,7 @@ if ($isApiRequest) {
     // MiddlewarePipelineTest).
     $middlewares = [
         new CorrelationIdMiddleware(),
+        new TracingMiddleware($di->get(Tracer::class)),
         new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
         new SecurityHeadersMiddleware($di->get(Nonce::class), false),
         new CorsMiddleware($corsOrigins),
@@ -191,6 +214,7 @@ if ($isApiRequest) {
     // they throw.
     $middlewares = [
         new CorrelationIdMiddleware(),
+        new TracingMiddleware($di->get(Tracer::class)),
         new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
         $di->get(SecurityHeadersMiddleware::class),
         new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),

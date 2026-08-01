@@ -33,19 +33,19 @@ final class HealthControllerTest extends TestCase
             }
             public function lastInsertId(): string
             {
-                return '0';
+                throw new \RuntimeException('not used by this test');
             }
             public function beginTransaction(): bool
             {
-                return true;
+                throw new \RuntimeException('not used by this test');
             }
             public function commit(): bool
             {
-                return true;
+                throw new \RuntimeException('not used by this test');
             }
             public function rollBack(): bool
             {
-                return true;
+                throw new \RuntimeException('not used by this test');
             }
         };
     }

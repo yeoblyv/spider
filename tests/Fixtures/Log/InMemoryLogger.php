@@ -23,6 +23,7 @@ final class InMemoryLogger extends AbstractLogger
         return $this->records;
     }
 
+    /** @return array{level: mixed, message: string, context: array<string, mixed>}|null */
     public function last(): ?array
     {
         return $this->records[array_key_last($this->records)] ?? null;
