@@ -21,6 +21,11 @@ use Spider\Container\AutowiringCache;
 use Spider\Container\Container;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection as MySqlConnection;
+use Spider\Filesystem\FilesystemInterface;
+use Spider\Filesystem\Http\StreamHttpClient;
+use Spider\Filesystem\LocalFilesystem;
+use Spider\Filesystem\S3\S3Filesystem;
+use Spider\Filesystem\S3\SigV4Signer;
 use Spider\Http\Health\HealthController;
 use Spider\Http\HttpMethod;
 use Spider\Http\Middleware\SecurityHeadersMiddleware;
@@ -199,6 +204,36 @@ function buildContainer(): Container
             EnvLoader::get('MAIL_HELO_DOMAIN', 'localhost'),
             $username !== '' ? $username : null,
             $password !== '' ? $password : null
+        );
+    });
+
+    // S3_BUCKET unset in dev: uploads go to local disk under Private/Storage
+    // instead of a real S3-compatible endpoint, same "off unless configured" default as Mailer above.
+    $di->set(FilesystemInterface::class, function ($c) {
+        /** @var \Spider\Path\PathProvider $paths */
+        $paths = $c->get(PathProvider::class);
+        $s3Bucket = EnvLoader::get('S3_BUCKET', '');
+
+        if ($s3Bucket === '') {
+            return new LocalFilesystem($paths->getBasePath('private') . '/Storage', EnvLoader::get('STORAGE_BASE_URL', ''));
+        }
+
+        $signer = new SigV4Signer(
+            EnvLoader::get('S3_ACCESS_KEY_ID', ''),
+            EnvLoader::get('S3_SECRET_ACCESS_KEY', ''),
+            EnvLoader::get('S3_REGION', 'us-east-1')
+        );
+
+        /** @var \Psr\Clock\ClockInterface $clock */
+        $clock = $c->get(ClockInterface::class);
+
+        return new S3Filesystem(
+            new StreamHttpClient(),
+            $signer,
+            $clock,
+            EnvLoader::get('S3_ENDPOINT', ''),
+            $s3Bucket,
+            EnvLoader::get('S3_PUBLIC_BASE_URL', '')
         );
     });
 
