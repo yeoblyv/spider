@@ -12,6 +12,8 @@ use Psr\Log\LoggerInterface;
 use Spider\Http\Exception\HttpException;
 use Spider\Http\Message\Response;
 use Spider\Http\Message\Stream;
+use Spider\Observability\ErrorReporting\ErrorReporterInterface;
+use Spider\Observability\ErrorReporting\NullErrorReporter;
 use Throwable;
 
 /**
@@ -19,21 +21,25 @@ use Throwable;
  *
  * Application-thrown {@see HttpException}s map to their status code; any other
  * Throwable becomes a 500. A per-status template is used when available,
- * otherwise a plain-text body is returned.
+ * otherwise a plain-text body is returned. Only a truly unexpected
+ * Throwable is forwarded to $reporter — an HttpException is an expected,
+ * handled condition, not the kind of error an external tracker needs to know about.
  */
 final class ErrorMiddleware implements MiddlewareInterface
 {
     /** @var array<int,string> status => template path */
     private array $tplMap;
     private ?LoggerInterface $log;
+    private ErrorReporterInterface $reporter;
 
     /**
      * @param array<int,string> $templates e.g. [404 => '/path/404.php', 500 => '/path/500.php']
      */
-    public function __construct(?array $templates = null, ?LoggerInterface $logger = null)
+    public function __construct(?array $templates = null, ?LoggerInterface $logger = null, ?ErrorReporterInterface $reporter = null)
     {
         $this->tplMap = $templates ?? [];
         $this->log    = $logger;
+        $this->reporter = $reporter ?? new NullErrorReporter();
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -73,6 +79,7 @@ final class ErrorMiddleware implements MiddlewareInterface
             } else {
                 error_log('[Spider] Uncaught: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
             }
+            $this->reporter->report($e, ['request_path' => $request->getUri()->getPath()]);
 
             $status = 500;
             $response = new Response($status);

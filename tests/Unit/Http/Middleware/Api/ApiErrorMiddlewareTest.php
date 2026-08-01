@@ -15,12 +15,13 @@ use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\Api\ApiErrorMiddleware;
 use Spider\Validation\ValidationException;
+use Tests\Fixtures\Observability\ErrorReporting\InMemoryErrorReporter;
 
 final class ApiErrorMiddlewareTest extends TestCase
 {
-    private function middleware(): ApiErrorMiddleware
+    private function middleware(?InMemoryErrorReporter $reporter = null): ApiErrorMiddleware
     {
-        return new ApiErrorMiddleware(new NullLogger());
+        return new ApiErrorMiddleware(new NullLogger(), $reporter ?? new InMemoryErrorReporter());
     }
 
     private function request(): ServerRequestInterface
@@ -102,5 +103,38 @@ final class ApiErrorMiddlewareTest extends TestCase
         self::assertSame('Internal Server Error', $body['title']);
         self::assertStringNotContainsString('SELECT', (string)$response->getBody());
         self::assertArrayNotHasKey('detail', $body);
+    }
+
+    public function test_an_unexpected_exception_is_forwarded_to_the_error_reporter(): void
+    {
+        $reporter = new InMemoryErrorReporter();
+        $exception = new \RuntimeException('boom');
+
+        $this->middleware($reporter)->process($this->request(), $this->throwing($exception));
+
+        self::assertCount(1, $reporter->reports());
+        self::assertSame($exception, $reporter->reports()[0]['exception']);
+    }
+
+    public function test_a_validation_exception_is_not_forwarded_to_the_error_reporter(): void
+    {
+        $reporter = new InMemoryErrorReporter();
+
+        $this->middleware($reporter)->process($this->request(), $this->throwing(
+            new ValidationException(['email' => ['required']])
+        ));
+
+        self::assertSame([], $reporter->reports());
+    }
+
+    public function test_an_http_exception_is_not_forwarded_to_the_error_reporter(): void
+    {
+        $reporter = new InMemoryErrorReporter();
+
+        $this->middleware($reporter)->process($this->request(), $this->throwing(
+            new NotFoundHttpException()
+        ));
+
+        self::assertSame([], $reporter->reports());
     }
 }

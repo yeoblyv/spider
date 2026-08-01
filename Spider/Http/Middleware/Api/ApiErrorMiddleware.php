@@ -12,6 +12,8 @@ use Psr\Log\LoggerInterface;
 use Spider\Http\Exception\HttpException;
 use Spider\Http\Message\Response;
 use Spider\Http\ProblemDetails;
+use Spider\Observability\ErrorReporting\ErrorReporterInterface;
+use Spider\Observability\ErrorReporting\NullErrorReporter;
 use Spider\Validation\ValidationException;
 use Throwable;
 
@@ -20,12 +22,17 @@ use Throwable;
  * `application/problem+json`, in place of {@see \Spider\Http\Middleware\ErrorMiddleware}'s
  * HTML/text (docs/security-and-api-spec.md §I.6). An unexpected exception's
  * message, file, and trace go only to the logger — the client gets a
- * generic "Internal Server Error", never internals or SQL text.
+ * generic "Internal Server Error", never internals or SQL text. Only a
+ * truly unexpected Throwable is forwarded to $reporter — an HttpException
+ * or ValidationException is an expected, handled condition, not the kind of
+ * error an external tracker needs to know about.
  */
 final class ApiErrorMiddleware implements MiddlewareInterface
 {
-    public function __construct(private readonly ?LoggerInterface $log = null)
-    {
+    public function __construct(
+        private readonly ?LoggerInterface $log = null,
+        private readonly ErrorReporterInterface $reporter = new NullErrorReporter(),
+    ) {
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -50,6 +57,7 @@ final class ApiErrorMiddleware implements MiddlewareInterface
             return $response;
         } catch (Throwable $e) {
             $this->logUnhandled($e);
+            $this->reporter->report($e, ['request_path' => $request->getUri()->getPath()]);
 
             return (new ProblemDetails(500, 'Internal Server Error'))->toResponse();
         }

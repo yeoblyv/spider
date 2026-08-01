@@ -39,6 +39,8 @@ use Spider\Http\RateLimit\RateLimiterInterface;
 use Spider\Http\ResponseEmitter;
 use Spider\Http\StaticFileServer;
 use Spider\Log\FileLogger;
+use Spider\Observability\ErrorReporting\ErrorReporterInterface;
+use Spider\Observability\ErrorReporting\LogErrorReporter;
 use Spider\Observability\Tracing\LogSpanExporter;
 use Spider\Observability\Tracing\OtlpHttpSpanExporter;
 use Spider\Observability\Tracing\Tracer;
@@ -110,6 +112,10 @@ $di->set(DatabaseInterface::class, function ($c) {
 $di->set(StaticFileServer::class, fn ($c) => new StaticFileServer($c->get(ClockInterface::class)));
 
 $di->set(RateLimiterInterface::class, fn ($c) => new DatabaseRateLimiter($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
+
+// Logs at CRITICAL by default — a real error-tracking service (Sentry and
+// similar) is a drop-in replacement behind the same interface.
+$di->set(ErrorReporterInterface::class, fn ($c) => new LogErrorReporter($c->get(LoggerInterface::class)));
 
 // OTEL_EXPORTER_OTLP_ENDPOINT is the standard OpenTelemetry env var name,
 // honored here without depending on the OpenTelemetry SDK itself (see
@@ -199,7 +205,7 @@ if ($isApiRequest) {
         new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
         new SecurityHeadersMiddleware($di->get(Nonce::class), false),
         new CorsMiddleware($corsOrigins),
-        new ApiErrorMiddleware($di->get(LoggerInterface::class)),
+        new ApiErrorMiddleware($di->get(LoggerInterface::class), $di->get(ErrorReporterInterface::class)),
         new JsonBodyMiddleware(),
         new RateLimitMiddleware($di->get(RateLimiterInterface::class), except: ['/api/v1/health']),
         new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
@@ -218,7 +224,7 @@ if ($isApiRequest) {
         new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
         $di->get(SecurityHeadersMiddleware::class),
         new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),
-        new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class)),
+        new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class), $di->get(ErrorReporterInterface::class)),
         new CsrfMiddleware(),
         new StaticMiddleware($di->get(StaticFileServer::class), $di->get(PathProvider::class)),
         new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
