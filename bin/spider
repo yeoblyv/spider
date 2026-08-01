@@ -17,7 +17,9 @@ use Spider\Console\Command\MakeControllerCommand;
 use Spider\Console\Command\MakeMigrationCommand;
 use Spider\Console\Command\RouteCacheCommand;
 use Spider\Console\Command\RouteClearCommand;
+use Spider\Console\Command\ScheduleRunCommand;
 use Spider\Console\Output;
+use Spider\Console\Scheduling\ShellProcessRunner;
 use Spider\Container\AutowiringCache;
 use Spider\Path\PathProvider;
 use Spider\Routing\RouteCache;
@@ -44,6 +46,8 @@ $app->register(new ConfigClearCommand(new ConfigCache($di->get(CacheInterface::c
 
 $app->register(new ContainerCacheCommand($di, $freshRoutes, $di->get(AutowiringCache::class)));
 $app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
+
+$app->register(new ScheduleRunCommand($di->get(PathProvider::class), $di->get(ClockInterface::class), new ShellProcessRunner()));
 
 /** @var list<string> $argv */
 $argv = $_SERVER['argv'] ?? [];
