@@ -33,6 +33,11 @@ use Spider\I18n\PluralRules;
 use Spider\I18n\Translator;
 use Spider\I18n\TranslatorInterface;
 use Spider\Log\FileLogger;
+use Spider\Mail\LogMailer;
+use Spider\Mail\MailerInterface;
+use Spider\Mail\Smtp\SmtpEncryption;
+use Spider\Mail\Smtp\SmtpMailer;
+use Spider\Mail\Smtp\StreamSmtpConnection;
 use Spider\Observability\ErrorReporting\ErrorReporterInterface;
 use Spider\Observability\ErrorReporting\LogErrorReporter;
 use Spider\Observability\Tracing\LogSpanExporter;
@@ -164,6 +169,37 @@ function buildContainer(): Container
         /** @var \Spider\I18n\Locale $locale */
         $locale = $c->get(Locale::class);
         return new Translator(new FileMessageLoader($paths->getBasePath('lang')), new PluralRules(), $locale);
+    });
+
+    // MAIL_HOST unset in dev: mail is logged instead of sent, same
+    // "off unless configured" default as Tracer's OTEL_EXPORTER_OTLP_ENDPOINT above.
+    $di->set(MailerInterface::class, function ($c) {
+        /** @var \Psr\Log\LoggerInterface $logger */
+        $logger = $c->get(LoggerInterface::class);
+        $mailHost = EnvLoader::get('MAIL_HOST', '');
+
+        if ($mailHost === '') {
+            return new LogMailer($logger);
+        }
+
+        $encryption = match (EnvLoader::get('MAIL_ENCRYPTION', 'none')) {
+            'tls' => SmtpEncryption::Tls,
+            'starttls' => SmtpEncryption::StartTls,
+            default => SmtpEncryption::None,
+        };
+
+        $username = EnvLoader::get('MAIL_USERNAME', '');
+        $password = EnvLoader::get('MAIL_PASSWORD', '');
+
+        return new SmtpMailer(
+            new StreamSmtpConnection(),
+            $mailHost,
+            (int)EnvLoader::get('MAIL_PORT', 587),
+            $encryption,
+            EnvLoader::get('MAIL_HELO_DOMAIN', 'localhost'),
+            $username !== '' ? $username : null,
+            $password !== '' ? $password : null
+        );
     });
 
     // Logs at CRITICAL by default — a real error-tracking service (Sentry and
