@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Http\Middleware\Api;
+
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\NullLogger;
+use Spider\Http\Exception\ForbiddenHttpException;
+use Spider\Http\Exception\NotFoundHttpException;
+use Spider\Http\Message\ServerRequest;
+use Spider\Http\Message\Uri;
+use Spider\Http\Middleware\Api\ApiErrorMiddleware;
+use Spider\Validation\ValidationException;
+
+final class ApiErrorMiddlewareTest extends TestCase
+{
+    private function middleware(): ApiErrorMiddleware
+    {
+        return new ApiErrorMiddleware(new NullLogger());
+    }
+
+    private function request(): ServerRequestInterface
+    {
+        return new ServerRequest('GET', new Uri('http://example.com/api/v1/widgets'));
+    }
+
+    private function throwing(\Throwable $e): RequestHandlerInterface
+    {
+        return new class ($e) implements RequestHandlerInterface {
+            public function __construct(private readonly \Throwable $e)
+            {
+            }
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                throw $this->e;
+            }
+        };
+    }
+
+    public function test_a_response_that_never_throws_passes_through_unchanged(): void
+    {
+        $handler = new class () implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new \Spider\Http\Message\Response(200);
+            }
+        };
+
+        $response = $this->middleware()->process($this->request(), $handler);
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    public function test_a_validation_exception_becomes_a_422_problem_with_field_errors(): void
+    {
+        $response = $this->middleware()->process($this->request(), $this->throwing(
+            new ValidationException(['email' => ['The email field is required.']])
+        ));
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
+
+        $body = json_decode((string)$response->getBody(), true);
+        self::assertSame(['email' => ['The email field is required.']], $body['errors']);
+    }
+
+    public function test_an_http_exception_maps_to_its_own_status_and_message(): void
+    {
+        $response = $this->middleware()->process($this->request(), $this->throwing(
+            new NotFoundHttpException('No such widget.')
+        ));
+
+        self::assertSame(404, $response->getStatusCode());
+
+        $body = json_decode((string)$response->getBody(), true);
+        self::assertSame('Not Found', $body['title']);
+        self::assertSame('No such widget.', $body['detail']);
+    }
+
+    public function test_an_http_exceptions_headers_are_forwarded(): void
+    {
+        $response = $this->middleware()->process($this->request(), $this->throwing(
+            new ForbiddenHttpException('Nope', ['X-Denied-Reason' => 'policy'])
+        ));
+
+        self::assertSame('policy', $response->getHeaderLine('X-Denied-Reason'));
+    }
+
+    public function test_an_unexpected_exception_becomes_a_generic_500_that_hides_the_message(): void
+    {
+        $response = $this->middleware()->process($this->request(), $this->throwing(
+            new \RuntimeException('SELECT * FROM users WHERE password = \'leaked\'')
+        ));
+
+        self::assertSame(500, $response->getStatusCode());
+
+        $body = json_decode((string)$response->getBody(), true);
+        self::assertSame('Internal Server Error', $body['title']);
+        self::assertStringNotContainsString('SELECT', (string)$response->getBody());
+        self::assertArrayNotHasKey('detail', $body);
+    }
+}
