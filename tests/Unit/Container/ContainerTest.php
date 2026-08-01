@@ -155,4 +155,59 @@ final class ContainerTest extends TestCase
         self::assertSame('Electric', $car->engine->describe());
         self::assertSame('V8', $global->describe());
     }
+
+    public function test_warm_recipes_for_includes_the_seed_class(): void
+    {
+        $container = new Container();
+
+        $recipes = $container->warmRecipesFor([V8Engine::class]);
+
+        self::assertArrayHasKey(V8Engine::class, $recipes);
+        self::assertSame([], $recipes[V8Engine::class]);
+    }
+
+    public function test_warm_recipes_for_follows_a_transitive_class_typed_dependency(): void
+    {
+        $container = new Container();
+
+        $recipes = $container->warmRecipesFor([Car::class]);
+
+        self::assertArrayHasKey(Car::class, $recipes);
+        self::assertSame('engine', $recipes[Car::class][0]['name']);
+        self::assertSame(EngineInterface::class, $recipes[Car::class][0]['typeName']);
+        // EngineInterface is an interface, not a concrete class — class_exists()
+        // is false for it, so the queue naturally stops there.
+        self::assertArrayNotHasKey(EngineInterface::class, $recipes);
+    }
+
+    public function test_warm_recipes_for_skips_a_class_bound_to_an_explicit_factory(): void
+    {
+        $container = new Container();
+        $container->set(V8Engine::class, fn () => new V8Engine());
+
+        $recipes = $container->warmRecipesFor([V8Engine::class]);
+
+        self::assertArrayNotHasKey(V8Engine::class, $recipes);
+    }
+
+    public function test_a_container_built_with_precompiled_recipes_never_reflects_a_covered_class(): void
+    {
+        $recipes = [V8Engine::class => []];
+        $container = new Container($recipes);
+
+        self::assertInstanceOf(V8Engine::class, $container->get(V8Engine::class));
+    }
+
+    public function test_a_precompiled_recipe_resolves_dependencies_the_same_way_live_reflection_would(): void
+    {
+        $warmer = new Container();
+        $recipes = $warmer->warmRecipesFor([Car::class]);
+
+        $container = new Container($recipes);
+        $container->set(EngineInterface::class, fn () => new V8Engine());
+
+        $car = $container->get(Car::class);
+
+        self::assertSame('V8', $car->engine->describe());
+    }
 }

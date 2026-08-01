@@ -27,6 +27,17 @@ final class Container implements ContainerInterface
     private array $contextual = [];
     /** @var string[] Classes currently being autowired, innermost last. */
     private array $resolving = [];
+    /** @var array<class-string, list<array{name: string, typeName: ?class-string, nullable: bool, hasDefault: bool, default: mixed}>> */
+    private array $recipes;
+
+    /**
+     * @param array<class-string, list<array{name: string, typeName: ?class-string, nullable: bool, hasDefault: bool, default: mixed}>> $precompiledRecipes
+     *        From {@see \Spider\Container\AutowiringCache::load()} — skips reflection entirely for every class it covers (roadmap §1's "compiled container").
+     */
+    public function __construct(array $precompiledRecipes = [])
+    {
+        $this->recipes = $precompiledRecipes;
+    }
 
     public function set(string $id, callable $factory, bool $shared = true): void
     {
@@ -87,31 +98,54 @@ final class Container implements ContainerInterface
             throw new ContainerException("Circular dependency detected: {$chain}");
         }
 
-        $reflection = new \ReflectionClass($class);
-        $constructor = $reflection->getConstructor();
-        if ($constructor === null) {
-            return new $class();
-        }
+        $recipe = $this->recipes[$class] ??= $this->reflectRecipe($class);
 
         $this->resolving[] = $class;
         try {
             $args = array_map(
-                fn (\ReflectionParameter $param): mixed => $this->resolveParameter($class, $param),
-                $constructor->getParameters()
+                fn (array $spec): mixed => $this->resolveFromRecipe($class, $spec),
+                $recipe
             );
-            return $reflection->newInstanceArgs($args);
+
+            return new $class(...$args);
         } finally {
             array_pop($this->resolving);
         }
     }
 
-    private function resolveParameter(string $consumerClass, \ReflectionParameter $param): mixed
+    /**
+     * The reflection work autowire() needs, done once per class rather than
+     * once per instantiation — memoized in $recipes, and skippable
+     * altogether when a precompiled recipe map was supplied at construction.
+     *
+     * @return list<array{name: string, typeName: ?class-string, nullable: bool, hasDefault: bool, default: mixed}>
+     */
+    private function reflectRecipe(string $class): array
     {
-        $type = $param->getType();
+        $constructor = (new \ReflectionClass($class))->getConstructor();
+        if ($constructor === null) {
+            return [];
+        }
 
-        if ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) {
-            $dependencyId = $type->getName();
+        return array_map(static function (\ReflectionParameter $param): array {
+            $type = $param->getType();
 
+            return [
+                'name' => $param->getName(),
+                'typeName' => ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) ? $type->getName() : null,
+                'nullable' => $type !== null && $type->allowsNull(),
+                'hasDefault' => $param->isDefaultValueAvailable(),
+                'default' => $param->isDefaultValueAvailable() ? $param->getDefaultValue() : null,
+            ];
+        }, $constructor->getParameters());
+    }
+
+    /** @param array{name: string, typeName: ?class-string, nullable: bool, hasDefault: bool, default: mixed} $spec */
+    private function resolveFromRecipe(string $consumerClass, array $spec): mixed
+    {
+        $dependencyId = $spec['typeName'];
+
+        if ($dependencyId !== null) {
             if (isset($this->contextual[$consumerClass][$dependencyId])) {
                 return ($this->contextual[$consumerClass][$dependencyId])($this);
             }
@@ -120,16 +154,51 @@ final class Container implements ContainerInterface
             }
         }
 
-        if ($param->isDefaultValueAvailable()) {
-            return $param->getDefaultValue();
+        if ($spec['hasDefault']) {
+            return $spec['default'];
         }
-        if ($type !== null && $type->allowsNull()) {
+        if ($spec['nullable']) {
             return null;
         }
 
         throw new ContainerException(
-            "Cannot resolve parameter \${$param->getName()} of {$consumerClass}: " .
+            "Cannot resolve parameter \${$spec['name']} of {$consumerClass}: " .
             'no type hint, binding, or default value.'
         );
+    }
+
+    /**
+     * Reflects $seedClasses and everything they transitively autowire (a
+     * controller's constructor dependencies, those dependencies' own
+     * dependencies, and so on), for a console command to hand to
+     * {@see \Spider\Container\AutowiringCache::store()}. A class already
+     * bound to an explicit factory via set() is never autowired, so it's
+     * skipped here too — reflecting it would compute a recipe nothing uses.
+     *
+     * @param list<class-string> $seedClasses
+     * @return array<class-string, list<array{name: string, typeName: ?class-string, nullable: bool, hasDefault: bool, default: mixed}>>
+     */
+    public function warmRecipesFor(array $seedClasses): array
+    {
+        $recipes = [];
+        $queue = $seedClasses;
+
+        while ($queue !== []) {
+            $class = array_shift($queue);
+            if (isset($recipes[$class]) || isset($this->factories[$class]) || !class_exists($class)) {
+                continue;
+            }
+
+            $recipe = $this->reflectRecipe($class);
+            $recipes[$class] = $recipe;
+
+            foreach ($recipe as $spec) {
+                if ($spec['typeName'] !== null) {
+                    $queue[] = $spec['typeName'];
+                }
+            }
+        }
+
+        return $recipes;
     }
 }
