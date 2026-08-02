@@ -15,13 +15,14 @@ status: draft
 
 ## Methods
 
-### `__construct(Spider\Security\Token\TokenRepositoryInterface $repository, Spider\Security\Crypto\CryptoInterface $crypto, Psr\Clock\ClockInterface $clock): mixed` {#tokenservice-__construct}
+### `__construct(Spider\Security\Token\TokenRepositoryInterface $repository, Spider\Security\Crypto\CryptoInterface $crypto, Psr\Clock\ClockInterface $clock, ?Spider\Observability\Alerting\AlertNotifierInterface $alerts): mixed` {#tokenservice-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$repository` | `Spider\Security\Token\TokenRepositoryInterface` |  |
 | `$crypto` | `Spider\Security\Crypto\CryptoInterface` |  |
 | `$clock` | `Psr\Clock\ClockInterface` |  |
+| `$alerts` | `?Spider\Observability\Alerting\AlertNotifierInterface` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0

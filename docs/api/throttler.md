@@ -21,7 +21,7 @@ throttling and, once the delay saturates at its cap, an effective lockout.
 
 ## Methods
 
-### `__construct(Spider\Security\Auth\Throttle\ThrottleStoreInterface $store, Psr\Clock\ClockInterface $clock, int $freeAttempts, int $baseDelaySeconds, int $maxDelaySeconds): mixed` {#throttler-__construct}
+### `__construct(Spider\Security\Auth\Throttle\ThrottleStoreInterface $store, Psr\Clock\ClockInterface $clock, int $freeAttempts, int $baseDelaySeconds, int $maxDelaySeconds, ?Spider\Observability\Alerting\AlertNotifierInterface $alerts): mixed` {#throttler-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -30,6 +30,7 @@ throttling and, once the delay saturates at its cap, an effective lockout.
 | `$freeAttempts` | `int` |  |
 | `$baseDelaySeconds` | `int` |  |
 | `$maxDelaySeconds` | `int` |  |
+| `$alerts` | `?Spider\Observability\Alerting\AlertNotifierInterface` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0

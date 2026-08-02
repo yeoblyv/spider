@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**250 symbols documented.**
+**252 symbols documented.**
 
 ## Spider\Cache
 
@@ -253,23 +253,34 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Markdown
 
-- [Spider\Markdown\MarkdownBlockParserInterface](./markdownblockparserinterface.md)
-- [Spider\Markdown\MarkdownBlockquoteBlockParser](./markdownblockquoteblockparser.md)
-- [Spider\Markdown\MarkdownCodeBlockParser](./markdowncodeblockparser.md)
-- [Spider\Markdown\MarkdownHeaderBlockParser](./markdownheaderblockparser.md)
-- [Spider\Markdown\MarkdownHrBlockParser](./markdownhrblockparser.md)
-- [Spider\Markdown\MarkdownInlineParser](./markdowninlineparser.md)
-- [Spider\Markdown\MarkdownListBlockParser](./markdownlistblockparser.md)
-- [Spider\Markdown\MarkdownParagraphBlockParser](./markdownparagraphblockparser.md)
+- [Spider\Markdown\HtmlRenderer](./htmlrenderer.md)
 - [Spider\Markdown\MarkdownParser](./markdownparser.md)
 - [Spider\Markdown\MarkdownParserInterface](./markdownparserinterface.md)
-- [Spider\Markdown\MarkdownTableBlockParser](./markdowntableblockparser.md)
+
+## Spider\Markdown\Block
+
+- [Spider\Markdown\Block\Block](./block.md)
+- [Spider\Markdown\Block\BlockParser](./blockparser.md)
+- [Spider\Markdown\Block\BlockType](./blocktype.md)
+- [Spider\Markdown\Block\LineCursor](./linecursor.md)
+
+## Spider\Markdown\Inline
+
+- [Spider\Markdown\Inline\Entities](./entities.md)
+- [Spider\Markdown\Inline\InlineParser](./inlineparser.md)
 
 ## Spider\Mvc
 
 - [Spider\Mvc\AbstractController](./abstractcontroller.md)
 - [Spider\Mvc\ControllerInterface](./controllerinterface.md)
 - [Spider\Mvc\View](./view.md)
+
+## Spider\Observability\Alerting
+
+- [Spider\Observability\Alerting\AlertNotifierInterface](./alertnotifierinterface.md)
+- [Spider\Observability\Alerting\AlertSeverity](./alertseverity.md)
+- [Spider\Observability\Alerting\NullAlertNotifier](./nullalertnotifier.md)
+- [Spider\Observability\Alerting\WebhookAlertNotifier](./webhookalertnotifier.md)
 
 ## Spider\Observability\ErrorReporting
 

@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `Spider\Markdown` rewritten from a single-pass regex engine to a real two-phase
+  CommonMark parser: `Spider\Markdown\Block\BlockParser` builds a block-structure
+  tree following the spec's container-block algorithm (open blocks matched as
+  deep as possible per line, then new block starts, with lazy paragraph
+  continuation across blockquotes/list items), and `Spider\Markdown\Inline\InlineParser`
+  resolves inline content via a delimiter-stack algorithm for emphasis and
+  bracket-matching for links/images, both against the CommonMark 0.31.2 spec.
+  `Spider\Markdown\Block\LineCursor` centralizes tab-stop-aware indentation
+  handling (a tab expands to the next multiple of 4 only when consumed as
+  structural indentation; a tab inside code content stays literal).
+  `docs/api/` regenerated to match; `Spider\Markdown\MarkdownParser`'s public
+  `parse(string): string` contract is unchanged.
+
+### Security
+- The Markdown engine keeps its existing safe-by-default posture through the
+  rewrite: raw HTML (inline tags and HTML blocks) is recognized structurally
+  per spec but rendered escaped, not passed through verbatim — a documented,
+  intentional deviation from the spec, covered by
+  `tests/Security/MarkdownRawHtmlSecurityTest.php`. Link/image/autolink
+  destinations now use a deny-list of dangerous schemes (`javascript:`,
+  `vbscript:`, `data:` outside images, `file:`) instead of the previous
+  three-scheme allow-list, so legitimate schemes (`irc:`, `tel:`, custom
+  schemes) resolve per spec while staying safe.
+
+### Added
+- `tests/Unit/Markdown/CommonMarkSpecTest.php` runs the engine against the
+  official CommonMark 0.31.2 spec test suite (652 examples,
+  `tests/Fixtures/Markdown/commonmark-spec-0.31.2.json`); 566 of the 588
+  in-scope examples pass (the "HTML blocks" and "Raw HTML" sections are
+  excluded outright for the reason above), with every other known gap listed
+  and individually explained in the test's `KNOWN_GAPS` map rather than
+  silently skipped.
+
 ## [1.0.0] - 2026-08-02
 
 First stable release. The public API is now covered by [Semantic Versioning](https://semver.org/spec/v2.0.0.html):

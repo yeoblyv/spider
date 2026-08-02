@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Markdown;
 
 use PHPUnit\Framework\TestCase;
-use Spider\Markdown\MarkdownInlineParser;
+use Spider\Markdown\Inline\InlineParser;
 
 final class MarkdownInlineParserTest extends TestCase
 {
-    private function parser(): MarkdownInlineParser
+    private function parser(): InlineParser
     {
-        return new MarkdownInlineParser();
+        return new InlineParser();
     }
 
     public function test_raw_html_is_escaped(): void
@@ -23,7 +23,9 @@ final class MarkdownInlineParserTest extends TestCase
     {
         self::assertSame('<strong>bold</strong>', $this->parser()->parse('**bold**'));
         self::assertSame('<em>italic</em>', $this->parser()->parse('*italic*'));
-        self::assertSame('<strong><em>both</em></strong>', $this->parser()->parse('***both***'));
+        // Matches the CommonMark spec's own example 467 for "***foo***": em is
+        // the outer element, strong the inner one.
+        self::assertSame('<em><strong>both</strong></em>', $this->parser()->parse('***both***'));
         self::assertSame('<del>gone</del>', $this->parser()->parse('~~gone~~'));
     }
 

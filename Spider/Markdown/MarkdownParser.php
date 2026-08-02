@@ -4,52 +4,33 @@ declare(strict_types=1);
 
 namespace Spider\Markdown;
 
+use Spider\Markdown\Block\BlockParser;
+
+/**
+ * Converts Markdown source to HTML: {@see BlockParser} builds the block
+ * structure (also collecting link reference definitions), then
+ * {@see HtmlRenderer} walks it, parsing each leaf block's inline content.
+ *
+ * Targets the CommonMark 0.31.2 spec, verified against its own ~650-example
+ * test suite (see `tests/Markdown/CommonMarkSpecTest.php`) — with one
+ * intentional, documented deviation: raw HTML (blocks and inline tags) is
+ * rendered escaped rather than passed through, so this parser stays safe to
+ * use on untrusted input. GFM tables are supported as an extension.
+ */
 class MarkdownParser implements MarkdownParserInterface
 {
-    /** @var MarkdownBlockParserInterface[] */
-    private array $blockParsers = [];
-    private MarkdownInlineParser $inlineParser;
-    private MarkdownHeaderBlockParser $headerParser;
+    private BlockParser $blockParser;
 
     public function __construct()
     {
-        $this->inlineParser = new MarkdownInlineParser();
-        $this->headerParser = new MarkdownHeaderBlockParser($this->inlineParser);
-        $this->blockParsers = [
-            $this->headerParser,
-            new MarkdownHrBlockParser(),
-            new MarkdownCodeBlockParser(),
-            new MarkdownBlockquoteBlockParser($this->inlineParser),
-            new MarkdownListBlockParser($this->inlineParser),
-            new MarkdownTableBlockParser($this->inlineParser),
-            new MarkdownParagraphBlockParser($this->inlineParser), // always last!
-        ];
+        $this->blockParser = new BlockParser();
     }
 
     public function parse(string $markdown): string
     {
-        $this->headerParser->reset();
+        $document = $this->blockParser->parse($markdown);
+        $renderer = new HtmlRenderer($this->blockParser->references());
 
-        $lines = preg_split('/\r\n|\r|\n/', $markdown) ?: [];
-        $result = '';
-        $i = 0;
-        while ($i < count($lines)) {
-            $handled = false;
-            foreach ($this->blockParsers as $parser) {
-                if ($parser->match($lines[$i])) {
-                    list($html, $consumed) = $parser->parse($lines, $i);
-                    if ($html !== null) {
-                        $result .= $html . "\n";
-                    }
-                    $i += $consumed ?: 1;
-                    $handled = true;
-                    break;
-                }
-            }
-            if (!$handled) {
-                $i++;
-            } // blank / unrecognized line
-        }
-        return $result;
+        return rtrim($renderer->render($document), "\n");
     }
 }
