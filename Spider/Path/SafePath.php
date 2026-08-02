@@ -32,9 +32,20 @@ final class SafePath
             return null;
         }
 
-        $candidate = rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
-
         $realBase = realpath($baseDir);
+        if ($realBase === false) {
+            // The base itself doesn't exist (or isn't reachable) — nothing can safely resolve inside it.
+            return null;
+        }
+
+        // Built from the *canonicalized* base, not the raw $baseDir the
+        // caller passed in — on a platform where a raw path and its
+        // realpath() differ (macOS's /tmp -> /private/tmp symlink, a
+        // Windows short 8.3-style path from sys_get_temp_dir() versus
+        // realpath()'s long form), comparing a candidate built from the raw
+        // base against a canonicalized base would false-positive as
+        // "escapes the root" for a perfectly legitimate path.
+        $candidate = rtrim($realBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
         // The target may not exist yet, so fall back to the raw candidate.
         $realCand = realpath($candidate) ?: $candidate;
 
