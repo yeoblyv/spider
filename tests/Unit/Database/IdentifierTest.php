@@ -37,5 +37,7 @@ final class IdentifierTest extends TestCase
         yield 'leading digit' => ['1users'];
         yield 'sql comment' => ['users -- '];
         yield 'parentheses' => ['COUNT(*)'];
+        yield 'trailing newline' => ["users\n"];
+        yield 'trailing newline after qualified name' => ["users.id\n"];
     }
 }

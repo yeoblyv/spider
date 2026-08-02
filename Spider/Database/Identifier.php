@@ -14,7 +14,8 @@ namespace Spider\Database;
  */
 final class Identifier
 {
-    private const PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/';
+    // The D modifier is required: without it, $ matches before a trailing "\n" too, so "col\n" would pass.
+    private const PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/D';
 
     /**
      * Validate $name and return it quoted for safe interpolation into SQL.

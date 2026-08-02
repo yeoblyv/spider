@@ -42,10 +42,24 @@ final class InlineParser
     private ?int $head = null;
     private ?int $tail = null;
 
-    /** @var list<int> node ids, in document order, for delimiter runs still eligible to open/close. */
-    private array $delimiterStack = [];
+    /**
+     * The delimiter stack (emphasis runs still eligible to open/close) as
+     * its own doubly-linked list over the same node ids, separate from the
+     * main text/html node list above. A flat array here would make removal
+     * (splicing out a matched opener/closer pair, or truncating the whole
+     * stack when a link/image closes) cost O(remaining stack length) even
+     * with array_splice — fine occasionally, but on adversarial input with
+     * many short-lived delimiters it degrades to O(n²) overall. A linked
+     * list makes every removal O(1) regardless of how much stack remains.
+     * @var array<int, ?int> node id => previous delimiter id in the stack
+     */
+    private array $delimPrev = [];
+    /** @var array<int, ?int> node id => next delimiter id in the stack */
+    private array $delimNext = [];
+    private ?int $delimHead = null;
+    private ?int $delimTail = null;
 
-    /** @var list<array{nodeId: int, isImage: bool, active: bool, stackBottom: int, rawStart: int}> */
+    /** @var list<array{nodeId: int, isImage: bool, active: bool, stackBottom: ?int, rawStart: int}> */
     private array $brackets = [];
 
     /** @param array<string, array{dest: string, title: ?string}> $references */
@@ -60,11 +74,14 @@ final class InlineParser
         $this->nextId = 0;
         $this->head = null;
         $this->tail = null;
-        $this->delimiterStack = [];
+        $this->delimPrev = [];
+        $this->delimNext = [];
+        $this->delimHead = null;
+        $this->delimTail = null;
         $this->brackets = [];
 
         $this->scan($text);
-        $this->processEmphasis(0);
+        $this->processEmphasis(null);
         $this->trimTrailingSpaces($this->tail);
 
         return $this->renderFrom($this->head);
@@ -108,9 +125,34 @@ final class InlineParser
     private function appendDelim(string $char, int $count, bool $canOpen, bool $canClose): int
     {
         $id = $this->append(['type' => 'delim', 'char' => $char, 'count' => $count, 'canOpen' => $canOpen, 'canClose' => $canClose, 'active' => true]);
-        $this->delimiterStack[] = $id;
+        $this->delimPrev[$id] = $this->delimTail;
+        $this->delimNext[$id] = null;
+        if ($this->delimTail !== null) {
+            $this->delimNext[$this->delimTail] = $id;
+        } else {
+            $this->delimHead = $id;
+        }
+        $this->delimTail = $id;
 
         return $id;
+    }
+
+    /** Removes a delimiter from the stack in O(1) — it stays in the main node list as literal text. */
+    private function unlinkDelim(int $id): void
+    {
+        $prev = $this->delimPrev[$id] ?? null;
+        $next = $this->delimNext[$id] ?? null;
+        if ($prev !== null) {
+            $this->delimNext[$prev] = $next;
+        } else {
+            $this->delimHead = $next;
+        }
+        if ($next !== null) {
+            $this->delimPrev[$next] = $prev;
+        } else {
+            $this->delimTail = $prev;
+        }
+        unset($this->delimPrev[$id], $this->delimNext[$id]);
     }
 
     /** Truncates the list at (and including) $fromId, replacing that whole suffix with one new text node. */
@@ -218,7 +260,7 @@ final class InlineParser
 
             if ($ch === '[') {
                 $nodeId = $this->appendText('[');
-                $this->brackets[] = ['nodeId' => $nodeId, 'isImage' => false, 'active' => true, 'stackBottom' => count($this->delimiterStack), 'rawStart' => $i + 1];
+                $this->brackets[] = ['nodeId' => $nodeId, 'isImage' => false, 'active' => true, 'stackBottom' => $this->delimTail, 'rawStart' => $i + 1];
                 $i++;
 
                 continue;
@@ -226,7 +268,7 @@ final class InlineParser
 
             if ($ch === '!' && $i + 1 < $len && $text[$i + 1] === '[') {
                 $nodeId = $this->appendText('![');
-                $this->brackets[] = ['nodeId' => $nodeId, 'isImage' => true, 'active' => true, 'stackBottom' => count($this->delimiterStack), 'rawStart' => $i + 2];
+                $this->brackets[] = ['nodeId' => $nodeId, 'isImage' => true, 'active' => true, 'stackBottom' => $this->delimTail, 'rawStart' => $i + 2];
                 $i += 2;
 
                 continue;
@@ -556,10 +598,16 @@ final class InlineParser
         }
 
         $this->replaceSuffixWithText($bracket['nodeId'], $html);
-        $this->delimiterStack = array_values(array_filter(
-            $this->delimiterStack,
-            fn (int $id): bool => $id < $bracket['nodeId'] || !array_key_exists($id, $this->nodes)
-        ));
+        // Every delimiter from the bracket's own stackBottom onward belongs
+        // to its now-fully-rendered inner text — truncate the stack back to
+        // exactly where it stood when the bracket opened.
+        if ($bracket['stackBottom'] !== null) {
+            $this->delimNext[$bracket['stackBottom']] = null;
+            $this->delimTail = $bracket['stackBottom'];
+        } else {
+            $this->delimHead = null;
+            $this->delimTail = null;
+        }
 
         if (!$isImage) {
             for ($k = 0; $k < $bracketIndex; $k++) {
@@ -653,22 +701,48 @@ final class InlineParser
     // Emphasis (delimiter stack processing, spec Appendix)
     // ------------------------------------------------------------------
 
-    private function processEmphasis(int $stackBottom): void
+    /** @param ?int $stackBottomId Only delimiters *after* this one (or, if null, the whole stack) are in scope. */
+    private function processEmphasis(?int $stackBottomId): void
     {
-        $closerIndex = $stackBottom;
-        while ($closerIndex < count($this->delimiterStack)) {
-            $closerId = $this->delimiterStack[$closerIndex];
+        /**
+         * Per-class lower bound (a node id) below which scanning for an
+         * opener is already known to be futile — the "openers_bottom"
+         * optimization from the CommonMark spec appendix. Node ids increase
+         * monotonically in document order and the stack is never reordered,
+         * so once a class of closer has scanned down to stackBottomId
+         * without finding a match, no later closer of that same class can
+         * find one below that point either — new openers can only appear
+         * further right (a higher id). Without this, input with many
+         * delimiters that never pair (e.g. alternating "*_*_*_...") forces
+         * every closer to rescan the whole stack: quadratic in input size.
+         *
+         * @var array<string, int>
+         */
+        $openersBottom = [];
+
+        $closerId = $stackBottomId === null ? $this->delimHead : ($this->delimNext[$stackBottomId] ?? null);
+
+        while ($closerId !== null) {
             $closer = $this->nodes[$closerId] ?? null;
             if ($closer === null || !$closer['canClose']) {
-                $closerIndex++;
+                $closerId = $this->delimNext[$closerId] ?? null;
 
                 continue;
             }
 
-            $openerIndex = $closerIndex - 1;
+            // $closer['canClose'] is already guaranteed true above.
+            $classKey = $closer['char'] . '|' . ($closer['canOpen'] ? 1 : 0) . '|' . ($closer['count'] % 3);
+            $bottomId = $openersBottom[$classKey] ?? -1;
+
+            $openerId = $this->delimPrev[$closerId] ?? null;
             $found = null;
-            while ($openerIndex >= $stackBottom) {
-                $openerId = $this->delimiterStack[$openerIndex];
+            while ($openerId !== null && $openerId !== $stackBottomId) {
+                // Strict "<": the earlier closer that set this bound was never
+                // itself checked as an opener (that would be self-pairing),
+                // so its own position must still be a valid candidate here.
+                if ($openerId < $bottomId) {
+                    break;
+                }
                 $opener = $this->nodes[$openerId] ?? null;
                 if ($opener !== null && $opener['canOpen'] && $opener['char'] === $closer['char']) {
                     // $opener['canOpen'] and $closer['canClose'] are already guaranteed true above.
@@ -676,27 +750,27 @@ final class InlineParser
                     $bothMultiplesOf3 = ($opener['count'] % 3 === 0) && ($closer['count'] % 3 === 0);
                     $oddball = $opener['canClose'] || $closer['canOpen'];
                     if (!$oddball || $sumMod3 !== 0 || $bothMultiplesOf3) {
-                        $found = $openerIndex;
+                        $found = $openerId;
 
                         break;
                     }
                 }
-                $openerIndex--;
+                $openerId = $this->delimPrev[$openerId] ?? null;
             }
 
             if ($found === null) {
+                // Nothing between stackBottomId and here works for this class — never rescan that range for it again.
+                $openersBottom[$classKey] = $closerId;
+                $next = $this->delimNext[$closerId] ?? null;
                 if (!$closer['canOpen']) {
-                    unset($this->delimiterStack[$closerIndex]);
-                    $this->delimiterStack = array_values($this->delimiterStack);
-
-                    continue;
+                    $this->unlinkDelim($closerId);
                 }
-                $closerIndex++;
+                $closerId = $next;
 
                 continue;
             }
 
-            $openerId = $this->delimiterStack[$found];
+            $openerId = $found;
             $opener = $this->nodes[$openerId];
 
             if ($opener['char'] === '~') {
@@ -716,43 +790,32 @@ final class InlineParser
             $this->insertAfter($openerId, ['type' => 'text', 'html' => $openTag]);
             $this->insertBefore($closerId, ['type' => 'text', 'html' => $closeTag]);
 
-            $openerNowEmpty = $this->nodes[$openerId]['count'] === 0;
-            if ($openerNowEmpty) {
+            // Every delimiter strictly between opener and closer can never
+            // match anything else (spec) — drop them from the stack (they
+            // stay in the main node list as literal text) before the two
+            // ends themselves are unlinked, or their O(1) removal below
+            // would leave this stretch of the stack pointing through them.
+            $between = $this->delimNext[$openerId] ?? null;
+            while ($between !== null && $between !== $closerId) {
+                $next = $this->delimNext[$between] ?? null;
+                $this->unlinkDelim($between);
+                $between = $next;
+            }
+
+            $nextClosePosition = $this->delimNext[$closerId] ?? null;
+
+            if ($this->nodes[$openerId]['count'] === 0) {
                 $this->removeNode($openerId);
+                $this->unlinkDelim($openerId);
             }
-            $closerNowEmpty = $this->nodes[$closerId]['count'] === 0;
-            if ($closerNowEmpty) {
+
+            if ($this->nodes[$closerId]['count'] === 0) {
                 $this->removeNode($closerId);
+                $this->unlinkDelim($closerId);
+                $closerId = $nextClosePosition;
             }
-
-            $removeIds = [];
-            for ($k = $found + 1; $k < $closerIndex; $k++) {
-                // Delimiters strictly between opener and closer that weren't used stay in the stream as text but drop out of the stack.
-                $removeIds[] = $this->delimiterStack[$k];
-            }
-            $newStack = [];
-            foreach ($this->delimiterStack as $idx => $id) {
-                if ($idx === $found && $openerNowEmpty) {
-                    continue;
-                }
-                if (in_array($id, $removeIds, true)) {
-                    continue;
-                }
-                if ($idx === $closerIndex && $closerNowEmpty) {
-                    continue;
-                }
-                $newStack[] = $id;
-            }
-            $this->delimiterStack = $newStack;
-
-            if (!$closerNowEmpty) {
-                $closerIndex = array_search($closerId, $this->delimiterStack, true);
-            } else {
-                $closerIndex = array_search($closerId, $this->delimiterStack, true);
-                if ($closerIndex === false) {
-                    $closerIndex = $found;
-                }
-            }
+            // else: re-examine the same closer next iteration — its count
+            // dropped but it may still have enough left to pair again.
         }
     }
 

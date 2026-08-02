@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Fixed an algorithmic-complexity (DoS) bug in `Spider\Markdown\Inline\InlineParser`'s
+  emphasis delimiter-stack processing, found during an independent adversarial
+  security review ahead of the 1.0.0 release: the algorithm rescanned the
+  whole delimiter stack per closer with no lower bound (the spec's own
+  "openers_bottom" optimization was missing), and separately rebuilt the
+  stack array on every successful match. Together, an input with many
+  delimiters that never pair (e.g. alternating `*_*_*_...`), or many small
+  emphasis pairs in sequence, degraded quadratically — a ~64 KB adversarial
+  paragraph pinned a PHP worker for tens of seconds, which the parser's own
+  "safe to use on untrusted input" claim did not account for. Fixed by
+  giving the delimiter stack its own doubly-linked structure (removal is now
+  O(1) regardless of how much stack remains, mirroring the main node list's
+  existing design) plus the spec's per-class lower-bound tracking. Verified
+  linear on 1&nbsp;MB of adversarial input (2.6s vs. a projected 40s+ at a
+  fraction of that size beforehand); regression-guarded by
+  `tests/Security/MarkdownDenialOfServiceTest.php`.
+- `Spider\Database\Identifier::quote()`'s validation regex was missing the
+  `D` modifier, so a trailing newline (`"col\n"`) passed validation — not
+  exploitable as SQL injection (the newline sits inside the closing
+  backtick, no early quote-close is possible), but an identifier validator
+  should be exact. Also found during the same review.
+
 ### Added
 - `docs/architecture/{auth,persistence,observability}.md`: three architecture
   pages for subsystems that previously had only auto-generated per-symbol API
