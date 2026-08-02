@@ -4,12 +4,12 @@ Spider treats security as a core property. If you believe you have found a vulne
 
 ## Supported versions
 
-Spider is pre-1.0 and under active development. Until the first stable release, security fixes are applied to the `main` branch only.
+Spider follows the LTS and support-window policy in [UPGRADING.md](UPGRADING.md).
 
 | Version | Supported |
 |---|---|
-| `main` (pre-release) | ✅ |
-| tagged releases | from 1.0.0 onward |
+| `1.x` | ✅ active support |
+| `main` (unreleased) | ✅ |
 
 ## Reporting a vulnerability
 
