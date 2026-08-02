@@ -63,6 +63,9 @@
         "optimize-autoloader": true,
         "allow-plugins": {
             "cyclonedx/cyclonedx-php-composer": true
+        },
+        "platform": {
+            "php": "8.2.0"
         }
     },
     "minimum-stability": "stable",
