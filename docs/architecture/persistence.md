@@ -1,0 +1,127 @@
+---
+id: architecture.persistence
+title: Persistence
+slug: /architecture/persistence
+category: Architecture
+since: 1.0.0
+status: draft
+---
+
+[Docs](../README.md) / [Architecture](./README.md) / **Persistence**
+
+# Persistence
+
+![status](https://img.shields.io/badge/status-draft-9e9e9e)
+![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
+
+`Spider\Database\DatabaseInterface` is the whole contract a data layer needs: run a parameterized query, manage a transaction. `Query` is a fluent builder on top of it; `MigrationRunner`/`SeederRunner` manage schema and fixtures; `ConnectionManager` resolves more than one named connection when an application needs one. Data Mapper over Active Record is a settled decision (ADR-0003) — nothing here gives a model object a `save()` method or static finder; persistence is always something a caller does *to* data, not something data does to itself.
+
+## On this page
+
+- [Overview](#overview)
+- [Values are bound, identifiers are allow-listed](#values-are-bound-identifiers-are-allow-listed)
+- [Transactions](#transactions)
+- [Migrations](#migrations)
+- [Multiple connections](#multiple-connections)
+- [API](#api)
+- [See also](#see-also)
+- [References](#references)
+
+---
+
+## Overview
+
+```php
+$user = $query->table('users')->where('email', $email)->first();
+
+$query->table('posts')
+    ->join('users', 'posts.author_id', '=', 'users.id')
+    ->where('posts.published', true)
+    ->orderBy('posts.created_at', 'DESC')
+    ->paginate(perPage: 20, page: 2);
+```
+
+`Query` wraps one `DatabaseInterface` connection and builds `SELECT`/`INSERT`/`UPDATE`/`DELETE` SQL from fluent calls — `where()`/`join()`/`orderBy()` accumulate clauses, and a terminal call (`get()`, `first()`, `paginate()`, `insert()`, `update()`, `delete()`, or an aggregate like `count()`) executes. `paginate()` runs a second, `LIMIT`/`OFFSET`-free count query reusing the same `where()`/`join()` clauses, since a page's row count is never the total across every page.
+
+## Values are bound, identifiers are allow-listed
+
+Two different threats need two different defenses, and `Query` never conflates them (closes audit finding F-06). A **value** — anything a user actually types, like the `$email` above — is always a bound parameter, never concatenated into SQL:
+
+```php
+$this->where[] = Identifier::quote($column) . ' ' . $op->value . ' ?';
+$this->bindings[] = $value;
+```
+
+An **identifier** — a table or column *name* — can't be bound as a parameter the same way (`?` stands in for a value, not a name), so `Identifier::quote()` validates it against a strict pattern (`[A-Za-z_][A-Za-z0-9_]*`, optionally `table.column`) before it ever reaches SQL, and throws `\InvalidArgumentException` for anything else. Every method that accepts a column or table name — `table()`, `select()`, `where()`, `join()`, `orderBy()`, the keys of `insert()`/`update()`'s data arrays — routes through it. `where()`'s comparison operator and `join()`'s type go through the same allow-list discipline, against the `ComparisonOperator`/`JoinType` enums, so `where($col, $userSuppliedOperator, $value)` can't smuggle in arbitrary SQL either.
+
+## Transactions
+
+`DatabaseInterface::transaction(callable $callback): mixed` is the one API an application needs for multi-statement atomicity:
+
+```php
+$db->transaction(function () use ($db, $fromId, $toId, $amount) {
+    $db->query('UPDATE accounts SET balance = balance - ? WHERE id = ?', [$amount, $fromId]);
+    $db->query('UPDATE accounts SET balance = balance + ? WHERE id = ?', [$amount, $toId]);
+});
+```
+
+Commits on a normal return, rolls back and re-throws on any exception. `TransactionalTrait` (shared by every `DatabaseInterface` implementation) tracks nesting depth so a `transaction()` call made from inside another one joins the outer transaction instead of starting a new one — a repository method that wraps its own writes in `transaction()` composes safely with a caller that's already inside one.
+
+`MySQL\Connection` connects lazily, on the first `query()`/`transaction()` call, not in its constructor — building the connection object (e.g. while assembling a request pipeline) never touches the network, so an unreachable database fails from inside whatever try/catch is already handling that request rather than aborting bootstrap before any error handling exists. Driver exceptions are logged with full detail and re-thrown as a generic `\RuntimeException`, so a raw PDO message — which can reference schema or connection details — never reaches a caller or an error page.
+
+## Migrations
+
+A migration is a `MigrationInterface` instance (`up()`/`down()`), returned directly from a migration file — typically an anonymous class — rather than discovered by guessing a class name from a filename:
+
+```php title="migrations/2026_08_01_000000_create_posts_table.php"
+return new class implements MigrationInterface {
+    public function up(DatabaseInterface $db): void
+    {
+        $db->query('CREATE TABLE posts (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL)');
+    }
+
+    public function down(DatabaseInterface $db): void
+    {
+        $db->query('DROP TABLE posts');
+    }
+};
+```
+
+`MigrationRegistry` collects these from one or more registered directories, keyed by version (the filename's leading timestamp); `MigrationRunner::up()` applies every version not yet recorded in its own `migrations` tracking table, each inside its own transaction, in version order. `down()` rolls back only the single most-recently-applied migration — never a batch — and refuses (`\RuntimeException`) to roll back a version whose file is no longer present on disk, since there'd be nothing to run. `SeederRunner` follows the identical shape for fixture data, one transaction per seeder.
+
+## Multiple connections
+
+`ConnectionManager` resolves connections by name, lazily and once each — a factory registered under a name isn't invoked until the first `connection($name)` call, and the result is memoized:
+
+```php
+$connections->register('default', fn () => new MySQL\Connection(...));
+$connections->register('reporting', fn () => new MySQL\Connection(/* read replica */));
+
+$connections->connection('reporting')->query('SELECT ...');
+```
+
+Connections are never shared globally — a `ConnectionManager` instance is itself an explicit dependency, injected wherever an application needs to pick a connection by name, not a static registry any code can reach into.
+
+## API
+
+- [`DatabaseInterface`](../api/databaseinterface.md)
+- [`Query`](../api/query.md)
+- [`Identifier::quote()`](../api/identifier.md#identifier-quote)
+- [`MigrationRunner`](../api/migrationrunner.md) / [`MigrationInterface`](../api/migrationinterface.md)
+- [`ConnectionManager`](../api/connectionmanager.md)
+
+## See also
+
+- [Kernel](./kernel.md)
+- [Container](./container.md)
+
+## References
+
+- [R1]: ../roadmap.md#2-persistence "Development Plan & Capability Register — Persistence"
+- [R2]: ../adr/0003-persistence-pattern.md "ADR-0003 — Data Mapper over Active Record"
+
+## Changelog
+
+- `1.0.0` — Initial version.
+
+[Changelog]: ../../CHANGELOG.md

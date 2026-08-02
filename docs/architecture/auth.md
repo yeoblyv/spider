@@ -1,0 +1,121 @@
+---
+id: architecture.auth
+title: Security & Auth
+slug: /architecture/auth
+category: Architecture
+since: 1.0.0
+status: draft
+---
+
+[Docs](../README.md) / [Architecture](./README.md) / **Security & Auth**
+
+# Security & Auth
+
+![status](https://img.shields.io/badge/status-draft-9e9e9e)
+![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
+
+Four layers, each with one job: `Crypto`/`KeyRing` turn raw key material into rotatable primitives; a `GuardInterface` implementation answers "who is this request" for one authentication style; `TokenService` issues and resolves the opaque tokens the token-based guards check against; `Gate`/`PolicyInterface` answer "is this identity allowed to do that" once authentication is settled. `docs/auth-toolkit-spec.md` [R1] is the normative design (threat model, ASVS mapping, phase plan) — this page is how the pieces actually fit together in code.
+
+## On this page
+
+- [Overview](#overview)
+- [Guards: three ways to establish identity](#guards-three-ways-to-establish-identity)
+- [TokenService and refresh rotation](#tokenservice-and-refresh-rotation)
+- [Crypto and key rotation](#crypto-and-key-rotation)
+- [Gate and PolicyInterface](#gate-and-policyinterface)
+- [API](#api)
+- [See also](#see-also)
+- [References](#references)
+
+---
+
+## Overview
+
+```text
+                    ┌─ SessionGuard ──── CredentialStoreInterface (app-owned)
+request ──> Guard ──┼─ BearerGuard ───┐
+                    └─ ApiKeyGuard ───┴─ TokenService ── TokenRepositoryInterface
+                                                                │
+                                                          Crypto::hmac()
+                                                                │
+                                                     tokens table (hash only)
+
+Identity ──> Gate::authorize($who, $action, $resource) ──> PolicyInterface (per resource type)
+```
+
+Every guard implements the same three-method `GuardInterface` [R2] (`attempt()`, `check()`, `user()`, `logout()`) regardless of *how* it authenticates, so `ApiAuthMiddleware`/`AuthEnforceMiddleware` and application code work against the interface, never a concrete guard. What a guard authenticates *against* is application-owned: `CredentialStoreInterface` for password logins, `TokenRepositoryInterface` (via `TokenService`) for bearer/API-key tokens — Spider ships the mechanics, never a `users` table.
+
+## Guards: three ways to establish identity
+
+**`SessionGuard`** — password login against the session. Two things about `attempt()` are deliberate, not incidental:
+
+```php
+$verified = $this->passwords->verify($secret, $credential === null ? $this->dummyHash : $credential->passwordHash);
+if ($credential === null || !$verified) {
+    throw new AuthenticationException('Invalid credentials.');
+}
+```
+
+An unknown identifier still runs a full `password_verify()`-shaped check against a fixed dummy hash, and the exception message is identical either way — so neither response timing nor content tells an attacker whether an account exists (anti-enumeration, auth-toolkit-spec.md §4). `user()` separately enforces idle and absolute session timeouts, logging out and returning `null` once either elapses; both login and logout rotate the session ID (fixation prevention).
+
+**`BearerGuard`** and **`ApiKeyGuard`** — both extend `AbstractTokenGuard`, which resolves an `Authorization: Bearer <token>` or `X-Api-Key: <token>` header (respectively) through `TokenServiceInterface::resolve()`. Neither has a meaningful `attempt(string $id, string $secret)` — a token guard authenticates from a presented token, not an id/secret pair — so that method throws `\BadMethodCallException`.
+
+## TokenService and refresh rotation
+
+A token's plaintext is generated once, ≥256 bits of entropy, shown to the caller exactly one time (`IssuedToken::$plaintext`), and never stored:
+
+```php
+private function newPlaintext(): string
+{
+    return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+}
+```
+
+Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(string $plaintext)` re-hashes the presented token and looks up the hash, so a full dump of the `tokens` table yields nothing usable. `rotate()` implements single-use refresh tokens: rotating a token revokes it and issues a new one sharing the same `family`. If a token already revoked by a prior rotation is presented again — a sign a copy exists somewhere it shouldn't — the *entire family* is revoked, an `AlertNotifierInterface::alert()` fires at `Critical` severity, and `TokenReuseException` is thrown, rather than silently accepting one more presentation of a token that should no longer exist.
+
+## Crypto and key rotation
+
+`KeyRing` holds one or more versioned root keys (sourced from the environment or a KMS — it never generates or persists key material itself) and names one as `current`. `Crypto` never uses a root key directly: every operation (`encrypt`/`decrypt`, `sign`/`verify`, `hmac`/`hmacVerify`) derives a purpose-specific subkey from the root via HKDF first, so one rotatable root key safely serves all three purposes without key reuse across them. Ciphertext and signatures embed the key *version* they were produced with, so rotating `KeyRing`'s current version doesn't break decrypting/verifying material issued under an older one — as long as that older version is still present in the ring.
+
+```php
+$keyRing = new KeyRing([1 => $oldKeyBytes, 2 => $newKeyBytes], currentVersion: 2);
+$crypto = new Crypto($keyRing);
+
+$ciphertext = $crypto->encrypt($plaintext); // encrypted under version 2
+$crypto->decrypt($olderCiphertext);         // still decrypts version-1 material
+```
+
+## Gate and PolicyInterface
+
+`Gate` is the single authorization choke point (auth-toolkit-spec.md §6's "complete mediation"): a resource type with no registered `PolicyInterface` is **denied outright**, not merely unchecked.
+
+```php
+$gate->register(Post::class, new OwnerPolicy());
+$gate->authorize($currentUser, 'edit', $post); // throws AuthorizationException if denied
+```
+
+`PolicyInterface::allows()` takes either a resource *instance* — an object-level check verifying ownership/permission against that specific row (closes BOLA/IDOR: the id being checked comes from the loaded resource, never a client-supplied parameter) — or a *class-string* for a function-level check with no instance yet, e.g. "can this identity create a `Post` at all" (closes BFLA). `OwnerPolicy` grants an action only to a resource's own owner, read from the instance itself; `RolePolicy` is the RBAC baseline. ABAC needs no dedicated class — `PolicyInterface` is already general enough for an application's own attribute logic in a custom implementation.
+
+## API
+
+- [`GuardInterface`](../api/guardinterface.md)
+- [`SessionGuard`](../api/sessionguard.md) / [`BearerGuard`](../api/bearerguard.md) / [`ApiKeyGuard`](../api/apikeyguard.md)
+- [`TokenService`](../api/tokenservice.md)
+- [`Crypto`](../api/crypto.md) / [`KeyRing`](../api/keyring.md)
+- [`Gate`](../api/gate.md) / [`PolicyInterface`](../api/policyinterface.md)
+
+## See also
+
+- [Kernel](./kernel.md)
+- [Container](./container.md)
+
+## References
+
+- [R1]: ../auth-toolkit-spec.md "Authentication & Authorization Toolkit specification"
+- [R2]: ../api/guardinterface.md "GuardInterface — API reference"
+
+## Changelog
+
+- `1.0.0` — Initial version.
+
+[Changelog]: ../../CHANGELOG.md

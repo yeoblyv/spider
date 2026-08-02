@@ -14,13 +14,16 @@ status: draft
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 
-How Spider's own core is put together: the request pipeline, the container, and routing.
+How Spider's own core is put together: the request pipeline, the container, routing, security, persistence, and observability.
 
 ## Pages
 
 - [Kernel](./kernel.md) — the two request pipelines and how they're assembled
 - [Container](./container.md) — autowiring, lifecycle, contextual bindings
 - [Routing](./routing.md) — route declaration, groups, caching
+- [Security & Auth](./auth.md) — guards, tokens, key rotation, the authorization gate
+- [Persistence](./persistence.md) — the query builder, transactions, migrations
+- [Observability](./observability.md) — tracing, metrics, health checks, alerting
 
 ## See also
 

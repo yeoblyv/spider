@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `docs/architecture/{auth,persistence,observability}.md`: three architecture
+  pages for subsystems that previously had only auto-generated per-symbol API
+  reference pages and no prose walking through how the pieces actually fit
+  together — guards/`TokenService`/`Crypto`+`KeyRing`/`Gate`, the query
+  builder's value-vs-identifier defense and migration runner, and
+  tracing/metrics/health/alerting.
+
 ### Changed
 - `Spider\Markdown` rewritten from a single-pass regex engine to a real two-phase
   CommonMark parser: `Spider\Markdown\Block\BlockParser` builds a block-structure

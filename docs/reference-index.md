@@ -48,6 +48,9 @@ Paths are relative to the repository root.
 | `architecture.kernel` | Kernel | `docs/architecture/kernel.md` | Architecture | draft |
 | `architecture.container` | Container | `docs/architecture/container.md` | Architecture | draft |
 | `architecture.routing` | Routing | `docs/architecture/routing.md` | Architecture | draft |
+| `architecture.auth` | Security & Auth | `docs/architecture/auth.md` | Architecture | draft |
+| `architecture.persistence` | Persistence | `docs/architecture/persistence.md` | Architecture | draft |
+| `architecture.observability` | Observability | `docs/architecture/observability.md` | Architecture | draft |
 | `extending.index` | Extending | `docs/extending/README.md` | Extending | draft |
 | `extending.plugin-tutorial` | Authoring a Plugin | `docs/extending/plugin-tutorial.md` | Extending | draft |
 | `api.index` | API Reference | `docs/api/README.md` | API Reference | draft |
