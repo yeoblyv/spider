@@ -15,7 +15,7 @@ Spider follows the LTS and support-window policy in [UPGRADING.md](UPGRADING.md)
 
 **Do not open a public issue for security problems.** Instead, report privately:
 
-- Email: **yeoblyv@gmail.com** (subject prefix `[SECURITY]`)
+- Email: **xineraman8@gmail.com** (subject prefix `[SECURITY]`)
 - Or a private advisory via GitHub: <https://github.com/yeoblyv/spider/security/advisories/new>
 
 Please include: a description of the issue, affected component/version, reproduction steps or a proof of concept, and the impact you foresee.

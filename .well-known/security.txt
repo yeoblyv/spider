@@ -1,7 +1,7 @@
 # Security contact information for Spider (RFC 9116).
 # If you find a vulnerability, please report it privately.
 
-Contact: mailto:yeoblyv@gmail.com
+Contact: mailto:xineraman8@gmail.com
 Contact: https://github.com/yeoblyv/spider/security/advisories/new
 Expires: 2027-07-05T00:00:00.000Z
 Preferred-Languages: en, uk, ru

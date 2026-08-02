@@ -58,4 +58,4 @@ Create new pages from [`docs/_TEMPLATE.md`](docs/_TEMPLATE.md), register them in
 
 ## Questions
 
-Open a discussion or contact the maintainer: **Yehor Oblyvantsov** — yeoblyv@gmail.com.
+Open a discussion or contact the maintainer: **Yehor Oblyvantsov** — xineraman8@gmail.com.

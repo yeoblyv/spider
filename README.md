@@ -57,4 +57,4 @@ Released under the [MIT License](LICENSE).
 ## Author
 
 **Yehor Oblyvantsov**
-Email: yeoblyv@gmail.com · GitHub: [@yeoblyv](https://github.com/yeoblyv) · Web: [oblyvantsov.net](https://oblyvantsov.net/)
+Email: xineraman8@gmail.com · GitHub: [@yeoblyv](https://github.com/yeoblyv) · Web: [oblyvantsov.net](https://oblyvantsov.net/)
