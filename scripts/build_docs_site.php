@@ -9,11 +9,10 @@ declare(strict_types=1);
  * documentation with the same parser an application would use to render
  * user content.
  *
- * Output goes to build/docs-site/ (gitignored, a build artifact — see
- * AGENTS_UNIVERSAL §6.2/§6.3: build output is never committed), mirroring
- * docs/'s own directory structure with .md swapped for .html. Internal
- * `.md`/`.md#anchor` links are rewritten to `.html`/`.html#anchor` so the
- * rendered site is self-contained and clickable.
+ * Output goes to build/docs-site/ (gitignored — build output is never
+ * committed), mirroring docs/'s own directory structure with .md swapped
+ * for .html. Internal `.md`/`.md#anchor` links are rewritten to
+ * `.html`/`.html#anchor` so the rendered site is self-contained and clickable.
  */
 
 require_once __DIR__ . '/../vendor/autoload.php';

@@ -81,11 +81,6 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 - [RFC Process](./contributing/rfc-process.md) — how a substantial change is proposed and decided
 - [Developer Certificate of Origin](./contributing/dco.md) — sign-off requirement for contributions
 
-### Reports
-
-- `Spider_Framework_Audit.pdf` — initial codebase audit
-- `Spider_Roadmap_v2.pdf` — development strategy and roadmap
-
 ## Conventions
 
 - **Language.** Every page and code comment is written in English.

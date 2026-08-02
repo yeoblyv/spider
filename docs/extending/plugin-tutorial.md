@@ -111,7 +111,7 @@ A ready-to-copy starting point with this exact layout lives at [`skeleton/spider
 
 ## References
 
-- [R1]: ../plugin-architecture.md#2-целевая-архитектура-to-be "Plugin Architecture RFC — Target architecture"
+- [R1]: ../plugin-architecture.md#2-target-architecture-to-be "Plugin Architecture RFC — Target architecture"
 
 ## Changelog
 

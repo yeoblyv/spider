@@ -7,86 +7,86 @@ since: 1.0.0
 status: draft
 ---
 
-# RFC: Архитектура системы плагинов Spider
+# RFC: Spider Plugin System Architecture
 
-**Статус:** черновик для обсуждения
-**Аудитория:** мейнтейнеры Spider, авторы плагинов
-**Область:** как перепроектировать систему плагинов так, чтобы она была совместима с Composer/Packagist, моделями Laravel и Symfony, PSR-миром и drop-in плагинами — оставаясь при этом гибкой.
+**Status:** draft, open for discussion
+**Audience:** Spider maintainers, plugin authors
+**Scope:** how to redesign the plugin system so it is compatible with Composer/Packagist, the Laravel and Symfony models, the PSR world, and drop-in plugins — while staying flexible.
 
 ---
 
 ## TL;DR
 
-Плагин-система строится **поверх Composer**, а не рядом с ним. Composer остаётся единственным слоем совместимости со «всем миром» библиотек; Spider добавляет над ним тонкий, но гибкий слой обнаружения (discovery), регистрации и жизненного цикла плагинов. Источников плагинов несколько (Composer-пакеты, явный список в конфиге, drop-in папка), они подключаются через единый контракт `PluginInterface` и общий `PluginManager`. Для чужих экосистем предусмотрены адаптеры (Laravel Service Provider, Symfony Bundle), а для развязки — PSR-11 (контейнер) и PSR-14 (события).
+The plugin system is built **on top of Composer**, not alongside it. Composer remains the single compatibility layer with the wider library ecosystem; Spider adds a thin but flexible layer on top of it for plugin discovery, registration, and lifecycle. There are several plugin sources (Composer packages, an explicit list in config, a drop-in folder); they plug into a single `PluginInterface` contract and a shared `PluginManager`. Adapters cover other ecosystems (a Laravel service provider, a Symfony bundle), and PSR-11 (container) / PSR-14 (events) provide the decoupling.
 
-Ключевая идея: **один контракт, много источников и адаптеров**. Автор плагина выбирает уровень интеграции, а не платит за максимальный.
+The core idea: **one contract, many sources and adapters**. A plugin author picks their level of integration instead of paying for the maximum.
 
 ---
 
-## 1. Текущая ситуация (As-Is)
+## 1. Current situation (As-Is)
 
-### 1.1 Как сейчас
+### 1.1 How it works today
 
-Плагины подключаются одной строкой в `index.php` через автозагрузчик с пустым префиксом:
+Plugins are wired in with a single line in `index.php`, via an autoloader registered under an empty prefix:
 
 ```php
 $loader->addNamespace('', __DIR__ . '/Private/Plugins');
 ```
 
-Семантика: «любой класс без известного префикса ищи в `Private/Plugins/<Class>.php`». Никакого контракта, обнаружения, порядка загрузки или регистрации сервисов не существует — плагин «есть», если его класс случайно кто-то затребовал.
+The semantics: "any class with no recognized prefix is looked up under `Private/Plugins/<Class>.php`." There is no contract, no discovery, no load order, and no service registration — a plugin "exists" only if something happens to reference its class.
 
-### 1.2 Проблемы
+### 1.2 Problems
 
-| Проблема | Последствие |
+| Problem | Consequence |
 |---|---|
-| Автозагрузчик с пустым префиксом изолирован от `vendor/` | Плагин не может использовать ни одну библиотеку с Packagist |
-| Нет контракта плагина | Непонятно, что такое «плагин», как его инициализировать и в каком порядке |
-| Нет discovery | Плагины нельзя ни найти автоматически, ни включать/выключать |
-| Нет стандарта регистрации сервисов | Плагин не может расширить контейнер, роуты, middleware, CLI |
-| Пустой префикс конфликтует с PSR-4 | Коллизии имён, непредсказуемое разрешение классов |
-| Нет версионирования и зависимостей | «Diamond dependency» неуправляем, обновления опасны |
-| Нет interop с PSR/Laravel/Symfony | Готовые компоненты экосистемы переиспользовать нельзя |
+| The empty-prefix autoloader is isolated from `vendor/` | A plugin cannot use any library from Packagist |
+| No plugin contract | It's unclear what a "plugin" even is, how to initialize it, or in what order |
+| No discovery | Plugins can't be found automatically, or enabled/disabled |
+| No service-registration standard | A plugin cannot extend the container, routes, middleware, or CLI |
+| The empty prefix conflicts with PSR-4 | Name collisions, unpredictable class resolution |
+| No versioning or dependency handling | Diamond dependencies are unmanageable; updates are risky |
+| No interop with PSR/Laravel/Symfony | Existing ecosystem components can't be reused |
 
-**Вывод:** нынешний механизм — это не система плагинов, а точка расширения автозагрузки. Его нужно заменить, а не достраивать.
+**Conclusion:** the current mechanism is not a plugin system — it's an autoloading extension point. It needs to be replaced, not extended.
 
 ---
 
-## 2. Целевая архитектура (To-Be)
+## 2. Target architecture (To-Be)
 
-### 2.1 Принципы
+### 2.1 Principles
 
-1. **Composer — фундамент.** Всё, что касается зависимостей и автозагрузки внешнего кода, делает Composer. Spider его не дублирует.
-2. **Один контракт, много источников.** `PluginInterface` — единая точка входа; источников обнаружения несколько и они подключаемы (Strategy).
-3. **Градация интеграции.** Плагин может быть тривиальным drop-in без зависимостей или полноценным Composer-пакетом с сервис-провайдером — по выбору автора.
-4. **PSR как язык межкомпонентного общения.** PSR-11 для контейнера, PSR-14 для событий, PSR-4 для автозагрузки, при желании PSR-3/7/15.
-5. **Явные зависимости, без глобального состояния.** Плагины получают контейнер, а не тянут синглтоны.
-6. **Дёшево в проде.** Обнаружение компилируется в кэш-манифест; в рантайме — ноль сканирования.
+1. **Composer is the foundation.** Everything to do with dependencies and autoloading external code is Composer's job. Spider does not duplicate it.
+2. **One contract, many sources.** `PluginInterface` is the single entry point; there are several pluggable discovery sources (Strategy pattern).
+3. **Graduated integration.** A plugin can be a trivial, dependency-free drop-in, or a full Composer package with a service provider — the author's choice.
+4. **PSR as the inter-component language.** PSR-11 for the container, PSR-14 for events, PSR-4 for autoloading, and PSR-3/7/15 where useful.
+5. **Explicit dependencies, no global state.** Plugins receive the container; they don't reach for singletons.
+6. **Cheap in production.** Discovery compiles to a cache manifest; zero scanning at runtime.
 
-### 2.2 Слои
+### 2.2 Layers
 
 ```mermaid
 flowchart TD
-    subgraph Sources["Источники обнаружения (Strategy)"]
+    subgraph Sources["Discovery sources (Strategy)"]
         A[ComposerDiscovery<br/>type: spider-plugin]
-        B[ConfigDiscovery<br/>явный список в конфиге]
-        C[PathDiscovery<br/>drop-in папка plugins/]
+        B[ConfigDiscovery<br/>explicit list in config]
+        C[PathDiscovery<br/>drop-in plugins/ folder]
     end
-    subgraph Adapters["Адаптеры экосистем"]
+    subgraph Adapters["Ecosystem adapters"]
         D[LaravelServiceProviderAdapter]
         E[SymfonyBundleAdapter]
         F[PSR-14 EventSubscriber]
     end
     Sources --> M[PluginManager]
     Adapters --> M
-    M -->|topological sort по requires| R[register: биндинги в контейнер]
-    R --> Boot[boot: роуты, middleware, слушатели, CLI]
+    M -->|topological sort by requires| R[register: container bindings]
+    R --> Boot[boot: routes, middleware, listeners, CLI]
     Boot --> App[(Spider Kernel)]
     M -.compile.-> Cache[(vendor/spider/plugins.php)]
 ```
 
-### 2.3 Ядро контрактов
+### 2.3 Core contract
 
-Контракт намеренно повторяет `register()/boot()` из Laravel — это делает адаптацию чужих провайдеров тривиальной.
+The contract deliberately mirrors Laravel's `register()`/`boot()` — this makes adapting an existing provider close to mechanical.
 
 ```php
 namespace Spider\Plugin;
@@ -96,20 +96,22 @@ use Psr\Container\ContainerInterface;
 interface PluginInterface
 {
     /**
-     * Фаза register: только регистрация фабрик/биндингов в контейнер.
-     * Здесь НЕЛЬЗЯ ничего резолвить — не все плагины ещё зарегистрированы.
+     * Register phase: only register factories/bindings into the
+     * container. Nothing may be resolved here — not every plugin has
+     * registered yet.
      */
     public function register(ContainerInterface $c): void;
 
     /**
-     * Фаза boot: всё остальное — роуты, middleware, слушатели событий,
-     * CLI-команды, миграции. Контейнер уже полностью собран.
+     * Boot phase: everything else — routes, middleware, event
+     * listeners, CLI commands, migrations. The container is fully
+     * assembled by this point.
      */
     public function boot(ContainerInterface $c): void;
 }
 ```
 
-Метаданные держим отдельно от исполняемого класса, чтобы их можно было прочитать без загрузки кода:
+Metadata is kept separate from the executable class, so it can be read without loading any code:
 
 ```php
 namespace Spider\Plugin;
@@ -120,31 +122,31 @@ final class PluginManifest
         public readonly string $name,        // "acme/blog"
         public readonly string $version,     // "1.2.0"
         public readonly string $entryClass,  // "Acme\Blog\BlogPlugin"
-        /** @var string[] имена плагинов, которые должны грузиться раньше */
+        /** @var string[] Names of plugins that must load first. */
         public readonly array $requires = [],
-        /** @var string[] возможности, которые плагин предоставляет */
+        /** @var string[] Capabilities this plugin provides. */
         public readonly array $provides = [],
         public readonly bool $enabled = true,
     ) {}
 }
 ```
 
-### 2.4 Контейнер: PSR-11
+### 2.4 Container: PSR-11
 
-Существующий `Spider\Container\Container` дорабатывается до реализации `Psr\Container\ContainerInterface` (методы `get()`/`has()` уже есть — нужно лишь бросать PSR-исключения `NotFoundExceptionInterface`/`ContainerExceptionInterface`). После этого любой плагин, зависящий от PSR-11, работает без адаптера.
+The existing `Spider\Container\Container` is extended to implement `Psr\Container\ContainerInterface` (`get()`/`has()` already exist — it just needs to throw the PSR exceptions `NotFoundExceptionInterface`/`ContainerExceptionInterface`). Once that's done, any plugin depending on PSR-11 works with no adapter at all.
 
 ```php
 final class Container implements \Psr\Container\ContainerInterface, ContainerInterface
 {
     public function get(string $id): mixed { /* + throw NotFoundExceptionInterface */ }
     public function has(string $id): bool  { /* ... */ }
-    // set(), автowiring — как расширение
+    // set(), autowiring — as an extension beyond the PSR-11 minimum
 }
 ```
 
-### 2.5 Discovery как Strategy
+### 2.5 Discovery as a Strategy
 
-Каждый источник реализует общий интерфейс и возвращает список манифестов. Источники независимы и складываются.
+Each source implements a shared interface and returns a list of manifests. Sources are independent and composable.
 
 ```php
 namespace Spider\Plugin\Discovery;
@@ -158,25 +160,25 @@ interface DiscoveryInterface
 }
 ```
 
-Три источника из коробки:
+Three sources out of the box:
 
-- **`ComposerDiscovery`** — читает установленные пакеты типа `spider-plugin` (см. 2.6).
-- **`ConfigDiscovery`** — явный список классов в конфиге приложения. Аналог `config/app.php → providers` в Laravel и `config/bundles.php` в Symfony. Полный контроль, никакого «магического» автоподключения.
-- **`PathDiscovery`** — сканирует папку `plugins/` на предмет drop-in плагинов (см. 2.9).
+- **`ComposerDiscovery`** — reads installed packages of type `spider-plugin` (see §2.6).
+- **`ConfigDiscovery`** — an explicit list of classes in the application's config. The equivalent of Laravel's `config/app.php → providers` or Symfony's `config/bundles.php`. Full control, no "magic" auto-wiring.
+- **`PathDiscovery`** — scans the `plugins/` folder for drop-in plugins (see §2.9).
 
 ```php
 $manager = new PluginManager([
-    new ComposerDiscovery(),                        // Packagist-пакеты
-    new ConfigDiscovery($config->get('plugins')),   // явный список
-    new PathDiscovery($paths->getBasePath('plugins')), // drop-in
+    new ComposerDiscovery(),                            // Packagist packages
+    new ConfigDiscovery($config->get('plugins')),       // explicit list
+    new PathDiscovery($paths->getBasePath('plugins')),  // drop-in
 ]);
 ```
 
-### 2.6 Auto-discovery через Composer
+### 2.6 Auto-discovery via Composer
 
-Модель повторяет Laravel Package Discovery и Symfony Flex: пакет объявляет себя плагином в `composer.json`, а фреймворк находит его без ручной регистрации.
+The model mirrors Laravel Package Discovery and Symfony Flex: a package declares itself a plugin in `composer.json`, and the framework finds it with no manual registration.
 
-`composer.json` плагина:
+The plugin's `composer.json`:
 
 ```json
 {
@@ -194,9 +196,9 @@ $manager = new PluginManager([
 }
 ```
 
-Два способа прочитать это — от самого простого к самому быстрому:
+Two ways to read this, from simplest to fastest:
 
-**(а) Рантайм через Composer InstalledVersions** (Composer ≥ 2.1, ничего дополнительно ставить не нужно):
+**(a) At runtime, via Composer's `InstalledVersions`** (Composer ≥ 2.1, nothing extra to install):
 
 ```php
 use Composer\InstalledVersions;
@@ -207,7 +209,7 @@ final class ComposerDiscovery implements DiscoveryInterface
     {
         $out = [];
         foreach (InstalledVersions::getInstalledPackagesByType('spider-plugin') as $pkg) {
-            $meta = $this->readExtra($pkg); // из vendor/composer/installed.json
+            $meta = $this->readExtra($pkg); // from vendor/composer/installed.json
             $out[] = new PluginManifest(
                 name: $pkg,
                 version: InstalledVersions::getPrettyVersion($pkg),
@@ -221,51 +223,51 @@ final class ComposerDiscovery implements DiscoveryInterface
 }
 ```
 
-**(б) Скомпилированный манифест** для прода. Небольшой Composer-плагин (`type: composer-plugin`) подписывается на событие `post-autoload-dump`, один раз сканирует установленные пакеты и пишет `vendor/spider/plugins.php` с готовым массивом манифестов. В рантайме сканирования нет вообще — это модель Laravel `PackageManifest`.
+**(b) A compiled manifest** for production. A small Composer plugin (`type: composer-plugin`) subscribes to the `post-autoload-dump` event, scans installed packages once, and writes `vendor/spider/plugins.php` with the ready-made manifest array. No scanning happens at runtime at all — this is Laravel's `PackageManifest` model.
 
-> Важно: относительно кода **менять расположение пакетов не нужно** — как и Laravel, мы лишь читаем метаданные. Custom installer (`composer/installers`) подключается только если плагину нужен особый путь установки.
+> Important: this does **not** require changing where packages live — like Laravel, we only read metadata. A custom installer (`composer/installers`) is only needed if a plugin requires a non-standard install path.
 
-### 2.7 Точки расширения (capabilities)
+### 2.7 Extension points (capabilities)
 
-Плагин ничего не делает «магически» — он берёт из контейнера типизированные реестры и дополняет их. Так расширяемость остаётся явной и тестируемой.
+A plugin never does anything "magically" — it pulls typed registries out of the container and adds to them. This keeps extensibility explicit and testable.
 
 ```php
 final class BlogPlugin implements PluginInterface
 {
     public function register(ContainerInterface $c): void
     {
-        // только биндинги
+        // bindings only
         $c->set(PostRepository::class, fn($c) => new PostRepository($c->get(DB::class)));
     }
 
     public function boot(ContainerInterface $c): void
     {
-        // роуты
+        // routes
         $c->get(RouteCollection::class)->add(
             Route::controller(HttpMethod::GET, '/blog', BlogController::class, 'index')
         );
         // middleware
         $c->get(MiddlewareStack::class)->push(new BlogCacheMiddleware());
-        // CLI-команды
+        // CLI commands
         $c->get(CommandRegistry::class)->add(new PublishScheduledCommand());
-        // парсер конфигов (реш. 2 из роадмапа — расширяемость форматов)
+        // config parser (roadmap decision 2 — extensible config formats)
         $c->get(ConfigParserRegistry::class)->add(new TomlParser());
-        // события (PSR-14)
+        // events (PSR-14)
         $c->get(EventDispatcherInterface::class)->listen(UserRegistered::class, [$this, 'onUserRegistered']);
-        // вьюхи и миграции
+        // views and migrations
         $c->get(ViewFinder::class)->addNamespace('blog', __DIR__.'/../views');
         $c->get(MigrationRegistry::class)->addPath(__DIR__.'/../migrations');
     }
 }
 ```
 
-Базовый набор реестров-точек расширения: `RouteCollection`, `MiddlewareStack`, `CommandRegistry`, `ConfigParserRegistry`, `EventDispatcherInterface` (PSR-14), `ViewFinder`, `MigrationRegistry`. Список открыт — новые capability добавляются, не ломая контракт `PluginInterface`.
+The base set of extension-point registries: `RouteCollection`, `MiddlewareStack`, `CommandRegistry`, `ConfigParserRegistry`, `EventDispatcherInterface` (PSR-14), `ViewFinder`, `MigrationRegistry`. The list is open — new capabilities can be added without breaking the `PluginInterface` contract.
 
-### 2.8 Адаптеры чужих экосистем
+### 2.8 Adapters for other ecosystems
 
-Совместимость с Laravel и Symfony достигается **адаптерами**, а не встраиванием их ядер. Адаптер приводит чужой объект к `PluginInterface`.
+Compatibility with Laravel and Symfony is achieved through **adapters**, not by embedding their cores. An adapter wraps a foreign object as a `PluginInterface`.
 
-**Laravel Service Provider.** Контракт почти идентичен (`register`/`boot`), поэтому адаптер тонкий:
+**Laravel service provider.** The contract is nearly identical (`register`/`boot`), so the adapter is thin:
 
 ```php
 final class LaravelServiceProviderAdapter implements PluginInterface
@@ -285,9 +287,9 @@ final class LaravelServiceProviderAdapter implements PluginInterface
 }
 ```
 
-Ограничение честное: поддерживается подмножество, завязанное на `Illuminate\Contracts\Container`. Провайдеры, использующие фасады или ядро Laravel целиком, потребуют больше «моста» — это документируется как «уровень совместимости», а не «полная эмуляция Laravel».
+The limitation is stated honestly: a subset tied to `Illuminate\Contracts\Container` is supported. A provider that uses Laravel facades or its full core will need more bridging — this is documented as a "compatibility level," not "full Laravel emulation."
 
-**Symfony Bundle.** Сложнее из-за DI-компилятора Symfony (Extension + CompilerPass). Реалистичный охват — поддержать bundle как поставщика сервисов через его `Extension`, скомпилировав определения в наш контейнер на этапе сборки:
+**Symfony bundle.** Harder, because of Symfony's DI compiler (Extension + CompilerPass). A realistic scope is supporting a bundle as a service provider through its `Extension`, compiling its definitions into our own container at build time:
 
 ```php
 final class SymfonyBundleAdapter implements PluginInterface
@@ -295,20 +297,20 @@ final class SymfonyBundleAdapter implements PluginInterface
     public function register(ContainerInterface $c): void
     {
         $bundle = new ($this->bundleClass)();
-        $ext = $bundle->getContainerExtension();      // грузим определения сервисов
-        // компилируем в наш контейнер через мост SymfonyDefinitions -> Spider factories
+        $ext = $bundle->getContainerExtension();      // load service definitions
+        // compile into our container via a SymfonyDefinitions -> Spider factories bridge
     }
     public function boot(ContainerInterface $c): void { /* bundle->boot() */ }
 }
 ```
 
-Здесь тоже поддерживается подмножество (сервисы + расширение конфигурации); полный compiler-pass pipeline Symfony не воспроизводится. Это нормально и явно оговаривается.
+Here too a subset is supported (services + config extension); Symfony's full compiler-pass pipeline is not reproduced. That's acceptable, and stated explicitly.
 
-**PSR-мир.** Отдельного адаптера не требует: если контейнер — PSR-11, события — PSR-14, автозагрузка — PSR-4, то компоненты, написанные «под PSR», подключаются напрямую. Это самый дешёвый и самый переносимый путь, и его стоит продвигать как рекомендуемый.
+**The PSR world.** No dedicated adapter is needed: if the container is PSR-11, events are PSR-14, and autoloading is PSR-4, then components written "for PSR" plug in directly. This is the cheapest and most portable path, and it should be the one promoted as recommended.
 
-### 2.9 Drop-in плагины
+### 2.9 Drop-in plugins
 
-Для простых случаев без внешних зависимостей — папка, которую «кинул и работает» (стиль WordPress). Плагин лежит в `plugins/acme-hello/` и несёт манифест:
+For simple cases with no external dependencies — a folder you drop in and it works (the WordPress style). A plugin lives at `plugins/acme-hello/` and carries a manifest:
 
 `plugins/acme-hello/plugin.json`:
 
@@ -322,100 +324,100 @@ final class SymfonyBundleAdapter implements PluginInterface
 }
 ```
 
-`PathDiscovery` читает манифест, регистрирует PSR-4-неймспейс во **встроенном ClassLoader** (том же, что использует Composer — `$classLoader->addPsr4()`), затем создаёт `entry`-класс. То есть drop-in переиспользует Composer-автозагрузку, а не самописную.
+`PathDiscovery` reads the manifest, registers a PSR-4 namespace with the **same class loader Composer itself uses** (`$classLoader->addPsr4()`), then instantiates the `entry` class. So a drop-in plugin reuses Composer's own autoloading rather than a hand-rolled one.
 
-Честные ограничения drop-in, которые надо задокументировать:
+Honest limitations of drop-ins, worth documenting:
 
-- Внешние зависимости плагин обязан везти сам (свой `vendor/`), что ведёт к дублированию и риску конфликтов версий. Рекомендация — либо без зависимостей, либо префиксинг (php-scoper) для изоляции.
-- Никакого разрешения версий между drop-in плагинами Composer не делает.
+- A plugin must bring its own external dependencies (its own `vendor/`), which leads to duplication and version-conflict risk. Recommendation: either stay dependency-free, or use prefixing (php-scoper) for isolation.
+- Composer performs no version resolution between drop-in plugins at all.
 
-Drop-in — это режим удобства, а не замена Composer-пути.
+Drop-in is a convenience mode, not a replacement for the Composer path.
 
-### 2.10 Разрешение зависимостей и версий (реальность)
+### 2.10 Dependency and version resolution (the reality)
 
-Нужно прямо зафиксировать предел: **Composer держит ровно одну версию каждого пакета на всё приложение**. Если плагин A требует `monolog ^2`, а плагин B — `^3`, одновременно они не встанут («diamond dependency»). С этим живут Laravel и Symfony; Spider не может это обойти, оставаясь совместимым.
+A hard limit needs to be stated plainly: **Composer holds exactly one version of each package for the whole application**. If plugin A requires `monolog ^2` and plugin B requires `^3`, they cannot both be installed at once (a "diamond dependency"). Laravel and Symfony live with this; Spider cannot work around it while staying compatible.
 
-Что делаем:
-- Порядок загрузки плагинов — топологическая сортировка по `requires` (обнаружение циклов → внятная ошибка, fail-fast).
-- Конфликты версий разрешает Composer на этапе `composer require` — то есть до рантайма, что правильно.
-- Для сценариев жёсткой изоляции (например, маркетплейс сторонних плагинов) — опциональный префиксинг через php-scoper, но это отдельный тяжёлый режим, а не дефолт.
+What we do:
+- Plugin load order is a topological sort by `requires` (a detected cycle produces a clear, fail-fast error).
+- Version conflicts are resolved by Composer at `composer require` time — i.e. before runtime, which is the correct place for it.
+- For hard-isolation scenarios (e.g. a marketplace of third-party plugins), optional prefixing via php-scoper is available, but that's a separate, heavyweight mode, not the default.
 
-### 2.11 Кэш и компиляция для прода
+### 2.11 Caching and compilation for production
 
-Обнаружение и топологическая сортировка выполняются один раз и компилируются в `vendor/spider/plugins.php` (или `storage/cache/plugins.php` для drop-in). CLI-команды:
+Discovery and the topological sort run once and compile to `vendor/spider/plugins.php` (or `storage/cache/plugins.php` for drop-ins). CLI commands:
 
 ```
-spider plugin:list            # что обнаружено и в каком порядке
-spider plugin:cache           # скомпилировать манифест
-spider plugin:clear           # сбросить кэш (dev)
+spider plugin:list            # what was discovered, and in what order
+spider plugin:cache           # compile the manifest
+spider plugin:clear           # clear the cache (dev)
 ```
 
-В проде включён кэш → сканирования файловой системы и `installed.json` в рантайме нет.
+With the cache enabled in production, there is no filesystem scanning or `installed.json` reading at runtime at all.
 
-### 2.12 Итоговая матрица совместимости
+### 2.12 Final compatibility matrix
 
-| Модель | Механизм в Spider | Уровень |
+| Model | Mechanism in Spider | Level |
 |---|---|---|
-| Composer / Packagist | `ComposerDiscovery` + `type: spider-plugin` + `extra.spider` | Полный, рекомендуемый |
-| Явная регистрация (Laravel `providers`, Symfony `bundles.php`) | `ConfigDiscovery` | Полный |
-| Laravel Service Provider | `LaravelServiceProviderAdapter` | Подмножество (Illuminate Container) |
-| Symfony Bundle | `SymfonyBundleAdapter` | Подмножество (сервисы + extension) |
-| PSR-11 / PSR-14 / PSR-4 компоненты | Нативно, без адаптера | Полный |
-| Drop-in (WordPress-стиль) | `PathDiscovery` + `plugin.json` | Полный для плагинов без внешних зависимостей |
+| Composer / Packagist | `ComposerDiscovery` + `type: spider-plugin` + `extra.spider` | Full, recommended |
+| Explicit registration (Laravel `providers`, Symfony `bundles.php`) | `ConfigDiscovery` | Full |
+| Laravel service provider | `LaravelServiceProviderAdapter` | Subset (Illuminate Container) |
+| Symfony bundle | `SymfonyBundleAdapter` | Subset (services + extension) |
+| PSR-11 / PSR-14 / PSR-4 components | Native, no adapter | Full |
+| Drop-in (WordPress style) | `PathDiscovery` + `plugin.json` | Full, for dependency-free plugins |
 
 ---
 
-## 3. Как этого добиться (миграция)
+## 3. How to get there (migration)
 
-План согласован с фазами роадмапа (см. `Spider_Roadmap_v2.pdf`, Фаза 3 — DevX и плагины) и разбит на инкременты, каждый из которых самостоятельно ценен.
+The plan is aligned with the project roadmap's phases (Phase 3 — DevX and plugins) and broken into increments, each independently valuable.
 
-### Шаг 0 — предпосылки (Фазы 1–2 роадмапа)
-- Composer-упаковка ядра (`spider/framework`), PSR-4 автозагрузка через Composer.
-- Контейнер реализует PSR-11.
-- **Удалить** автозагрузчик с пустым префиксом из `index.php` — это прямой конфликт с новой моделью.
+### Step 0 — prerequisites (roadmap Phases 1–2)
+- Package the core as Composer (`spider/framework`), PSR-4 autoloading via Composer.
+- The container implements PSR-11.
+- **Remove** the empty-prefix autoloader from `index.php` — it directly conflicts with the new model.
 
-### Шаг 1 — контракты и менеджер
-- Ввести `PluginInterface`, `PluginManifest`, `PluginManager` (register → topological sort → boot).
-- Ввести базовые реестры точек расширения (`RouteCollection` уже есть; добавить `MiddlewareStack`, `CommandRegistry`, `ConfigParserRegistry`, `EventDispatcher` PSR-14, `ViewFinder`, `MigrationRegistry`).
+### Step 1 — contracts and manager
+- Introduce `PluginInterface`, `PluginManifest`, `PluginManager` (register → topological sort → boot).
+- Introduce the baseline extension-point registries (`RouteCollection` already exists; add `MiddlewareStack`, `CommandRegistry`, `ConfigParserRegistry`, a PSR-14 `EventDispatcher`, `ViewFinder`, `MigrationRegistry`).
 
-### Шаг 2 — Composer discovery
-- `ComposerDiscovery` через `InstalledVersions` (рантайм-вариант, минимальный).
-- Определить тип `spider-plugin` и схему `extra.spider` в документации для авторов.
+### Step 2 — Composer discovery
+- `ComposerDiscovery` via `InstalledVersions` (the runtime variant, minimal).
+- Define the `spider-plugin` type and the `extra.spider` schema in documentation for plugin authors.
 
-### Шаг 3 — явный и drop-in источники
-- `ConfigDiscovery` (список в конфиге приложения).
-- `PathDiscovery` + формат `plugin.json` + регистрация PSR-4 в Composer ClassLoader.
+### Step 3 — explicit and drop-in sources
+- `ConfigDiscovery` (a list in the application's config).
+- `PathDiscovery` + the `plugin.json` format + PSR-4 registration with Composer's class loader.
 
-### Шаг 4 — адаптеры экосистем
-- `LaravelServiceProviderAdapter` (сначала — как самый дешёвый по сходству контракта).
-- `SymfonyBundleAdapter` (подмножество: сервисы + extension).
-- Документировать явные границы совместимости.
+### Step 4 — ecosystem adapters
+- `LaravelServiceProviderAdapter` (first, since its contract is the cheapest match).
+- `SymfonyBundleAdapter` (subset: services + extension).
+- Document the compatibility boundaries explicitly.
 
-### Шаг 5 — производительность и DevX
-- Composer-плагин, компилирующий `vendor/spider/plugins.php` на `post-autoload-dump`.
-- CLI: `plugin:list`, `plugin:cache`, `plugin:clear`, генератор `make:plugin`.
-- Кэширование в проде.
+### Step 5 — performance and DevX
+- A Composer plugin that compiles `vendor/spider/plugins.php` on `post-autoload-dump`.
+- CLI: `plugin:list`, `plugin:cache`, `plugin:clear`, a `make:plugin` generator.
+- Production caching.
 
-### Шаг 6 — экосистемные материалы
-- Официальный шаблон плагина (skeleton-репозиторий).
-- Туториал «свой первый плагин» + справочник capability.
-- Гайд по префиксингу (php-scoper) для изолированных плагинов.
+### Step 6 — ecosystem materials
+- An official plugin template (a skeleton repository).
+- A "your first plugin" tutorial + a capability reference.
+- A prefixing guide (php-scoper) for isolated plugins.
 
-### Обратная совместимость
-Старые «плагины» из `Private/Plugins` (классы без контракта) продолжают грузиться через временный shim-источник `LegacyPathDiscovery`, помеченный `@deprecated`, с предупреждением в логах и планом удаления в следующей мажорной версии.
-
----
-
-## 4. Открытые вопросы и решения по умолчанию
-
-- **Auto-discovery по умолчанию включён?** Да, но с возможностью «заморозить» список (`ConfigDiscovery`) для прод-детерминизма — как `dont-discover` в Laravel.
-- **Событийная модель — PSR-14 обязательна?** Да как контракт; реализация — своя, лёгкая.
-- **Симметрия register/boot жёсткая?** Да: резолвинг в `register()` запрещён и проверяется в dev-режиме (fail-fast с понятной ошибкой).
-- **Изоляция версий для маркетплейса?** Пока out of scope дефолта; описываем как опциональный режим на php-scoper.
+### Backward compatibility
+Old-style "plugins" under `Private/Plugins` (contract-less classes) keep loading through a temporary shim source, `LegacyPathDiscovery`, marked `@deprecated`, with a log warning and a removal plan for the next major version.
 
 ---
 
-## Приложение A. Полный минимальный плагин (Composer-путь)
+## 4. Open questions and default decisions
+
+- **Is auto-discovery on by default?** Yes, but with the option to "freeze" the list (`ConfigDiscovery`) for production determinism — like Laravel's `dont-discover`.
+- **Is PSR-14 mandatory for the event model?** Yes, as the contract; the implementation is our own, lightweight one.
+- **Is the register/boot split strictly enforced?** Yes: resolving anything inside `register()` is forbidden and checked in dev mode (fail-fast with a clear error).
+- **Version isolation for a marketplace?** Out of scope for the default, for now; documented as an optional php-scoper-based mode.
+
+---
+
+## Appendix A. A complete minimal plugin (the Composer path)
 
 ```
 acme-blog/
@@ -454,7 +456,7 @@ final class BlogPlugin implements PluginInterface
 }
 ```
 
-Установка для конечного пользователя — одна команда, и плагин активен благодаря auto-discovery:
+Installation for the end user is a single command, and the plugin is active thanks to auto-discovery:
 
 ```
 composer require acme/blog
@@ -462,16 +464,16 @@ composer require acme/blog
 
 ---
 
-## Приложение B. Соответствие целям запроса
+## Appendix B. Coverage of the original requirements
 
-| Требование | Где закрыто |
+| Requirement | Covered in |
 |---|---|
-| Совместимость с Packagist/Composer | §2.1, §2.6, §3 (шаг 2, 5) |
-| Модель Laravel | §2.7 (register/boot), §2.8 (адаптер) |
-| Модель Symfony | §2.5 (bundles.php ≈ ConfigDiscovery), §2.8 (адаптер) |
-| PSR-мир | §2.4 (PSR-11), §2.7 (PSR-14), нативная поддержка |
-| Drop-in плагины | §2.9 |
-| Много механизмов + гибкость | §2.5 (Strategy-источники), §2.12 (матрица) |
-| Текущая ситуация | §1 |
-| Какой должна быть | §2 |
-| Пути достижения | §3 |
+| Packagist/Composer compatibility | §2.1, §2.6, §3 (steps 2, 5) |
+| The Laravel model | §2.7 (register/boot), §2.8 (adapter) |
+| The Symfony model | §2.5 (`bundles.php` ≈ ConfigDiscovery), §2.8 (adapter) |
+| The PSR world | §2.4 (PSR-11), §2.7 (PSR-14), native support |
+| Drop-in plugins | §2.9 |
+| Multiple mechanisms + flexibility | §2.5 (Strategy sources), §2.12 (matrix) |
+| Current situation | §1 |
+| What it should become | §2 |
+| Path to get there | §3 |
