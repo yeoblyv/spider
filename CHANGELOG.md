@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `composer.lock` had resolved `symfony/console` and seven other `symfony/*`
+  dev dependencies to 8.1.x releases requiring PHP >=8.4.1, because the lock
+  file was generated on a PHP 8.5 machine with nothing constraining it to
+  the project's own declared `>=8.2` minimum — `composer install` failed
+  outright on every PHP 8.2/8.3 CI job. Pinned `config.platform.php` to
+  `8.2.0` in `composer.json` so dependency resolution always targets the
+  project's minimum supported version regardless of the actual PHP running
+  composer, and regenerated the lock file under that constraint.
+- `Spider\Path\SafePath::resolveInside()` false-positively rejected valid,
+  non-traversing paths on macOS and Windows: for a not-yet-existing target,
+  it built the candidate path from the raw base directory the caller
+  passed in but compared it against `realpath()` of that same base — on a
+  platform where the two differ (macOS's `/tmp` -> `/private/tmp` symlink,
+  a short 8.3-style Windows temp path versus `realpath()`'s long form),
+  the strings never shared a prefix and every legitimate path underneath
+  the root was rejected as "escaping" it. Fixed by building the candidate
+  from the canonicalized base throughout; also guards `realpath()`
+  returning `false` for a non-existent base, which under `strict_types`
+  would previously have thrown a `TypeError` instead of the intended
+  null-return behavior.
+
 ### Security
 - Fixed an algorithmic-complexity (DoS) bug in `Spider\Markdown\Inline\InlineParser`'s
   emphasis delimiter-stack processing, found during an independent adversarial
