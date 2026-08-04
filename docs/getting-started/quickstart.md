@@ -37,7 +37,7 @@ git clone https://github.com/yeoblyv/spider.git
 cd spider
 cp .env.example .env
 composer install
-php -S localhost:8000 -t Public
+php -S localhost:8000 -t Public Public/index.php
 ```
 
 Visit `http://localhost:8000` in your browser. You should see the Spider welcome page or API response, depending on the routes configured.

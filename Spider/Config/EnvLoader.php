@@ -42,7 +42,7 @@ final class EnvLoader
             }
 
             $name = trim($parts[0]);
-            $value = trim(trim($parts[1]), "\"'");
+            $value = self::parseValue($parts[1]);
 
             // A variable already present in the host environment wins, so
             // deployment platforms (containers, CI secrets) always override
@@ -67,5 +67,51 @@ final class EnvLoader
     {
         $value = getenv($name);
         return $value === false ? $default : $value;
+    }
+
+    /**
+     * Extracts the value half of a `KEY=VALUE` line.
+     *
+     * A value starting with a matching pair of `"` or `'` is taken verbatim
+     * between those quotes - anything after the closing quote, including a
+     * `#`, is ignored. An unquoted value ends at the first `#` that opens
+     * the line or follows whitespace, so `debug   # trailing note` yields
+     * `debug` while `a#b` is left intact, since that `#` is not a comment
+     * marker in the KEY=VALUE convention this loader follows.
+     *
+     * @param  string $raw Everything after the first `=` on the line.
+     * @return string
+     */
+    private static function parseValue(string $raw): string
+    {
+        $value = trim($raw);
+
+        if ($value !== '' && ($value[0] === '"' || $value[0] === "'")) {
+            $quote = $value[0];
+            $closing = strpos($value, $quote, 1);
+            return $closing !== false ? substr($value, 1, $closing - 1) : trim($value, $quote);
+        }
+
+        return self::stripInlineComment($value);
+    }
+
+    /**
+     * Truncates an unquoted value at the start of a trailing comment.
+     *
+     * @param  string $value Trimmed, unquoted value.
+     * @return string
+     */
+    private static function stripInlineComment(string $value): string
+    {
+        for ($i = 0, $length = strlen($value); $i < $length; $i++) {
+            if ($value[$i] !== '#') {
+                continue;
+            }
+            if ($i === 0 || $value[$i - 1] === ' ' || $value[$i - 1] === "\t") {
+                return rtrim(substr($value, 0, $i));
+            }
+        }
+
+        return $value;
     }
 }

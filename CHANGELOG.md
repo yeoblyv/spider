@@ -94,6 +94,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and individually explained in the test's `KNOWN_GAPS` map rather than
   silently skipped.
 
+### Added
+- `deploy/nginx/spider.conf.template` and `deploy/apache/spider.conf.template`:
+  environment-agnostic web server config templates, free of any
+  machine-specific path, port, or socket. `scripts/setup-nginx.sh` and
+  `scripts/setup-apache.sh` render a template for the local machine —
+  auto-detecting the project root, package-manager prefix, and PHP-FPM
+  socket — and install the result into the web server's own configuration
+  directory, outside this repository. First-class local Nginx support
+  alongside the existing Apache `.htaccess`.
+
+### Changed
+- Moved the front controller from the project root to `Public/index.php`,
+  so a web server's document root can point at `Public/` directly instead
+  of the project root with `Spider/`, `Private/`, `.env`, and `.git`
+  excluded via rewrite rules — those paths are now structurally outside the
+  web root rather than reachable-unless-denied. `Public/.htaccess` replaces
+  the former root-level `.htaccess`, scoped accordingly (the `Spider|Private`
+  denial rule is gone; it has nothing left to deny). `.php-cs-fixer.php` and
+  `phpstan.neon` updated to the new path.
+
+### Fixed
+- `Spider\Config\EnvLoader` didn't strip a trailing inline comment from a
+  `KEY=VALUE # comment` line — only a line starting with `#` was skipped —
+  so a value silently absorbed everything after it, comment included. This
+  broke `APP_ENV`, `APP_DEBUG`, and `LOG_LEVEL` for anyone following the
+  documented quickstart, since `.env.example` itself uses that style.
+  Values are now parsed quote-aware: a `#` inside a quoted value is kept
+  verbatim, and an unquoted value ends at a `#` that opens the line or
+  follows whitespace. Regression-guarded by
+  `tests/Unit/Config/EnvLoaderTest.php`.
+- `Private/Plugins`, which `bootstrap.php` requires via
+  `PathProvider::setBasePath()`, didn't exist in the repository and wasn't
+  created by anything at runtime — unlike `Private/Cache`/`Private/Logs`,
+  which self-create on first write via `mkdir()` — so a fresh clone failed
+  at boot with "Base path doesn't exist: plugins". Added the directory,
+  tracked via `.gitkeep` since it starts empty.
+
 ## [1.0.0] - 2026-08-02
 
 First stable release. The public API is now covered by [Semantic Versioning](https://semver.org/spec/v2.0.0.html):

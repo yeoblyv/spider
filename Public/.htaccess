@@ -1,0 +1,20 @@
+# Enable rewriting
+RewriteEngine On
+RewriteBase /
+
+# 1) Deny access to dotfiles (.env, .git, .htaccess, ...)
+RewriteRule "(^|/)\." - [F]
+
+# 2) Serve existing files/directories as-is (never .php)
+RewriteCond %{REQUEST_FILENAME} !\.php$
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# 3) Canonicalize: /foo/index.php -> /foo/
+#    (so /page/index.php and /page resolve to the same URL)
+RewriteCond %{THE_REQUEST} \s/+(.*)/index\.php[?\s] [NC]
+RewriteRule ^(.*/)?index\.php$ /$1 [R=301,L]
+
+# 4) Everything else goes to the front controller
+RewriteRule ^ index.php [L,QSA]

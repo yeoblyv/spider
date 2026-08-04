@@ -3,7 +3,7 @@ parameters:
     paths:
         - Spider
         - Private/App
-        - index.php
+        - Public/index.php
         - bootstrap.php
         - bin
         - scripts

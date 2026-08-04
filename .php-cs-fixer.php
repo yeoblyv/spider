@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 $finder = (new PhpCsFixer\Finder())
     ->in([__DIR__ . '/Spider', __DIR__ . '/Private', __DIR__ . '/tests'])
-    ->append([__DIR__ . '/index.php', __DIR__ . '/bootstrap.php', __DIR__ . '/bin/spider']);
+    ->append([__DIR__ . '/Public/index.php', __DIR__ . '/bootstrap.php', __DIR__ . '/bin/spider']);
 
 return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)

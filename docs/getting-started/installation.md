@@ -57,14 +57,19 @@ my-app/
 │   ├── App/         # Application code (App\ namespace): controllers, views
 │   ├── Configs/      # config.ini / conf.json
 │   ├── Lang/         # Translation message files, one directory per locale
+│   ├── Plugins/      # Plugin registrations
 │   ├── Storage/      # Local filesystem uploads (Spider\Filesystem\LocalFilesystem)
 │   ├── Cache/        # Route/config/container cache, gitignored
 │   └── Logs/         # Application logs, gitignored
-├── Public/           # Web root — point your server here (index.php, static assets)
+├── Public/           # Web root — point your server here
+│   ├── index.php     # HTTP front controller
+│   └── static/       # Static assets
+├── deploy/           # Portable nginx/Apache config templates (see scripts/)
+├── scripts/          # setup-nginx.sh / setup-apache.sh render deploy/ templates
+│                      #   into the local web server's own config directory
 ├── tests/            # PHPUnit suite, mirrors Spider/
 ├── bin/spider        # Console entry point
-├── index.php         # HTTP front controller
-├── bootstrap.php     # Shared container wiring for index.php and bin/spider
+├── bootstrap.php     # Shared container wiring for Public/index.php and bin/spider
 ├── .env              # Environment variables (git-ignored)
 └── composer.json
 ```

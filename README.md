@@ -31,7 +31,7 @@ git clone https://github.com/yeoblyv/spider.git
 cd spider
 cp .env.example .env      # then fill in your values
 composer install
-php -S localhost:8000 -t Public
+php -S localhost:8000 -t Public Public/index.php
 ```
 
 ## Documentation
