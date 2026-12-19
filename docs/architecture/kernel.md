@@ -13,7 +13,7 @@ status: draft
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
 Spider has no single `Kernel` class. `index.php` (the HTTP front controller) builds a PSR-15 middleware pipeline directly from an ordered array and hands it to `Spider\Http\Middleware\MiddlewareQueue`, which is what turns a PSR-7 `ServerRequestInterface` into a `ResponseInterface` [R1]. `bin/spider` is the equivalent entry point for CLI commands, sharing the same container.
 

@@ -16,7 +16,7 @@
         "security": "https://github.com/yeoblyv/spider/security/policy"
     },
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.3",
         "ext-mbstring": "*",
         "ext-pdo": "*",
         "ext-sodium": "*",
@@ -68,7 +68,7 @@
             "cyclonedx/cyclonedx-php-composer": true
         },
         "platform": {
-            "php": "8.2.0"
+            "php": "8.3.0"
         }
     },
     "minimum-stability": "stable",

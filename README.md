@@ -1,7 +1,7 @@
 # Spider
 
 ![status](https://img.shields.io/badge/status-1.0.0-2ea44f)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 ![platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-2ea44f)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
@@ -20,7 +20,7 @@ For an honest account of what exists, what is missing, and what it will become, 
 
 ## Requirements
 
-- PHP `>= 8.2`
+- PHP `>= 8.3`
 - Extensions: `ext-pdo`, `ext-sodium`, `ext-mbstring`
 - Composer 2.x
 

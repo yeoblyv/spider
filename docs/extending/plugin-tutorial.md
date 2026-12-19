@@ -13,7 +13,7 @@ status: draft
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
 > **Note.** This page documents Spider's planned plugin contract, specified in full in the [plugin architecture RFC](../plugin-architecture.md) [R1]. `Spider\Plugin\PluginInterface` and the discovery/`PluginManager` layer it describes are not implemented yet — the shape below is the target API, not something you can `composer require` today. `Spider\Container\ContainerInterface`, the piece the contract is built on, already exists and works.
 
@@ -85,7 +85,7 @@ A plugin is an ordinary Composer package with `"type": "spider-plugin"` — the 
     "name": "acme/blog",
     "type": "spider-plugin",
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.3",
         "spider/framework": "^1.0"
     },
     "autoload": {

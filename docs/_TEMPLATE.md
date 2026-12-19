@@ -22,7 +22,7 @@ status: draft                     # draft | stable | deprecated
 <!-- Badges: status + since are required; add php/psr/coverage when relevant. -->
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
 <!-- Summary: ONE dense paragraph. What this is and why it exists. No marketing. -->
 One-paragraph summary. State precisely what this page documents and the single
