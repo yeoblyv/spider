@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Redis adapters now require an explicit `composer require predis/predis:^3.8`
+  in applications that use them. Other installations no longer pull in Predis.
+
 ### Fixed
 - `composer.lock` had resolved `symfony/console` and seven other `symfony/*`
   dev dependencies to 8.1.x releases requiring PHP >=8.4.1, because the lock

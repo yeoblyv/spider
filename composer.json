@@ -20,7 +20,6 @@
         "ext-mbstring": "*",
         "ext-pdo": "*",
         "ext-sodium": "*",
-        "predis/predis": "^2.0",
         "psr/clock": "^1.0",
         "psr/container": "^2.0",
         "psr/http-factory": "^1.1",
@@ -35,7 +34,11 @@
         "cyclonedx/cyclonedx-php-composer": "^6.2",
         "friendsofphp/php-cs-fixer": "^3.59",
         "phpstan/phpstan": "^2.2",
-        "phpunit/phpunit": "^10.5"
+        "phpunit/phpunit": "^10.5",
+        "predis/predis": "^3.8"
+    },
+    "suggest": {
+        "predis/predis": "Required for Redis adapters (^3.8)."
     },
     "autoload": {
         "psr-4": {

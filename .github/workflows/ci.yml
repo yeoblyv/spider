@@ -43,7 +43,10 @@ jobs:
         run: vendor/bin/php-cs-fixer fix --dry-run --diff
 
       - name: Static analysis (PHPStan)
-        run: vendor/bin/phpstan analyse --no-progress
+        # The Windows Turbo workers miss PHPDoc types on PHP 8.3 and later.
+        env:
+          PHPSTAN_TURBO: ${{ runner.os == 'Windows' && '0' || '1' }}
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
       - name: Tests (unit, integration, functional, contract)
         run: vendor/bin/phpunit --exclude-testsuite security --coverage-clover coverage.xml
