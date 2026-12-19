@@ -44,7 +44,7 @@ Paths are relative to the repository root.
 | `plan.execution` | Execution Plan — From Here to 1.0 | `docs/execution-plan.md` | Planning | draft |
 | `contributing.index` | Contributing | `docs/contributing/README.md` | Contributing | draft |
 | `contributing.rfc-process` | RFC Process | `docs/contributing/rfc-process.md` | Contributing | stable |
-| `contributing.dco` | Developer Certificate of Origin | `docs/contributing/dco.md` | Contributing | stable |
+| `contributing.dco` | Developer Certificate of Origin | `docs/contributing/dco.md` | Contributing | deprecated |
 | `getting-started.index` | Getting Started | `docs/getting-started/README.md` | Getting Started | draft |
 | `getting-started.installation` | Installation | `docs/getting-started/installation.md` | Getting Started | draft |
 | `getting-started.quickstart` | Quickstart | `docs/getting-started/quickstart.md` | Getting Started | draft |

@@ -13,11 +13,11 @@ By participating, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md
 
 ## Prerequisites
 
-- PHP `>= 8.2` with `ext-pdo`, `ext-sodium`, `ext-mbstring`
+- PHP `>= 8.3` with `ext-pdo`, `ext-sodium`, `ext-mbstring`, and `ext-pdo_sqlite` for tests
 - Composer 2.x
 - Git
 
-Spider supports **Linux, macOS, and Windows** equally. A containerized development environment is provided so behavior is identical regardless of your host OS.
+CI tests Spider on Linux, macOS, and Windows.
 
 ## Setup
 
@@ -36,21 +36,27 @@ composer install
 4. Run the local checks before pushing:
 
 ```bash
-composer test        # PHPUnit
-composer analyse     # PHPStan / Psalm
-composer cs-fix      # php-cs-fixer (PSR-12)
+composer validate --strict
+composer audit --locked
+composer test
+composer analyse -- --memory-limit=1G
+composer cs-check
 ```
 
-5. Open a pull request. CI runs the full suite on Linux, macOS, and Windows across supported PHP versions; all cells must be green.
+5. Open a pull request targeting `main`. Describe the change and how you tested it.
 
-## Commit and sign-off
+## Pull request checks
 
-- Write clear, imperative commit messages ("Add token revocation", not "added stuff").
-- Sign off each commit to certify the [Developer Certificate of Origin](https://developercertificate.org/):
+All changes reach `main` through a pull request. The [Main CI ruleset](https://github.com/yeoblyv/spider/rules/29989374) requires the branch to be up to date with `main` and all 11 GitHub Actions checks to pass:
 
-```bash
-git commit -s -m "Your message"
-```
+- PHP 8.3, 8.4, and 8.5 on Ubuntu, macOS, and Windows. Each job runs Composer validation and audit, style checks, PHPStan, and PHPUnit with the security suite. The Ubuntu PHP 8.3 job also enforces 80% line coverage and checks clean consumer installation.
+- Secret scanning with gitleaks and static analysis with Semgrep.
+
+Write clear, imperative commit messages such as "Add token revocation".
+
+## Release tags
+
+The project owner creates version tags. Choose a commit on `main` and verify that the CI run for that exact commit is green before creating a `v*` tag. The [Version tag CI ruleset](https://github.com/yeoblyv/spider/rules/29990335) requires the same 11 GitHub Actions checks and blocks force-pushed changes to matching tags. If the commit needs a CI run, open the repository's **CI** workflow, select **Run workflow** on `main`, and verify the resulting commit SHA before using the result.
 
 ## Documentation changes
 
