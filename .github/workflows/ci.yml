@@ -28,6 +28,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: pdo, pdo_mysql, pdo_sqlite, mbstring, sodium, fileinfo, opcache
           coverage: pcov
+          ini-values: pcov.enabled=0, opcache.enable_cli=0, opcache.save_comments=1
           tools: composer:v2
 
       - name: Validate composer.json
@@ -43,10 +44,10 @@ jobs:
         run: vendor/bin/php-cs-fixer fix --dry-run --diff
 
       - name: Static analysis (PHPStan)
-        run: vendor/bin/phpstan analyse --no-progress
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
       - name: Tests (unit, integration, functional, contract)
-        run: vendor/bin/phpunit --exclude-testsuite security --coverage-clover coverage.xml
+        run: php -d pcov.enabled=1 vendor/bin/phpunit --exclude-testsuite security --coverage-clover coverage.xml
 
       - name: Tests (security suite)
         run: vendor/bin/phpunit --testsuite security
