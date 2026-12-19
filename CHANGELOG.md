@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in applications that use them. Other installations no longer pull in Predis.
 
 ### Fixed
+- Remove the duplicate Composer script that caused an audit command warning. The
+  built-in `composer audit` command remains available.
 - `composer.lock` had resolved `symfony/console` and seven other `symfony/*`
   dev dependencies to 8.1.x releases requiring PHP >=8.4.1, because the lock
   file was generated on a PHP 8.5 machine with nothing constraining it to
