@@ -314,7 +314,7 @@ function buildContainer(): Container
     $di->set(RouteCollection::class, function ($c) {
         /** @var \Psr\SimpleCache\CacheInterface $cache */
         $cache = $c->get(CacheInterface::class);
-        $routeCache = new RouteCache($cache);
+        $routeCache = new RouteCache($cache, $c);
         if ($routeCache->has()) {
             return $routeCache->load();
         }

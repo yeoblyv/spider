@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**252 symbols documented.**
+**253 symbols documented.**
 
 ## Spider\Cache
 
@@ -332,6 +332,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Routing\Dispatcher](./dispatcher.md)
 - [Spider\Routing\DispatcherInterface](./dispatcherinterface.md)
 - [Spider\Routing\HandlerType](./handlertype.md)
+- [Spider\Routing\MiddlewareReference](./middlewarereference.md)
 - [Spider\Routing\Route](./route.md)
 - [Spider\Routing\RouteCache](./routecache.md)
 - [Spider\Routing\RouteCollection](./routecollection.md)

@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Routing;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\ArrayCache;
+use Spider\Container\Container;
 use Spider\Http\HttpMethod;
 use Spider\Routing\HandlerType;
+use Spider\Routing\MiddlewareReference;
 use Spider\Routing\Route;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
@@ -15,11 +20,13 @@ use Tests\Fixtures\Clock\FixedClock;
 
 final class RouteCacheTest extends TestCase
 {
+    private ArrayCache $cache;
     private RouteCache $routeCache;
 
     protected function setUp(): void
     {
-        $this->routeCache = new RouteCache(new ArrayCache(new FixedClock()));
+        $this->cache = new ArrayCache(new FixedClock());
+        $this->routeCache = new RouteCache($this->cache);
     }
 
     public function test_has_is_false_before_anything_is_stored(): void
@@ -88,6 +95,91 @@ final class RouteCacheTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         $this->routeCache->store($routes);
+    }
+
+    public function test_direct_middleware_is_rejected_before_a_snapshot_is_replaced(): void
+    {
+        $original = new RouteCollection();
+        $original->add(Route::redirect('/original', '/home'));
+        $this->routeCache->store($original);
+
+        $replacement = new RouteCollection();
+        $replacement->add(Route::redirect('/unrelated', '/home'));
+        $replacement->group('/account', function (RouteCollection $group): void {
+            $group->add(Route::redirect('/settings', '/home'));
+        }, [$this->createStub(MiddlewareInterface::class)]);
+
+        try {
+            $this->routeCache->store($replacement);
+            self::fail('Caching must reject directly attached middleware.');
+        } catch (\RuntimeException $exception) {
+            self::assertStringContainsString('/account/settings', $exception->getMessage());
+        }
+
+        $loaded = $this->routeCache->load()->all();
+        self::assertCount(1, $loaded);
+        self::assertSame('/original', $loaded[0]->getPath());
+    }
+
+    public function test_cached_middleware_requires_a_container(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add(Route::redirect('/next', '/home')->middleware(new MiddlewareReference(new Container(), 'route.policy')));
+        $this->routeCache->store($routes);
+
+        $this->expectExceptionMessage('Loading cached middleware requires the application container.');
+        $this->routeCache->load();
+    }
+
+    public function test_old_snapshots_are_ignored_and_can_be_cleared(): void
+    {
+        $oldKey = 'spider.routes.compiled';
+        $this->cache->set($oldKey, [self::routeSpec()]);
+
+        self::assertFalse($this->routeCache->has());
+        self::assertSame([], $this->routeCache->load()->all());
+
+        $this->routeCache->clear();
+
+        self::assertFalse($this->cache->has($oldKey));
+    }
+
+    #[DataProvider('invalidSnapshots')]
+    public function test_an_invalid_current_snapshot_is_rejected(mixed $snapshot): void
+    {
+        $this->cache->set('spider.routes.compiled.v2', $snapshot);
+
+        $this->expectExceptionMessage('Invalid route cache.');
+        $this->routeCache->load();
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function invalidSnapshots(): iterable
+    {
+        yield 'non-list' => [self::routeSpec()];
+        yield 'missing middleware field' => [[self::routeSpec()]];
+        yield 'invalid middleware id' => [[self::routeSpec() + ['middleware' => [123]]]];
+    }
+
+    public function test_failed_snapshot_write_is_reported(): void
+    {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('set')->willReturn(false);
+
+        $this->expectExceptionMessage('Could not write the route cache.');
+        (new RouteCache($cache))->store(new RouteCollection());
+    }
+
+    /** @return array{methods: int, path: string, handlerType: int, target: string, status: int} */
+    private static function routeSpec(): array
+    {
+        return [
+            'methods' => HttpMethod::GET,
+            'path' => '/next',
+            'handlerType' => HandlerType::REDIRECT,
+            'target' => '/home',
+            'status' => 302,
+        ];
     }
 
     public function test_load_without_a_stored_cache_returns_an_empty_collection(): void

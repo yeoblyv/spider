@@ -13,50 +13,54 @@ status: draft
 
 *Class* · `Spider\Routing\RouteCache`
 
-Caches the compiled route table so production doesn't rebuild it (and
-recompile every path pattern) on every request (roadmap §1). Transparent
-by convention, not automatic — an application checks {@see has()} at boot
-and falls back to building routes normally when no cache is warm, managed
-via the `route:cache`/`route:clear` console commands.
-A CALLBACK route (a route registered with a closure, e.g. `Route::callback()`)
-cannot be cached: a closure is code, not data, and has no general,
-reliable serialization. store() rejects a RouteCollection containing one —
-convert it to a controller action to make it cacheable.
+Stores route definitions and ordered middleware service identifiers.
+Pass the application's container to restore middleware references. Callback
+routes and directly attached middleware instances cannot be cached.
 
 ## Methods
 
-### `__construct(Psr\SimpleCache\CacheInterface $cache): mixed` {#routecache-__construct}
+### `__construct(Psr\SimpleCache\CacheInterface $cache, ?Psr\Container\ContainerInterface $container): mixed` {#routecache-__construct}
+
+Use the application container to restore cached middleware references.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$cache` | `Psr\SimpleCache\CacheInterface` |  |
+| `$container` | `?Psr\Container\ContainerInterface` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0
 
 ### `has(): bool` {#routecache-has}
 
+Check whether a snapshot exists in the current format.
+
 **Returns** `bool`
 **Since** 1.0.0
 
 ### `store(Spider\Routing\RouteCollection $routes): void` {#routecache-store}
+
+Compile all route definitions before writing the snapshot.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$routes` | `Spider\Routing\RouteCollection` |  |
 
 **Returns** `void`
-**Throws** `\RuntimeException` — When $routes contains a CALLBACK route.
+**Throws** `\RuntimeException` — When a route cannot be cached or the write fails.
 **Since** 1.0.0
 
 ### `load(): Spider\Routing\RouteCollection` {#routecache-load}
 
-Per-route middleware is not preserved — see the class docblock.
+Restore the snapshot, including the middleware order of the live routes.
 
 **Returns** `Spider\Routing\RouteCollection`
+**Throws** `\RuntimeException` — When the cache is invalid or a middleware container is missing.
 **Since** 1.0.0
 
 ### `clear(): void` {#routecache-clear}
+
+Delete the current and pre-versioned cache entries.
 
 **Returns** `void`
 **Since** 1.0.0

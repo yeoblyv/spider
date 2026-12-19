@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in applications that use them. Other installations no longer pull in Predis.
 
 ### Fixed
+- Preserve route and group middleware in cached routes when registered through
+  container service references. Route caching rejects direct middleware
+  instances and ignores snapshots from the previous format.
 - Remove the duplicate Composer script that caused an audit command warning. The
   built-in `composer audit` command remains available.
 - `composer.lock` had resolved `symfony/console` and seven other `symfony/*`
