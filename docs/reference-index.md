@@ -32,6 +32,10 @@ Paths are relative to the repository root.
 | `docs.index` | Spider Documentation (home) | `docs/README.md` | Home | draft |
 | `docs.reference-index` | Documentation Reference Index | `docs/reference-index.md` | Home | draft |
 | `doc.template` | Canonical page template | `docs/_TEMPLATE.md` | Home | n/a |
+| `adr.package-boundary` | Package boundary | `docs/adr/0004-package-boundary.md` | Architecture | draft |
+| `adr.platform` | Supported runtime | `docs/adr/0005-platform.md` | Architecture | draft |
+| `adr.extension-contract` | Extension contract | `docs/adr/0006-extension-contract.md` | Architecture | draft |
+| `adr.application-defaults` | Application defaults | `docs/adr/0007-application-defaults.md` | Architecture | draft |
 | `spec.plugin-architecture` | Plugin System Architecture RFC | `docs/plugin-architecture.md` | Specification | draft |
 | `spec.security-and-api` | Security Hardening & Secure REST API | `docs/security-and-api-spec.md` | Specification | draft |
 | `spec.testing` | Testing Strategy & Procedure | `docs/testing.md` | Specification | draft |
