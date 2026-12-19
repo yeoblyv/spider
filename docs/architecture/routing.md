@@ -67,7 +67,26 @@ A route can also carry its own middleware directly via `Route::middleware(Middle
 
 ## Route caching
 
-`RouteCache` (a PSR-16-backed snapshot, see `Spider\Routing\RouteCache`) persists the *built* `RouteCollection` so production doesn't reconstruct it from `bootstrap.php` on every request. `RouteCache` explicitly rejects a `CALLBACK` route with a clear error — a closure is code, not data, and has no general serialization; convert it to a controller action before caching. `route:cache`/`route:clear` manage the snapshot from the CLI.
+[RouteCache](../api/routecache.md) stores the built route table through PSR-16. Use a [MiddlewareReference](../api/middlewarereference.md) for middleware on cacheable routes and groups. Pass the application's container when loading the snapshot. The cache keeps each service identifier in execution order and the request resolves the service from the container.
+
+```php
+use Spider\Http\HttpMethod;
+use Spider\Routing\MiddlewareReference;
+use Spider\Routing\Route;
+use Spider\Routing\RouteCache;
+
+// Register account.policy as a PSR-15 middleware service in $container.
+$routes->add(
+    Route::controller(HttpMethod::GET, '/account', AccountController::class, 'index')
+        ->middleware(new MiddlewareReference($container, 'account.policy'))
+);
+
+$routeCache = new RouteCache($cache, $container);
+```
+
+Pass references for group middleware through the third argument of `RouteCollection::group()`. `route:cache` rejects callback routes and directly attached middleware instances before writing a snapshot. Direct instances still work on uncached routes.
+
+Earlier snapshots are ignored, so the application rebuilds routes from its definitions after upgrading. Run `php bin/spider route:clear` to remove both formats, then `php bin/spider route:cache` to rebuild from the current route definitions. Rebuild the cache after changing route middleware registrations.
 
 ## See also
 
