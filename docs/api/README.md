@@ -13,7 +13,7 @@ status: draft
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 

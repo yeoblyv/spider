@@ -13,7 +13,7 @@ status: draft
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
 This page provides the shortest path to a running Spider project. Follow these steps to clone the repository, install dependencies, and start the development server.
 

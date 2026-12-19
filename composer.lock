@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f0ed45853b3063e59a0d8ab292b7fdda",
+    "content-hash": "a3ed654285caf3ba29f412d1a17319c0",
     "packages": [
         {
             "name": "psr/clock",
@@ -5294,7 +5294,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.2",
+        "php": ">=8.3",
         "ext-mbstring": "*",
         "ext-pdo": "*",
         "ext-sodium": "*"
@@ -5303,7 +5303,7 @@
         "ext-pdo_sqlite": "*"
     },
     "platform-overrides": {
-        "php": "8.2.0"
+        "php": "8.3.0"
     },
     "plugin-api-version": "2.9.0"
 }

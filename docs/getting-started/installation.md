@@ -13,7 +13,7 @@ status: draft
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
 This page covers the requirements and steps to install Spider and set up a local development environment. Spider is designed to run everywhere, providing first-class support for Linux, macOS, and Windows.
 
@@ -32,7 +32,7 @@ This page covers the requirements and steps to install Spider and set up a local
 
 Before installing Spider, ensure your environment meets the following requirements:
 
-- **PHP**: `>= 8.2`
+- **PHP**: `>= 8.3`
 - **Extensions**: `ext-pdo`, `ext-sodium`, `ext-mbstring`
 - **Composer**: `2.x`
 

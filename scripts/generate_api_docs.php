@@ -265,7 +265,7 @@ function renderIndex(array $byShortName): string
     $markdown .= "# API Reference\n\n";
     $markdown .= "![status](https://img.shields.io/badge/status-draft-9e9e9e)\n";
     $markdown .= "![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)\n";
-    $markdown .= "![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)\n\n";
+    $markdown .= "![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)\n\n";
     $markdown .= "Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.\n\n";
     $markdown .= '**' . count($byShortName) . " symbols documented.**\n\n";
 

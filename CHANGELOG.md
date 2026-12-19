@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Require PHP 8.3 or later. CI now covers PHP 8.3, 8.4 and 8.5 on Linux, macOS and Windows.
 - Redis adapters now require an explicit `composer require predis/predis:^3.8`
   in applications that use them. Other installations no longer pull in Predis.
 

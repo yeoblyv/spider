@@ -22,7 +22,7 @@ A clear and concise description of what you expected to happen.
 
 **Environment (please complete the following information):**
  - OS: [e.g. Linux, macOS, Windows]
- - PHP Version: [e.g. 8.2]
+ - PHP Version: [e.g. 8.3]
  - Spider Version: [e.g. 1.0.0]
 
 **Additional context**

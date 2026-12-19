@@ -184,7 +184,7 @@ The plugin's `composer.json`:
 {
     "name": "acme/blog",
     "type": "spider-plugin",
-    "require": { "php": ">=8.2", "spider/framework": "^1.0" },
+    "require": { "php": ">=8.3", "spider/framework": "^1.0" },
     "autoload": { "psr-4": { "Acme\\Blog\\": "src/" } },
     "extra": {
         "spider": {

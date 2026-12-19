@@ -10,7 +10,7 @@ status: draft
 # Spider Documentation
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
-![php](https://img.shields.io/badge/php-%3E%3D8.2-777bb4)
+![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 Spider is a small, PSR-oriented PHP framework: a PSR-4 kernel, a middleware pipeline, a dependency container, and a security-first toolkit. This is the documentation home and navigation index. Every page follows one [standard template](./_TEMPLATE.md) and a shared citation system.
