@@ -79,7 +79,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 
 - [Documentation page template](./_TEMPLATE.md) — start every new page here
 - [RFC Process](./contributing/rfc-process.md) — how a substantial change is proposed and decided
-- [Developer Certificate of Origin](./contributing/dco.md) — sign-off requirement for contributions
+- [Contribution guide](https://github.com/yeoblyv/spider/blob/main/CONTRIBUTING.md) for pull request checks and release tag rules
 
 ## Conventions
 

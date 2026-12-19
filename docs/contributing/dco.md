@@ -4,37 +4,23 @@ title: Developer Certificate of Origin
 slug: /contributing/dco
 category: Contributing
 since: 1.0.0
-status: stable
+status: deprecated
 ---
 
 [Docs](../README.md) / [Contributing](./README.md) / **Developer Certificate of Origin**
 
 # Developer Certificate of Origin (DCO)
 
-![status](https://img.shields.io/badge/status-stable-2ea44f)
+![status](https://img.shields.io/badge/status-deprecated-b91c1c)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 
-To ensure that every contribution to Spider is legally sound, we require all contributors to sign off on the Developer Certificate of Origin (DCO).
-
-By signing off on your commits, you certify that you have the right to submit your code under the project's license.
+This page records the project's former commit sign-off policy. The [contribution guide](https://github.com/yeoblyv/spider/blob/main/CONTRIBUTING.md) describes the current pull request and CI requirements.
 
 ## On this page
 
-- [How to sign off](#how-to-sign-off)
 - [The DCO Text](#the-dco-text)
 
 ---
-
-## How to sign off
-
-You sign off by adding a `Signed-off-by` line to the end of your commit message. Git has a built-in flag to do this for you:
-
-```bash
-git commit -s -m "Your commit message"
-```
-
-This will automatically append your name and email from your Git config:
-`Signed-off-by: Random J Developer <random@developer.example.org>`
 
 ## The DCO Text
 
