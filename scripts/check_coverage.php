@@ -3,14 +3,15 @@
 declare(strict_types=1);
 
 $arguments = $_SERVER['argv'] ?? [];
-if (count($arguments) !== 3 || ($minimum = filter_var($arguments[2], FILTER_VALIDATE_INT, [
+if (count($arguments) !== 2 || ($minimum = filter_var($arguments[1], FILTER_VALIDATE_INT, [
     'options' => ['min_range' => 1, 'max_range' => 100],
 ])) === false) {
-    fwrite(STDERR, "Usage: php scripts/check_coverage.php <clover.xml> <minimum-percent>\n");
+    fwrite(STDERR, "Usage: php scripts/check_coverage.php <minimum-percent> < clover.xml\n");
     exit(2);
 }
 
-$report = @simplexml_load_file($arguments[1], options: LIBXML_NONET);
+$xml = stream_get_contents(STDIN);
+$report = $xml === false ? false : @simplexml_load_string($xml, options: LIBXML_NONET);
 if ($report === false || $report->getName() !== 'coverage' || count($report->project->metrics) !== 1) {
     fwrite(STDERR, "Expected a Clover coverage report with project metrics.\n");
     exit(2);

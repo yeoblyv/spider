@@ -195,7 +195,7 @@ runs separately. To check the same limit locally with a coverage driver enabled:
 
 ```bash
 vendor/bin/phpunit --exclude-testsuite security --coverage-clover coverage.xml
-php scripts/check_coverage.php coverage.xml 80
+php scripts/check_coverage.php 80 < coverage.xml
 ```
 
 ## 8. CI integration
