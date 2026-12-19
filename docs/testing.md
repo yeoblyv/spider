@@ -202,7 +202,9 @@ php scripts/check_coverage.php 80 < coverage.xml
 
 - CI runs on pull requests and pushes to `main`. GitHub requires the nine PHP matrix jobs, gitleaks and Semgrep before merging to `main`.
 - The matrix runs PHP 8.3, 8.4 and 8.5 on Ubuntu, macOS and Windows. Each job validates the Composer manifest, installs from the lock file, audits dependencies, checks style, runs PHPStan and executes PHPUnit, including the security suite.
-- The Ubuntu PHP 8.3 job fails if coverage falls below 80% or the report has no valid project totals. CI uploads the Clover report when it exists.
+- The Ubuntu PHP 8.3 job enforces 80% line coverage, publishes Clover and CycloneDX reports, and tests clean consumer installs at both ends of the supported dependency ranges.
+- The daily dependency audit checks the committed lock file and fresh consumer dependency resolutions. Its JSON report is available in GitHub Actions. Semgrep publishes its SARIF report in CI.
+- Use the manual CI run to verify a candidate commit and its artifacts before tagging.
 
 ## 9. Procedure & workflow
 

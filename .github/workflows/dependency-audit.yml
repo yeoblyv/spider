@@ -1,0 +1,47 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: '27 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit locked and freshly resolved dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        id: php
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, sodium
+          coverage: none
+          tools: composer:2.11.4
+
+      - name: Audit the lock file
+        shell: bash
+        run: composer audit --locked --format=json | tee "${RUNNER_TEMP}/composer-audit.json"
+
+      - name: Check clean consumer resolution
+        if: "!cancelled() && steps.php.outcome == 'success'"
+        run: bash .github/scripts/check-consumer.sh
+
+      - name: Upload Composer audit report
+        if: "!cancelled() && steps.php.outcome == 'success'"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: composer-audit
+          path: ${{ runner.temp }}/composer-audit.json
+          if-no-files-found: error
+          retention-days: 30
