@@ -13,10 +13,10 @@ status: draft
 
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![framework](https://img.shields.io/badge/PHPUnit-10.x-3c9cd7)
-![coverage](https://img.shields.io/badge/core%20coverage-%E2%89%A570%25-2ea44f)
+![coverage](https://img.shields.io/badge/line%20coverage-%E2%89%A580%25-2ea44f)
 ![security](https://img.shields.io/badge/security%20tests-required-b91c1c)
 
-This document defines how Spider is tested: the layers of the test suite, the mandatory security test set, the conventions every test follows, and the CI gates a change must clear. Tests are treated as an executable specification — including for security, where OWASP ASVS controls are encoded as tests. Requirements use RFC 2119 keywords (**MUST**, **SHOULD**, **MAY**).
+This page describes the Spider test suites, how to run them, and the checks required to merge a pull request.
 
 ## On this page
 
@@ -42,7 +42,7 @@ This document defines how Spider is tested: the layers of the test suite, the ma
 - **Fast, deterministic, isolated.** No network, no real filesystem outside a temp dir, no shared global state, no wall-clock or real randomness. A test that is flaky is a bug.
 - **Test the contract, not the implementation.** Assert observable behaviour so tests survive refactoring.
 - **Cover error paths.** The unhappy path (exceptions, denials, invalid input) is tested at least as thoroughly as the happy path.
-- **Coverage is a floor, not a goal.** High coverage with weak assertions is worthless; mutation testing measures real strength ([§7](#7-coverage--quality-gates)).
+- **Check behavior with assertions.** Coverage shows which lines the suites exercise ([§7](#7-coverage--quality-gates)).
 
 ## 2. Test taxonomy
 
@@ -51,7 +51,7 @@ A layered pyramid: many fast unit tests, fewer integration tests, a thin layer o
 | Layer | Scope | Speed | Notes |
 |---|---|---|---|
 | **Unit** | One class in isolation, collaborators faked | ms | Router, Container, Query builder, `SafePath`, `PathPattern`, config/Markdown parsers, value objects |
-| **Integration** | Several components together | tens of ms | Middleware pipeline, container wiring, config loading, DB layer against SQLite `:memory:` (and MySQL in the matrix) |
+| **Integration** | Several components together | tens of ms | Middleware pipeline, container wiring, config loading, DB layer against SQLite `:memory:` |
 | **Functional (HTTP)** | Full request → kernel → response | tens of ms | Route → controller → response; API endpoints via a test kernel harness |
 | **Contract** | Interface conformance | ms | PSR-11/PSR-3 compliance, plugin `PluginInterface`, API schema (OpenAPI) |
 | **End-to-end** | Reference app smoke path | seconds | A minimal boot-and-request check per release |
@@ -114,9 +114,9 @@ Every fixed vulnerability gets a permanent regression test, named for its origin
 - Audit findings: one test per fixed item (`test_f02_secrets_absent_from_repo_config`, `test_f08_static_server_never_executes_uploaded_php`, …).
 - Future CVEs: `test_cve_YYYY_NNNN_*`.
 
-### 3.7 ASVS-as-tests
+### 3.7 Security verification
 
-Each in-scope OWASP ASVS control maps to one or more tests. A coverage report lists controls → tests so gaps are visible. This is the measurable definition of "verified against ASVS" from the security spec [R2].
+Use the security specification [R2] to identify cases for regression tests.
 
 ### 3.8 Fuzzing & property-based tests
 
@@ -186,20 +186,23 @@ final class RouterTest extends TestCase
 
 | Metric | Tool | Threshold |
 |---|---|---|
-| Line coverage — core (routing, container, query, security) | PHPUnit + PCOV | **≥ 70 %** |
-| Branch coverage — security-critical units | PHPUnit | **100 %** |
-| Mutation score (MSI) — core | Infection | **≥ 80 %** (target, rising) |
-| Risky/warning tests | PHPUnit | **0** (`failOnRisky`, `failOnWarning`) |
+| Line coverage in `Spider/` | PHPUnit and PCOV | At least 80% |
+| Risky tests, warnings and deprecations | PHPUnit | Zero |
 
-Mutation testing is what stops "coverage theatre": Infection mutates the code and fails if tests still pass, proving the assertions actually constrain behaviour.
+CI measures coverage on Ubuntu with PHP 8.3. The Clover report counts executable
+lines as statements and includes uncovered source files. The security suite
+runs separately. To check the same limit locally with a coverage driver enabled:
+
+```bash
+vendor/bin/phpunit --exclude-testsuite security --coverage-clover coverage.xml
+php scripts/check_coverage.php 80 < coverage.xml
+```
 
 ## 8. CI integration
 
-- Runs on every pull request; **MUST** be green to merge.
-- **Two-dimensional matrix: OS × PHP.** Operating systems `ubuntu-latest`, `macos-latest`, `windows-latest`; PHP versions 8.3, 8.4 and 8.5. A change is done only when green on every cell — this is how cross-platform support stays real rather than aspirational.
-- Ordered gates: lint (php-cs-fixer) → static analysis (PHPStan/Psalm) → unit/integration/functional/contract → **security suite** → coverage threshold → mutation score.
-- Coverage and mutation reports published as build artifacts; ASVS-mapping report attached.
-- The security suite failure blocks release regardless of other results.
+- CI runs on pull requests and pushes to `main`. GitHub requires the nine PHP matrix jobs, gitleaks and Semgrep before merging to `main`.
+- The matrix runs PHP 8.3, 8.4 and 8.5 on Ubuntu, macOS and Windows. Each job validates the Composer manifest, installs from the lock file, audits dependencies, checks style, runs PHPStan and executes PHPUnit, including the security suite.
+- The Ubuntu PHP 8.3 job fails if coverage falls below 80% or the report has no valid project totals. CI uploads the Clover report when it exists.
 
 ## 9. Procedure & workflow
 
@@ -230,15 +233,14 @@ Mutation testing is what stops "coverage theatre": Infection mutates the code an
 
 - [ ] New/changed behaviour is covered by tests at the appropriate layer.
 - [ ] Bug/security fix has a named regression test.
-- [ ] Security suite passes; relevant ASVS controls mapped to tests.
-- [ ] Coverage thresholds and mutation score met; zero risky/warning tests.
+- [ ] The security suite passes.
+- [ ] Coverage meets the 80% limit. PHPUnit reports zero risky tests, warnings and deprecations.
 - [ ] Tests are deterministic and isolated (injected clock/RNG, temp FS, rolled-back DB).
 - [ ] CI matrix green across supported PHP versions.
 
 ## Open decisions
 
 - **DB engine for integration tests.** SQLite `:memory:` only (fast) vs SQLite + MySQL matrix (fidelity). *Default:* SQLite by default, MySQL in the CI matrix.
-- **Mutation score threshold.** Start at 70 % MSI and ratchet up, or hold 80 % from day one. *Default:* start at 70 %, ratchet each minor release.
 - **Fuzzing tool.** In-house generator vs a dedicated PHP fuzzer. *Default:* property-based tests now, dedicated fuzzer in phase S5 of the security spec [R2].
 
 ## References
