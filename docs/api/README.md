@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**259 symbols documented.**
+**264 symbols documented.**
 
 ## Spider\Cache
 
@@ -78,8 +78,12 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Console\Command\ConfigClearCommand](./configclearcommand.md)
 - [Spider\Console\Command\ContainerCacheCommand](./containercachecommand.md)
 - [Spider\Console\Command\ContainerClearCommand](./containerclearcommand.md)
+- [Spider\Console\Command\DbSeedCommand](./dbseedcommand.md)
 - [Spider\Console\Command\MakeControllerCommand](./makecontrollercommand.md)
 - [Spider\Console\Command\MakeMigrationCommand](./makemigrationcommand.md)
+- [Spider\Console\Command\MigrateCommand](./migratecommand.md)
+- [Spider\Console\Command\MigrateRollbackCommand](./migraterollbackcommand.md)
+- [Spider\Console\Command\MigrateStatusCommand](./migratestatuscommand.md)
 - [Spider\Console\Command\QueueWorkCommand](./queueworkcommand.md)
 - [Spider\Console\Command\RouteCacheCommand](./routecachecommand.md)
 - [Spider\Console\Command\RouteClearCommand](./routeclearcommand.md)
@@ -114,6 +118,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Database\Migration
 
+- [Spider\Database\Migration\FrameworkMigrations](./frameworkmigrations.md)
 - [Spider\Database\Migration\MigrationException](./migrationexception.md)
 - [Spider\Database\Migration\MigrationInterface](./migrationinterface.md)
 - [Spider\Database\Migration\MigrationLockInterface](./migrationlockinterface.md)
