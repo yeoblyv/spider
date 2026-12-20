@@ -19,6 +19,7 @@ status: draft
 ## On this page
 
 - [Overview](#overview)
+- [Conditions](#conditions)
 - [Values are bound, identifiers are allow-listed](#values-are-bound-identifiers-are-allow-listed)
 - [Transactions](#transactions)
 - [Connection options](#connection-options)
@@ -36,25 +37,48 @@ status: draft
 ```php
 $user = $query->table('users')->where('email', $email)->first();
 
-$query->table('posts')
+$posts = $query->table('posts')
     ->join('users', 'posts.author_id', '=', 'users.id')
     ->where('posts.published', true)
     ->orderBy('posts.created_at', 'DESC')
     ->paginate(perPage: 20, page: 2);
 ```
 
-`Query` wraps one `DatabaseInterface` connection and builds `SELECT`/`INSERT`/`UPDATE`/`DELETE` SQL from fluent calls — `where()`/`join()`/`orderBy()` accumulate clauses, and a terminal call (`get()`, `first()`, `paginate()`, `insert()`, `update()`, `delete()`, or an aggregate like `count()`) executes. `paginate()` runs a second, `LIMIT`/`OFFSET`-free count query reusing the same `where()`/`join()` clauses, since a page's row count is never the total across every page.
+`Query` wraps one `DatabaseInterface` connection and builds `SELECT`/`INSERT`/`UPDATE`/`DELETE` SQL from fluent calls. `$query` above is an entry point: a `Query` without a table, constructed as `new Query($db)` or injected by the container. Every `table()` call returns a new `Query` for one statement and leaves the entry point unchanged, so the second statement does not inherit the first one's `email` condition, and one entry point can be shared by any number of services. Clause methods (`select()`, the `where` family, `join()`, `orderBy()`, `limit()`, `offset()`) and terminal methods (`get()`, `first()`, `paginate()`, `insert()`, `update()`, `delete()`, and the aggregates `count()`, `sum()`, `avg()`, `min()`, `max()`) throw `\LogicException` on an instance without a table. Build on the query `table()` returns; calling `$query->table('posts')` and then `$query->where(...)` throws.
+
+Clause methods modify the query they are called on and return it; `clone` a query to build two statements from a common start. A terminal call executes the statement. `paginate()` runs a second, `LIMIT`/`OFFSET`-free count query with the same conditions and joins, since a page's row count is never the total across every page.
+
+## Conditions
+
+```php
+$query->table('articles')
+    ->whereNull('deleted_at')
+    ->whereIn('category_id', $categoryIds)
+    ->whereGroup(fn (Query $q) => $q->where('title', 'LIKE', $term)->orWhere('content', 'LIKE', $term))
+    ->get();
+// WHERE `deleted_at` IS NULL AND `category_id` IN (?, ?) AND (`title` LIKE ? OR `content` LIKE ?)
+```
+
+| Method | Adds |
+| --- | --- |
+| `where($column, $value)` | `$column = ?`, combined by `AND` |
+| `where($column, $operator, $value)` | `$column <operator> ?` with an operator from `ComparisonOperator` (`=`, `!=`, `<`, `<=`, `>`, `>=`, `LIKE`, `NOT LIKE`) |
+| `orWhere(...)` | the same comparison, combined by `OR` |
+| `whereNull($column)`, `whereNotNull($column)` | `IS NULL`, `IS NOT NULL` |
+| `whereIn($column, $values)`, `whereNotIn($column, $values)` | `IN (?, ...)`, `NOT IN (?, ...)` |
+| `whereGroup($callback)`, `orWhereGroup($callback)` | the conditions `$callback` adds to a new `Query` on the same table, in parentheses, combined by `AND` or `OR` |
+
+Conditions combine with SQL precedence: `AND` binds tighter than `OR`, so `where('a', 1)->where('b', 2)->orWhere('c', 3)` means `(a AND b) OR c`. Use a group for anything else. A group callback may only add conditions; columns, joins, order and limits belong on the outer query. A group without conditions adds nothing.
+
+**Null.** SQL never matches `column = NULL`, so `where()` and `orWhere()` do not compile it. A null value in the two-argument form or with `=` becomes `IS NULL`, and with `!=` becomes `IS NOT NULL`; any other operator with null throws `\InvalidArgumentException`. `whereNull()` and `whereNotNull()` say the same thing explicitly.
+
+**Lists.** `whereIn()` with an empty list matches no row, and `whereNotIn()` with an empty list excludes nothing; neither produces the invalid `IN ()`. A null inside the list throws `\InvalidArgumentException`, because `IN` never matches it and `NOT IN` with a null matches no row at all; use `whereNull()` or `whereNotNull()` instead. Like any comparison, `NOT IN` does not match rows whose column is `NULL`. Every list value is a separate bound parameter and lists are not split into batches, so a statement must stay under the driver's placeholder limit (65535 per statement on MySQL); query a long list in chunks yourself.
 
 ## Values are bound, identifiers are allow-listed
 
-Two different threats need two different defenses, and `Query` never conflates them (closes audit finding F-06). A **value** — anything a user actually types, like the `$email` above — is always a bound parameter, never concatenated into SQL:
+Two different threats need two different defenses, and `Query` never conflates them. A **value**, anything a user actually types like the `$email` above, is always a bound parameter, never concatenated into SQL: each condition holds its SQL fragment with `?` placeholders and its own bindings, and the bindings are passed to the driver in the order the placeholders appear. `update()` binds its `SET` values first, then the `WHERE` values.
 
-```php
-$this->where[] = Identifier::quote($column) . ' ' . $op->value . ' ?';
-$this->bindings[] = $value;
-```
-
-An **identifier** — a table or column *name* — can't be bound as a parameter the same way (`?` stands in for a value, not a name), so `Identifier::quote()` validates it against a strict pattern (`[A-Za-z_][A-Za-z0-9_]*`, optionally `table.column`) before it ever reaches SQL, and throws `\InvalidArgumentException` for anything else. Every method that accepts a column or table name — `table()`, `select()`, `where()`, `join()`, `orderBy()`, the keys of `insert()`/`update()`'s data arrays — routes through it. `where()`'s comparison operator and `join()`'s type go through the same allow-list discipline, against the `ComparisonOperator`/`JoinType` enums, so `where($col, $userSuppliedOperator, $value)` can't smuggle in arbitrary SQL either.
+An **identifier**, a table or column *name*, can't be bound as a parameter the same way (`?` stands in for a value, not a name), so `Identifier::quote()` validates it against a strict pattern (`[A-Za-z_][A-Za-z0-9_]*`, optionally `table.column`) before it ever reaches SQL, and throws `\InvalidArgumentException` for anything else. Every method that accepts a column or table name routes through it: `table()`, `select()`, every `where` method, `join()`, `orderBy()`, the aggregates, and the keys of `insert()`/`update()`'s data arrays. Comparison operators and `join()`'s type go through the same allow-list discipline, against the `ComparisonOperator`/`JoinType` enums, so `where($col, $userSuppliedOperator, $value)` can't smuggle in arbitrary SQL either.
 
 ## Transactions
 

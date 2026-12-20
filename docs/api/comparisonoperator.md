@@ -13,13 +13,13 @@ status: draft
 
 *Enum* · `Spider\Database\ComparisonOperator`
 
-Closed set of SQL comparison operators {@see Query::where()} accepts — an
-allow-list so an operator string can never smuggle arbitrary SQL (closes
-audit finding F-06).
-Limited to operators that take exactly one bound value; `IN`/`NOT IN`
-(multiple values) and `IS [NOT] NULL` (no value) need a shape `where()`
-does not support yet and are left for the query builder extension work in
-docs/roadmap.md §2.
+Closed set of SQL comparison operators that {@see Query::where()},
+{@see Query::orWhere()} and {@see Query::join()} accept: an allow-list, so
+an operator string can never carry arbitrary SQL.
+Every operator compares with exactly one value. IN, NOT IN and null checks
+have their own methods: {@see Query::whereIn()}, {@see Query::whereNotIn()},
+{@see Query::whereNull()} and {@see Query::whereNotNull()}. where() also
+compiles a null value with "=" to IS NULL and with "!=" to IS NOT NULL.
 
 ## Methods
 

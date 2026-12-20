@@ -42,6 +42,18 @@ final class QueryAggregatesTest extends TestCase
         self::assertSame(2, $this->query()->where('amount', '>', 10)->count());
     }
 
+    public function test_aggregates_respect_or_and_in_conditions(): void
+    {
+        self::assertSame(2, $this->query()->where('amount', 10)->orWhere('amount', 30)->count());
+        self::assertSame(40, $this->query()->where('amount', 10)->orWhere('amount', 30)->sum('amount'));
+        self::assertSame(50, $this->query()->whereIn('amount', [20, 30])->sum('amount'));
+        self::assertSame(0, $this->query()->whereIn('amount', [])->sum('amount'));
+        self::assertSame(
+            10,
+            $this->query()->whereGroup(static fn (Query $q) => $q->where('amount', '<', 20)->orWhere('amount', '>', 25))->min('amount')
+        );
+    }
+
     public function test_sum(): void
     {
         self::assertSame(60, $this->query()->sum('amount'));
