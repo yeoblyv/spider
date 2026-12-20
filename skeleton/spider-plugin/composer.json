@@ -11,5 +11,10 @@
         "psr-4": {
             "Vendor\\PluginName\\": "src/"
         }
+    },
+    "extra": {
+        "spider": {
+            "plugin": "Vendor\\PluginName\\ExamplePlugin"
+        }
     }
 }

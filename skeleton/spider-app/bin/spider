@@ -47,19 +47,19 @@ try {
     $app->register(new MakeControllerCommand($di->get(PathProvider::class)));
     $app->register(new MakeMigrationCommand($di->get(PathProvider::class), $di->get(ClockInterface::class)));
 
-    // route:cache/container:cache seed from '__fresh_routes', not RouteCollection::class,
-    // which reads the cache back once it exists — caching an already-cached
-    // snapshot would freeze it instead of ever refreshing it.
-    /** @var RouteCollection $freshRoutes */
-    $freshRoutes = $di->get('__fresh_routes');
+    // route:cache and container:cache snapshot the live route table, which
+    // holds the plugin routes too because bootstrap.php has booted the
+    // plugins. Router alone reads the cached snapshot.
+    /** @var RouteCollection $routes */
+    $routes = $di->get(RouteCollection::class);
 
-    $app->register(new RouteCacheCommand($freshRoutes, new RouteCache($di->get(CacheInterface::class))));
+    $app->register(new RouteCacheCommand($routes, new RouteCache($di->get(CacheInterface::class))));
     $app->register(new RouteClearCommand(new RouteCache($di->get(CacheInterface::class))));
 
     $app->register(new ConfigCacheCommand($di->get(FileConfig::class), new ConfigCache($di->get(CacheInterface::class))));
     $app->register(new ConfigClearCommand(new ConfigCache($di->get(CacheInterface::class))));
 
-    $app->register(new ContainerCacheCommand($di, $freshRoutes, $di->get(AutowiringCache::class)));
+    $app->register(new ContainerCacheCommand($di, $routes, $di->get(AutowiringCache::class)));
     $app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
 
     $app->register(new ScheduleRunCommand($di->get(PathProvider::class), $di->get(ClockInterface::class), new ShellProcessRunner()));

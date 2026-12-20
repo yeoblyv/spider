@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**281 symbols documented.**
+**287 symbols documented.**
 
 Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
 
@@ -143,6 +143,11 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Database\Seeding\SeederInterface](./seederinterface.md)
 - [Spider\Database\Seeding\SeederRegistry](./seederregistry.md)
 - [Spider\Database\Seeding\SeederRunner](./seederrunner.md)
+
+## Spider\Event
+
+- [Spider\Event\EventDispatcher](./eventdispatcher.md)
+- [Spider\Event\ListenerProvider](./listenerprovider.md)
 
 ## Spider\Filesystem
 
@@ -332,6 +337,13 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Path\PathProvider](./pathprovider.md)
 - [Spider\Path\PathProviderInterface](./pathproviderinterface.md)
 - [Spider\Path\SafePath](./safepath.md)
+
+## Spider\Plugin
+
+- [Spider\Plugin\ComposerPluginDiscovery](./composerplugindiscovery.md)
+- [Spider\Plugin\PluginException](./pluginexception.md)
+- [Spider\Plugin\PluginInterface](./plugininterface.md)
+- [Spider\Plugin\PluginManager](./pluginmanager.md)
 
 ## Spider\Queue
 

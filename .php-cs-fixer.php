@@ -8,6 +8,7 @@ $finder = (new PhpCsFixer\Finder())
         __DIR__ . '/tests',
         __DIR__ . '/skeleton/spider-app/Private',
         __DIR__ . '/skeleton/spider-app/scripts',
+        __DIR__ . '/skeleton/spider-plugin/src',
     ])
     ->append([
         __DIR__ . '/skeleton/spider-app/Public/index.php',

@@ -15,7 +15,7 @@ status: draft
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 ![psr](https://img.shields.io/badge/psr-11-2ea44f)
 
-`Spider\Container\Container` is a PSR-11 dependency container: explicit bindings via `set()`, constructor autowiring for anything not explicitly bound, tagged service groups, and per-consumer contextual bindings [R1]. There is no separate "service provider" concept — the application's `bootstrap.php`, which builds and returns the container, is the one place every binding is defined.
+`Spider\Container\Container` is a PSR-11 dependency container: explicit bindings via `set()`, constructor autowiring for anything not explicitly bound, tagged service groups, and per-consumer contextual bindings [R1]. There is no separate "service provider" concept: the application's `bootstrap.php`, which builds and returns the container, defines the application's bindings, and installed plugins add theirs in `register()` before it (see the [plugin tutorial](../extending/plugin-tutorial.md)).
 
 ## On this page
 

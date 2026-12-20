@@ -55,7 +55,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 
 ### Extending
 
-- [Plugin Authoring Tutorial](./extending/plugin-tutorial.md) — the planned plugin contract, worked example
+- [Plugin Authoring Tutorial](./extending/plugin-tutorial.md) - the plugin contract, Composer discovery and PSR-14 events, worked example
 
 ### API Reference
 
@@ -63,7 +63,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 
 ### Plugins
 
-- [Plugin System Architecture (RFC)](./plugin-architecture.md) — Composer/Packagist, Laravel & Symfony models, PSR, drop-in
+- [Plugin System Architecture (RFC)](./plugin-architecture.md) - what 1.0 ships and the design planned for 1.x
 
 ### Planning
 

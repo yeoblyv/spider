@@ -7,6 +7,7 @@ parameters:
         - skeleton/spider-app/bootstrap.php
         - skeleton/spider-app/bin/spider
         - skeleton/spider-app/scripts
+        - skeleton/spider-plugin/src
         - scripts
         - tests
     tmpDir: storage/cache/phpstan
