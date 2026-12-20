@@ -41,6 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `decaySeconds` option (default 3600) and adds `reserve()` and
   `withFreeAttempts()`; `SessionGuard` takes `accountFreeAttempts` (50) and
   `ipFreeAttempts` (20).
+- **Breaking:** the PSR-7 message classes follow PSR-7, RFC 3986 and
+  RFC 9110 strictly. `Uri` rejects an invalid scheme or host,
+  `Uri::getPath()` reduces leading slashes to one (so `//admin` is routed as
+  `/admin`), header values lose surrounding spaces and tabs, request methods
+  must be tokens, `UploadedFile` rejects unknown error codes and
+  `StreamFactory::createStreamFromFile()` rejects unknown modes. See Fixed for
+  each change.
 - **Breaking:** `Spider\Security\Csrf\TokenManager` is removed. CSRF tokens
   come from the new `CsrfTokenManager`, which stores them through
   `SessionInterface`; `CsrfMiddleware` takes it as its first argument, and
@@ -147,6 +154,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migration path shared by `make:migration` and `migrate`.
 - `ServerRequestFactory::fromArrays()` builds a request from explicit server
   parameters and request data.
+- `Spider\Http\Factory\UploadedFileFactory`, the PSR-17 uploaded file
+  factory.
+- The contract test suite runs the php-http PSR-7 integration suite against
+  the message classes and factories.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
   `MigrationException` that preserves the failed migration and its original
   error.
@@ -157,6 +168,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- `UploadedFile::getStream()` and `moveTo()` throw a `RuntimeException` for a
+  failed upload and for a file without a temporary path, instead of a
+  `ValueError` from `fopen('')`; a stream-backed upload with an error can no
+  longer be moved. The constructor rejects an error code that is not an
+  `UPLOAD_ERR_*` constant, and a failed move or copy no longer emits a PHP
+  warning.
+- `Uri` validates the scheme (a letter followed by letters, digits, `+`, `-`
+  or `.`) and the host (a reg-name or a bracketed IPv6 address) in the
+  constructor, `withScheme()` and `withHost()`, percent-encodes reserved
+  characters in the user info (`foo@bar.com` becomes `foo%40bar.com`) without
+  encoding twice, and `getPath()` reduces leading slashes to one while the
+  string form keeps them.
+- Header names and values are validated as RFC 9110 requires: a name with a
+  trailing newline, a value with any control character other than HTAB, and
+  a value that is not a string are rejected with `InvalidArgumentException`;
+  leading and trailing spaces and tabs are trimmed from values.
+- `Response::withStatus()` rejects a reason phrase with control characters,
+  such as CR or LF.
+- A request method must be an RFC 9110 token; `ServerRequestFactory` answers
+  a malformed method, header value or upload entry with
+  `BadRequestHttpException` (a 400).
+- `ServerRequest` sets the `Host` header from its URI on construction, as its
+  first header, and `withUri()` moves a replaced `Host` header to the front.
+- `ServerRequest::getAttribute()` returns an attribute set to `null` instead
+  of the default.
+- `ServerRequestFactory` takes the protocol version from `SERVER_PROTOCOL`, so
+  an HTTP/1.0 request reports `1.0`.
+- `StreamFactory::createStreamFromFile()` throws `RuntimeException` for an
+  empty file name and `InvalidArgumentException` for an invalid mode, as
+  PSR-17 requires.
 - Web requests that render no form no longer start a PHP session.
   `CsrfMiddleware` created the CSRF token on every request, so static
   files, error pages and HEAD requests got a session cookie, a session

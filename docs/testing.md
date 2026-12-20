@@ -53,7 +53,7 @@ A layered pyramid: many fast unit tests, fewer integration tests, a thin layer o
 | **Unit** | One class in isolation, collaborators faked | ms | Router, Container, Query builder, `SafePath`, `PathPattern`, config/Markdown parsers, value objects |
 | **Integration** | Several components together | tens of ms | Middleware pipeline, container wiring, config loading, DB layer against SQLite `:memory:` locally and MySQL 8.0 and 8.4 in CI |
 | **Functional (HTTP)** | Full request → kernel → response | tens of ms | Route → controller → response; API endpoints via a test kernel harness |
-| **Contract** | Interface conformance | ms | PSR-11/PSR-3 compliance, plugin `PluginInterface`, API schema (OpenAPI) |
+| **Contract** | Interface conformance | ms | PSR-7 messages through the php-http PSR-7 integration suite (`tests/Contract/Psr7/`, run without network access), PSR-17 factories, PSR-11/PSR-3 compliance, plugin `PluginInterface`, API schema (OpenAPI) |
 | **End-to-end** | Reference app smoke path | seconds | A minimal boot-and-request check per release |
 
 Directory layout mirrors the source tree:

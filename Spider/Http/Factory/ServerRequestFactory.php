@@ -33,7 +33,12 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
         $this->trustedProxies = $trustedProxies ?? TrustedProxies::none();
     }
 
-    /** @param array<string, mixed> $serverParams */
+    /**
+     * @param UriInterface|string  $uri
+     * @param array<string, mixed> $serverParams
+     *
+     * @throws \InvalidArgumentException When $method is not an RFC 9110 token, or $uri is not a valid URI.
+     */
     public function createServerRequest(string $method, $uri, array $serverParams = []): ServerRequestInterface
     {
         return new ServerRequest($method, $uri instanceof UriInterface ? $uri : new Uri($uri), null, $serverParams);
@@ -43,7 +48,8 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
      * Build a request from $_SERVER, $_GET, $_POST, $_COOKIE, $_FILES and the
      * raw request body. This is the one place these superglobals are read.
      *
-     * @throws BadRequestHttpException When the request target, Host header or another request field is malformed.
+     * @throws BadRequestHttpException When the request target, Host header, method, a header value or an
+     *                                 uploaded file entry is malformed.
      *
      * @since 1.0.0
      */
@@ -63,11 +69,14 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
      * Build a request from explicit server parameters and request data, in
      * the shape PHP exposes them through its superglobals.
      *
-     * Paths that start with '/' are kept verbatim: no slash collapsing and no
-     * dot-segment removal, so routing sees the same path an upstream proxy saw.
-     * An absolute-form target ('http://host/path') supplies the host. Any other
-     * target, and a Host value that is not a valid host name or IP literal
-     * with an optional port in 1..65535, is rejected.
+     * Paths that start with '/' are kept as written: no dot-segment removal and
+     * no merging of inner slashes. Only the URI's getPath() reduces leading
+     * slashes to one. An absolute-form target ('http://host/path') supplies
+     * the host. Any other target, a Host value that is not a valid host name
+     * or IP literal with an optional port in 1..65535, a method that is not
+     * an RFC 9110 token, and a header value with control characters are
+     * rejected. SERVER_PROTOCOL ('HTTP/1.0', 'HTTP/2.0') sets the protocol
+     * version; it stays '1.1' when the parameter is missing or malformed.
      *
      * @param array<string, mixed> $server     Server parameters, as in $_SERVER.
      * @param array<array-key, mixed> $query      Query parameters, as in $_GET.
@@ -76,7 +85,8 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
      * @param array<array-key, mixed> $files      Uploaded files, as in $_FILES.
      * @param StreamInterface|null $body       Raw request body; empty when omitted.
      *
-     * @throws BadRequestHttpException When the request target, Host header or another request field is malformed.
+     * @throws BadRequestHttpException When the request target, Host header, method, a header value or an
+     *                                 uploaded file entry is malformed.
      *
      * @since 1.0.0
      */
@@ -89,22 +99,27 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
         ?StreamInterface $body = null,
     ): ServerRequestInterface {
         $method = is_string($server['REQUEST_METHOD'] ?? null) ? $server['REQUEST_METHOD'] : 'GET';
-        $uri = $this->uriFromServerParams($server);
 
         try {
-            $request = new ServerRequest($method, $uri, $body, $server);
+            $request = new ServerRequest($method, $this->uriFromServerParams($server), $body, $server);
             foreach ($this->headersFromServerParams($server) as $name => $value) {
                 $request = $request->withHeader($name, $value);
             }
+            $uploadedFiles = $this->normalizeUploadedFiles($files);
         } catch (\InvalidArgumentException $e) {
             throw new BadRequestHttpException('Malformed request.', [], 0, $e);
+        }
+
+        $protocol = is_string($server['SERVER_PROTOCOL'] ?? null) ? $server['SERVER_PROTOCOL'] : '';
+        if (preg_match('#^HTTP/(\d+(?:\.\d+)?)$#D', $protocol, $m) === 1) {
+            $request = $request->withProtocolVersion($m[1]);
         }
 
         $request = $request
             ->withAttribute(ClientIp::ATTRIBUTE, $this->clientIp($server))
             ->withCookieParams($cookies)
             ->withQueryParams($query)
-            ->withUploadedFiles($this->normalizeUploadedFiles($files));
+            ->withUploadedFiles($uploadedFiles);
 
         $contentType = $request->getHeaderLine('Content-Type');
         $isFormEncoded = str_contains($contentType, 'application/x-www-form-urlencoded')

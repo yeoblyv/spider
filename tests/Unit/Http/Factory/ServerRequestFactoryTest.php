@@ -7,6 +7,7 @@ namespace Tests\Unit\Http\Factory;
 use PHPUnit\Framework\Attributes\BackupGlobals;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\UploadedFileInterface;
 use Spider\Http\ClientIp;
 use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Factory\ServerRequestFactory;
@@ -37,21 +38,26 @@ final class ServerRequestFactoryTest extends TestCase
         self::assertSame('z=3', $uri->getQuery());
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function unusualButValidPaths(): iterable
     {
-        yield 'leading double slash' => ['//admin/secret'];
-        yield 'triple slash' => ['///x'];
-        yield 'colon in segment' => ['/time/12:30'];
-        yield 'colon in middle segment' => ['/a/1:2/'];
-        yield 'colon after name' => ['/user:123'];
-        yield 'port-like suffix' => ['/a:65536'];
+        yield 'leading double slash' => ['//admin/secret', '/admin/secret'];
+        yield 'triple slash' => ['///x', '/x'];
+        yield 'inner double slash' => ['/a//b', '/a//b'];
+        yield 'dot segments' => ['/a/../b', '/a/../b'];
+        yield 'colon in segment' => ['/time/12:30', '/time/12:30'];
+        yield 'colon in middle segment' => ['/a/1:2/', '/a/1:2/'];
+        yield 'colon after name' => ['/user:123', '/user:123'];
+        yield 'port-like suffix' => ['/a:65536', '/a:65536'];
     }
 
     #[DataProvider('unusualButValidPaths')]
-    public function test_it_keeps_unusual_paths_verbatim(string $path): void
+    public function test_it_keeps_unusual_paths_verbatim(string $target, string $path): void
     {
-        self::assertSame($path, $this->request(['REQUEST_URI' => $path])->getUri()->getPath());
+        $uri = $this->request(['REQUEST_URI' => $target])->getUri();
+
+        self::assertSame('http://example.com' . $target, (string) $uri);
+        self::assertSame($path, $uri->getPath(), 'getPath() reduces only the leading slashes.');
     }
 
     public function test_it_accepts_an_absolute_form_target(): void
@@ -128,6 +134,14 @@ final class ServerRequestFactoryTest extends TestCase
         yield 'space in name' => ['exa mple.com'];
         yield 'unclosed bracket' => ['[::1'];
         yield 'invalid ipv6' => ['[zz::1]'];
+        yield 'space' => ['a b'];
+        yield 'path' => ['evil.com/x'];
+        yield 'query' => ['evil.com?x'];
+        yield 'fragment' => ['evil.com#x'];
+        yield 'user info' => ['user@evil.com'];
+        yield 'CRLF' => ["evil.com\r\nX-Injected: 1"];
+        yield 'trailing newline' => ["evil.com\n"];
+        yield 'percent sign' => ['evil%2ecom'];
     }
 
     #[DataProvider('malformedHosts')]
@@ -197,11 +211,147 @@ final class ServerRequestFactoryTest extends TestCase
         self::assertSame('Basic ' . base64_encode('ada:secret'), $request->getHeaderLine('Authorization'));
     }
 
-    public function test_an_empty_method_is_a_bad_request(): void
+    /** @return iterable<string, array{string}> */
+    public static function malformedMethods(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'space' => ['GE T'];
+        yield 'CRLF' => ["GET\r\nX-Injected: 1"];
+        yield 'trailing newline' => ["GET\n"];
+        yield 'parenthesis' => ['(GET)'];
+    }
+
+    #[DataProvider('malformedMethods')]
+    public function test_a_malformed_method_is_a_bad_request(string $method): void
     {
         $this->expectException(BadRequestHttpException::class);
 
-        $this->request(['REQUEST_METHOD' => '']);
+        $this->request(['REQUEST_METHOD' => $method]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function malformedHeaderValues(): iterable
+    {
+        yield 'start of heading' => ["a\x01b"];
+        yield 'escape' => ["a\x1B[31mb"];
+        yield 'delete' => ["a\x7Fb"];
+    }
+
+    #[DataProvider('malformedHeaderValues')]
+    public function test_a_header_value_with_control_characters_is_a_bad_request(string $value): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+
+        $this->request(['HTTP_X_TEST' => $value]);
+    }
+
+    public function test_header_values_lose_surrounding_whitespace(): void
+    {
+        self::assertSame('v', $this->request(['HTTP_X_TEST' => " \tv \t"])->getHeaderLine('X-Test'));
+    }
+
+    public function test_the_host_header_comes_first_and_follows_the_received_value(): void
+    {
+        $request = $this->request(['HTTP_ACCEPT' => 'text/plain', 'HTTP_HOST' => 'example.com:8080']);
+
+        self::assertSame('Host', array_key_first($request->getHeaders()));
+        self::assertSame('example.com:8080', $request->getHeaderLine('Host'));
+    }
+
+    public function test_without_a_host_header_the_host_comes_from_the_server_name(): void
+    {
+        $request = $this->factory->fromArrays(['REQUEST_URI' => '/', 'SERVER_NAME' => 'example.com', 'SERVER_PORT' => '8080']);
+
+        self::assertSame('example.com:8080', $request->getHeaderLine('Host'));
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function serverProtocols(): iterable
+    {
+        yield 'HTTP/1.0' => ['HTTP/1.0', '1.0'];
+        yield 'HTTP/1.1' => ['HTTP/1.1', '1.1'];
+        yield 'HTTP/2.0' => ['HTTP/2.0', '2.0'];
+        yield 'HTTP/2' => ['HTTP/2', '2'];
+        yield 'HTTP/3' => ['HTTP/3', '3'];
+        yield 'missing' => [null, '1.1'];
+        yield 'not a string' => [10, '1.1'];
+        yield 'empty' => ['', '1.1'];
+        yield 'lower case' => ['http/1.0', '1.1'];
+        yield 'no version' => ['HTTP/', '1.1'];
+        yield 'not a number' => ['HTTP/x.y', '1.1'];
+        yield 'trailing space' => ['HTTP/1.0 ', '1.1'];
+        yield 'trailing newline' => ["HTTP/1.0\n", '1.1'];
+        yield 'included request' => ['INCLUDED', '1.1'];
+    }
+
+    #[DataProvider('serverProtocols')]
+    public function test_the_protocol_version_comes_from_server_protocol(mixed $protocol, string $version): void
+    {
+        $server = $protocol === null ? [] : ['SERVER_PROTOCOL' => $protocol];
+
+        self::assertSame($version, $this->request($server)->getProtocolVersion());
+    }
+
+    #[BackupGlobals(true)]
+    public function test_from_globals_reports_the_protocol_version(): void
+    {
+        $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com', 'SERVER_PROTOCOL' => 'HTTP/1.0'];
+
+        self::assertSame('1.0', $this->factory->fromGlobals()->getProtocolVersion());
+    }
+
+    #[BackupGlobals(true)]
+    public function test_from_globals_rejects_a_malformed_method_as_a_bad_request(): void
+    {
+        $_SERVER = ['REQUEST_METHOD' => 'GE T', 'REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com'];
+
+        $this->expectException(BadRequestHttpException::class);
+
+        $this->factory->fromGlobals();
+    }
+
+    public function test_uploaded_files_are_normalized_including_failed_uploads(): void
+    {
+        $request = $this->factory->fromArrays(['REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com'], files: [
+            'avatar' => ['tmp_name' => '', 'size' => 0, 'error' => UPLOAD_ERR_NO_FILE, 'name' => '', 'type' => ''],
+            'docs' => [
+                'tmp_name' => ['a' => '/tmp/php-upload-a', 'b' => ''],
+                'size' => ['a' => 3, 'b' => 0],
+                'error' => ['a' => UPLOAD_ERR_OK, 'b' => UPLOAD_ERR_INI_SIZE],
+                'name' => ['a' => 'a.txt', 'b' => 'b.txt'],
+                'type' => ['a' => 'text/plain', 'b' => 'text/plain'],
+            ],
+            'nested' => [
+                'tmp_name' => ['x' => ['y' => '']],
+                'error' => ['x' => ['y' => UPLOAD_ERR_PARTIAL]],
+            ],
+        ]);
+
+        $files = $request->getUploadedFiles();
+        self::assertInstanceOf(UploadedFileInterface::class, $files['avatar']);
+        self::assertSame(UPLOAD_ERR_NO_FILE, $files['avatar']->getError());
+        self::assertIsArray($files['docs']);
+        self::assertInstanceOf(UploadedFileInterface::class, $files['docs']['a']);
+        self::assertSame(UPLOAD_ERR_OK, $files['docs']['a']->getError());
+        self::assertSame('a.txt', $files['docs']['a']->getClientFilename());
+        self::assertInstanceOf(UploadedFileInterface::class, $files['docs']['b']);
+        self::assertSame(UPLOAD_ERR_INI_SIZE, $files['docs']['b']->getError());
+        self::assertIsArray($files['nested']);
+        self::assertIsArray($files['nested']['x']);
+        self::assertInstanceOf(UploadedFileInterface::class, $files['nested']['x']['y']);
+        self::assertSame(UPLOAD_ERR_PARTIAL, $files['nested']['x']['y']->getError());
+
+        $this->expectException(\RuntimeException::class);
+        $files['avatar']->getStream();
+    }
+
+    public function test_an_unknown_upload_error_code_is_a_bad_request(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+
+        $this->factory->fromArrays(['REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com'], files: [
+            'avatar' => ['tmp_name' => '', 'size' => 0, 'error' => 99],
+        ]);
     }
 
     public function test_form_fields_are_parsed_only_for_form_posts(): void

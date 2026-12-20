@@ -29,7 +29,15 @@ final class ServerRequest implements ServerRequestInterface
     /** @var array<string, mixed> */
     private array $attributes = [];
 
-    /** @param array<string, mixed> $serverParams */
+    /**
+     * When $uri has a host, the request starts with a Host header built from
+     * it (host, plus ':port' for a non-standard port).
+     *
+     * @param array<string, mixed> $serverParams
+     *
+     * @throws \InvalidArgumentException When $method is not an RFC 9110 token, or the URI's host
+     *                                   cannot be used as a Host header value.
+     */
     public function __construct(string $method, UriInterface $uri, ?StreamInterface $body = null, array $serverParams = [])
     {
         $this->assertValidMethod($method);
@@ -37,6 +45,11 @@ final class ServerRequest implements ServerRequestInterface
         $this->uri = $uri;
         $this->body = $body ?? Stream::fromString();
         $this->serverParams = $serverParams;
+
+        if ($uri->getHost() !== '') {
+            $this->headerNames['host'] = 'Host';
+            $this->headers['host'] = $this->normalizeHeaderValue(self::hostHeader($uri));
+        }
     }
 
     public function getRequestTarget(): string
@@ -71,6 +84,7 @@ final class ServerRequest implements ServerRequestInterface
         return $this->method;
     }
 
+    /** @throws \InvalidArgumentException When $method is not an RFC 9110 token. */
     public function withMethod(string $method): RequestInterface
     {
         $this->assertValidMethod($method);
@@ -84,6 +98,12 @@ final class ServerRequest implements ServerRequestInterface
         return $this->uri;
     }
 
+    /**
+     * Unless the host is preserved, a URI with a host replaces the Host
+     * header and moves it to the front.
+     *
+     * @throws \InvalidArgumentException When the URI's host cannot be used as a Host header value.
+     */
     public function withUri(UriInterface $uri, bool $preserveHost = false): RequestInterface
     {
         $clone = clone $this;
@@ -93,11 +113,11 @@ final class ServerRequest implements ServerRequestInterface
             return $clone;
         }
 
-        $host = $uri->getHost();
-        if ($uri->getPort() !== null) {
-            $host .= ':' . $uri->getPort();
-        }
-        return $clone->withHeader('Host', $host);
+        $host = $this->normalizeHeaderValue(self::hostHeader($uri));
+        unset($clone->headers['host'], $clone->headerNames['host']);
+        $clone->headers = ['host' => $host] + $clone->headers;
+        $clone->headerNames = ['host' => 'Host'] + $clone->headerNames;
+        return $clone;
     }
 
     /** @return array<string, mixed> */
@@ -172,9 +192,10 @@ final class ServerRequest implements ServerRequestInterface
         return $this->attributes;
     }
 
+    /** An attribute set to null is returned as null, not replaced by $default. */
     public function getAttribute(string $name, $default = null): mixed
     {
-        return $this->attributes[$name] ?? $default;
+        return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
     }
 
     public function withAttribute(string $name, $value): ServerRequestInterface
@@ -191,10 +212,18 @@ final class ServerRequest implements ServerRequestInterface
         return $clone;
     }
 
+    /** @throws \InvalidArgumentException When $method is not a non-empty RFC 9110 token. */
     private function assertValidMethod(string $method): void
     {
-        if ($method === '') {
-            throw new \InvalidArgumentException('HTTP method must not be empty.');
+        if (preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/D', $method) !== 1) {
+            throw new \InvalidArgumentException('HTTP method must be a non-empty RFC 9110 token.');
         }
+    }
+
+    private static function hostHeader(UriInterface $uri): string
+    {
+        $port = $uri->getPort();
+
+        return $port === null ? $uri->getHost() : $uri->getHost() . ':' . $port;
     }
 }
