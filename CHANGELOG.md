@@ -97,6 +97,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- The `min` and `max` validation rules compare numeric strings by value on
+  fields declared `integer` or `numeric`, so bounds hold for form and query
+  input (for example `integer|max:120` now rejects `'1000'`).
 - Fixed an algorithmic-complexity (DoS) bug in `Spider\Markdown\Inline\InlineParser`'s
   emphasis delimiter-stack processing, found during an independent adversarial
   security review ahead of the 1.0.0 release: the algorithm rescanned the
