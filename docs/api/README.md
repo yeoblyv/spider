@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**279 symbols documented.**
+**287 symbols documented.**
 
 Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
 
@@ -135,6 +135,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 ## Spider\Database\MySQL
 
 - [Spider\Database\MySQL\Connection](./connection.md)
+- [Spider\Database\MySQL\ConnectionOptions](./connectionoptions.md)
 - [Spider\Database\MySQL\ErrorMessageRedactor](./errormessageredactor.md)
 
 ## Spider\Database\Seeding
@@ -142,6 +143,11 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Database\Seeding\SeederInterface](./seederinterface.md)
 - [Spider\Database\Seeding\SeederRegistry](./seederregistry.md)
 - [Spider\Database\Seeding\SeederRunner](./seederrunner.md)
+
+## Spider\Event
+
+- [Spider\Event\EventDispatcher](./eventdispatcher.md)
+- [Spider\Event\ListenerProvider](./listenerprovider.md)
 
 ## Spider\Filesystem
 
@@ -187,6 +193,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Http\Factory\ResponseFactory](./responsefactory.md)
 - [Spider\Http\Factory\ServerRequestFactory](./serverrequestfactory.md)
 - [Spider\Http\Factory\StreamFactory](./streamfactory.md)
+- [Spider\Http\Factory\UploadedFileFactory](./uploadedfilefactory.md)
 - [Spider\Http\Factory\UriFactory](./urifactory.md)
 
 ## Spider\Http\Health
@@ -330,6 +337,13 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Path\PathProvider](./pathprovider.md)
 - [Spider\Path\PathProviderInterface](./pathproviderinterface.md)
 - [Spider\Path\SafePath](./safepath.md)
+
+## Spider\Plugin
+
+- [Spider\Plugin\ComposerPluginDiscovery](./composerplugindiscovery.md)
+- [Spider\Plugin\PluginException](./pluginexception.md)
+- [Spider\Plugin\PluginInterface](./plugininterface.md)
+- [Spider\Plugin\PluginManager](./pluginmanager.md)
 
 ## Spider\Queue
 

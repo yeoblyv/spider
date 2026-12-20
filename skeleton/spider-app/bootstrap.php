@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\Controllers\HomeController;
 use App\Controllers\LoginController;
 use App\Controllers\SearchController;
+use Composer\Autoload\ClassLoader;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\EventDispatcher\ListenerProviderInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -32,8 +35,11 @@ use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Database\Migration\MySqlMigrationLock;
 use Spider\Database\MySQL\Connection as MySqlConnection;
+use Spider\Database\MySQL\ConnectionOptions as MySqlConnectionOptions;
 use Spider\Database\Seeding\SeederRegistry;
 use Spider\Database\Seeding\SeederRunner;
+use Spider\Event\EventDispatcher;
+use Spider\Event\ListenerProvider;
 use Spider\Filesystem\FilesystemInterface;
 use Spider\Filesystem\Http\StreamHttpClient;
 use Spider\Filesystem\LocalFilesystem;
@@ -67,6 +73,8 @@ use Spider\Observability\Tracing\LogSpanExporter;
 use Spider\Observability\Tracing\OtlpHttpSpanExporter;
 use Spider\Observability\Tracing\Tracer;
 use Spider\Path\PathProvider;
+use Spider\Plugin\ComposerPluginDiscovery;
+use Spider\Plugin\PluginManager;
 use Spider\Queue\DatabaseQueue;
 use Spider\Queue\QueueInterface;
 use Spider\Routing\Dispatcher;
@@ -108,6 +116,9 @@ use Spider\Security\Token\TokenServiceInterface;
  * here writes a cache entry. The route:cache, config:cache and
  * container:cache console commands warm them.
  *
+ * Installed plugins (Composer packages of type spider-plugin) register
+ * their services before the application's bindings and boot after them.
+ *
  * All paths are relative to this application directory, never to the
  * framework package.
  */
@@ -142,6 +153,17 @@ return (static function (): Container {
     $autowiringCache = new AutowiringCache($cache);
 
     $di = new Container($autowiringCache->has() ? $autowiringCache->load() : []);
+
+    // Plugins are the installed Composer packages of type spider-plugin, in
+    // package-name order. Discovery reads vendor/composer/installed.php of
+    // the autoloader that loaded this application and writes nothing. Every
+    // plugin registers before the application binds its own services below,
+    // so an application binding for the same id replaces a plugin's; plugins
+    // boot at the very end, once the container is complete.
+    $vendorDir = dirname((string)(new \ReflectionClass(ClassLoader::class))->getFileName(), 2);
+    $plugins = new PluginManager(ComposerPluginDiscovery::fromVendorDir($vendorDir)->discover());
+    $plugins->register($di);
+    $di->set(PluginManager::class, fn () => $plugins);
 
     $di->set(RuntimeEnvironment::class, fn () => $runtime);
     $di->set(KeyRing::class, fn () => $keyRing);
@@ -188,6 +210,11 @@ return (static function (): Container {
 
         $cfg = $conf->get('mysql');
 
+        $socket = trim((string)EnvLoader::get('DB_SOCKET', ''));
+        $sslCa = trim((string)EnvLoader::get('DB_SSL_CA', ''));
+        $sslVerify = trim((string)EnvLoader::get('DB_SSL_VERIFY', ''));
+        $persistent = trim((string)EnvLoader::get('DB_PERSISTENT', ''));
+
         // The password never has a config-file fallback: it comes from the
         // environment only, so it can never re-enter a versioned config file.
         return new MySqlConnection(
@@ -196,7 +223,13 @@ return (static function (): Container {
             EnvLoader::get('DB_USER', $cfg['user'] ?? 'root'),
             EnvLoader::get('DB_PASS', ''),
             (int)EnvLoader::get('DB_PORT', $cfg['port'] ?? 3306),
-            $logger
+            $logger,
+            new MySqlConnectionOptions(
+                unixSocket: $socket !== '' ? $socket : null,
+                sslCa: $sslCa !== '' ? $sslCa : null,
+                sslVerifyServerCert: $sslVerify === '' || RuntimeEnvironment::parseBoolean('DB_SSL_VERIFY', $sslVerify),
+                persistent: $persistent !== '' && RuntimeEnvironment::parseBoolean('DB_PERSISTENT', $persistent),
+            ),
         );
     });
 
@@ -259,11 +292,9 @@ return (static function (): Container {
             return new LogMailer($logger);
         }
 
-        $encryption = match (EnvLoader::get('MAIL_ENCRYPTION', 'none')) {
-            'tls' => SmtpEncryption::Tls,
-            'starttls' => SmtpEncryption::StartTls,
-            default => SmtpEncryption::None,
-        };
+        // STARTTLS unless MAIL_ENCRYPTION says otherwise; an unknown value
+        // throws instead of silently sending in plaintext.
+        $encryption = SmtpEncryption::fromString((string)EnvLoader::get('MAIL_ENCRYPTION', ''));
 
         $username = EnvLoader::get('MAIL_USERNAME', '');
         $password = EnvLoader::get('MAIL_PASSWORD', '');
@@ -387,8 +418,9 @@ return (static function (): Container {
         return new Tracer($clock, $exporter);
     });
 
-    // Always builds the live route table — the source route:cache snapshots.
-    $di->set('__fresh_routes', function () {
+    // The live route table: the application's routes, and those plugins add
+    // in boot(). route:cache and container:cache snapshot it after boot.
+    $di->set(RouteCollection::class, function () {
         $routes = new RouteCollection();
 
         $routes->add(Route::controller(HttpMethod::GET, '/', HomeController::class, 'index'));
@@ -407,22 +439,15 @@ return (static function (): Container {
         return $routes;
     });
 
-    // The route table the application actually uses: the cached snapshot
-    // when route:cache has been run, otherwise the freshly built one.
-    $di->set(RouteCollection::class, function ($c) {
+    // The router matches against the route:cache snapshot when there is one,
+    // otherwise against the live table.
+    $di->set(Router::class, function ($c) {
         /** @var \Psr\SimpleCache\CacheInterface $cache */
         $cache = $c->get(CacheInterface::class);
         $routeCache = new RouteCache($cache, $c);
-        if ($routeCache->has()) {
-            return $routeCache->load();
-        }
 
-        /** @var \Spider\Routing\RouteCollection $routes */
-        $routes = $c->get('__fresh_routes');
-        return $routes;
+        return new Router($routeCache->has() ? $routeCache->load() : $c->get(RouteCollection::class));
     });
-
-    $di->set(Router::class, fn ($c) => new Router($c->get(RouteCollection::class)));
 
     // Shared per-request instance: the header emitted by SecurityHeadersMiddleware
     // and the value templates render must be the identical nonce.
@@ -463,6 +488,14 @@ return (static function (): Container {
             500 => $errors . '/500.php',
         ];
     });
+
+    // PSR-14 events. Plugins and application code add listeners to
+    // ListenerProvider and dispatch through EventDispatcherInterface.
+    $di->set(ListenerProvider::class, fn () => new ListenerProvider());
+    $di->set(ListenerProviderInterface::class, fn ($c) => $c->get(ListenerProvider::class));
+    $di->set(EventDispatcherInterface::class, fn ($c) => new EventDispatcher($c->get(ListenerProviderInterface::class)));
+
+    $plugins->boot($di);
 
     return $di;
 })();

@@ -23,10 +23,13 @@ than aborting bootstrap with an uncaught exception.
 Driver exceptions are logged and rethrown as generic RuntimeExceptions so
 that low-level messages (which may reference connection details) never reach
 the caller or an error page.
+{@see ConnectionOptions} selects a Unix socket, TLS and persistent
+connections; by default it connects over TCP without TLS and the
+connection does not outlive the request.
 
 ## Methods
 
-### `__construct(string $host, string $database, string $username, string $password, int $port, Psr\Log\LoggerInterface $log): mixed` {#connection-__construct}
+### `__construct(string $host, string $database, string $username, string $password, int $port, Psr\Log\LoggerInterface $log, Spider\Database\MySQL\ConnectionOptions $options): mixed` {#connection-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -36,6 +39,7 @@ the caller or an error page.
 | `$password` | `string` |  |
 | `$port` | `int` |  |
 | `$log` | `Psr\Log\LoggerInterface` |  |
+| `$options` | `Spider\Database\MySQL\ConnectionOptions` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0

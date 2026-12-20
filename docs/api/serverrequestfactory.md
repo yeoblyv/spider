@@ -31,10 +31,11 @@ Builds a {@see ServerRequest} either explicitly or from PHP's superglobals.
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
-| `$uri` | `mixed` |  |
+| `$uri` | `UriInterface|string` |  |
 | `$serverParams` | `array` |  |
 
 **Returns** `Psr\Http\Message\ServerRequestInterface`
+**Throws** `\InvalidArgumentException` — When $method is not an RFC 9110 token, or $uri is not a valid URI.
 **Since** 1.0.0
 
 ### `fromGlobals(): Psr\Http\Message\ServerRequestInterface` {#serverrequestfactory-fromglobals}
@@ -42,12 +43,12 @@ Builds a {@see ServerRequest} either explicitly or from PHP's superglobals.
 Build a request from $_SERVER, $_GET, $_POST, $_COOKIE, $_FILES and the raw request body. This is the one place these superglobals are read.
 
 **Returns** `Psr\Http\Message\ServerRequestInterface`
-**Throws** `BadRequestHttpException` — When the request target, Host header or another request field is malformed.
+**Throws** `BadRequestHttpException` — When the request target, Host header, method, a header value or an uploaded file entry is malformed.
 **Since** 1.0.0
 
 ### `fromArrays(array $server, array $query, array $parsedBody, array $cookies, array $files, ?Psr\Http\Message\StreamInterface $body): Psr\Http\Message\ServerRequestInterface` {#serverrequestfactory-fromarrays}
 
-Build a request from explicit server parameters and request data, in the shape PHP exposes them through its superglobals. Paths that start with '/' are kept verbatim: no slash collapsing and no dot-segment removal, so routing sees the same path an upstream proxy saw. An absolute-form target ('http://host/path') supplies the host. Any other target, and a Host value that is not a valid host name or IP literal with an optional port in 1..65535, is rejected.
+Build a request from explicit server parameters and request data, in the shape PHP exposes them through its superglobals. Paths that start with '/' are kept as written: no dot-segment removal and no merging of inner slashes. Only the URI's getPath() reduces leading slashes to one. An absolute-form target ('http://host/path') supplies the host. Any other target, a Host value that is not a valid host name or IP literal with an optional port in 1..65535, a method that is not an RFC 9110 token, and a header value with control characters are rejected. SERVER_PROTOCOL ('HTTP/1.0', 'HTTP/2.0') sets the protocol version; it stays '1.1' when the parameter is missing or malformed.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -59,6 +60,6 @@ Build a request from explicit server parameters and request data, in the shape P
 | `$body` | `?Psr\Http\Message\StreamInterface` | Raw request body; empty when omitted. |
 
 **Returns** `Psr\Http\Message\ServerRequestInterface`
-**Throws** `BadRequestHttpException` — When the request target, Host header or another request field is malformed.
+**Throws** `BadRequestHttpException` — When the request target, Host header, method, a header value or an uploaded file entry is malformed.
 **Since** 1.0.0
 

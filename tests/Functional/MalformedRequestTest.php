@@ -78,6 +78,14 @@ final class MalformedRequestTest extends FunctionalTestCase
         self::assertSame('no-store', $response['headers']['cache-control'] ?? '');
     }
 
+    public function test_control_character_in_a_header_value_gets_a_plain_400(): void
+    {
+        $response = self::server()->rawRequest('GET /api/v1/health HTTP/1.0', ['X-Test' => "a\x01b"]);
+
+        self::assertSame(400, $response['status']);
+        self::assertSame('400 Bad Request', $response['body']);
+    }
+
     /**
      * The built-in server itself drops a bare relative target such as 'foo'
      * before PHP runs, so these targets reach the front controller instead.

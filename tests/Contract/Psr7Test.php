@@ -5,42 +5,37 @@ declare(strict_types=1);
 namespace Tests\Contract;
 
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Message\StreamInterface;
-use Psr\Http\Message\UploadedFileInterface;
-use Psr\Http\Message\UriInterface;
-use Spider\Http\Message\Response;
-use Spider\Http\Message\ServerRequest;
-use Spider\Http\Message\Stream;
-use Spider\Http\Message\UploadedFile;
-use Spider\Http\Message\Uri;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ServerRequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Message\UploadedFileFactoryInterface;
+use Psr\Http\Message\UriFactoryInterface;
+use Spider\Http\Factory\ResponseFactory;
+use Spider\Http\Factory\ServerRequestFactory;
+use Spider\Http\Factory\StreamFactory;
+use Spider\Http\Factory\UploadedFileFactory;
+use Spider\Http\Factory\UriFactory;
 
-/** Verifies Spider's message classes implement the PSR-7 interfaces they claim to. */
+/**
+ * The message classes themselves are checked by the PSR-7 integration suite
+ * in tests/Contract/Psr7. This checks the PSR-17 factories, and that the
+ * suite is pointed at them rather than at another installed implementation.
+ */
 final class Psr7Test extends TestCase
 {
-    public function test_stream_implements_the_psr7_interface(): void
+    public function test_the_integration_suite_uses_spiders_factories(): void
     {
-        self::assertInstanceOf(StreamInterface::class, Stream::fromString());
+        self::assertSame(UriFactory::class, \constant('URI_FACTORY'));
+        self::assertSame(StreamFactory::class, \constant('STREAM_FACTORY'));
+        self::assertSame(UploadedFileFactory::class, \constant('UPLOADED_FILE_FACTORY'));
     }
 
-    public function test_uri_implements_the_psr7_interface(): void
+    public function test_the_factories_implement_psr17(): void
     {
-        self::assertInstanceOf(UriInterface::class, new Uri());
-    }
-
-    public function test_response_implements_the_psr7_interface(): void
-    {
-        self::assertInstanceOf(ResponseInterface::class, new Response());
-    }
-
-    public function test_server_request_implements_the_psr7_interface(): void
-    {
-        self::assertInstanceOf(ServerRequestInterface::class, new ServerRequest('GET', new Uri('/')));
-    }
-
-    public function test_uploaded_file_implements_the_psr7_interface(): void
-    {
-        self::assertInstanceOf(UploadedFileInterface::class, new UploadedFile(Stream::fromString(), null, UPLOAD_ERR_OK));
+        self::assertInstanceOf(UriFactoryInterface::class, new UriFactory());
+        self::assertInstanceOf(StreamFactoryInterface::class, new StreamFactory());
+        self::assertInstanceOf(UploadedFileFactoryInterface::class, new UploadedFileFactory());
+        self::assertInstanceOf(ResponseFactoryInterface::class, new ResponseFactory());
+        self::assertInstanceOf(ServerRequestFactoryInterface::class, new ServerRequestFactory());
     }
 }

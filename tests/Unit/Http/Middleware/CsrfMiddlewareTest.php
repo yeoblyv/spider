@@ -15,6 +15,7 @@ use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\CsrfMiddleware;
 use Spider\Security\Csrf\CsrfTokenManager;
 use Tests\Fixtures\Http\Session\InMemorySession;
+use Tests\Fixtures\Http\Session\UnusableSession;
 
 final class CsrfMiddlewareTest extends TestCase
 {
@@ -89,15 +90,31 @@ final class CsrfMiddlewareTest extends TestCase
         self::assertSame(204, $response->getStatusCode());
     }
 
-    public function test_a_safe_request_passes_and_primes_a_token(): void
+    /** @return iterable<string, array{string}> */
+    public static function safeMethods(): iterable
     {
-        $session = new InMemorySession();
-        $tokens = new CsrfTokenManager($session);
+        yield 'GET' => ['GET'];
+        yield 'HEAD' => ['HEAD'];
+        yield 'OPTIONS' => ['OPTIONS'];
+    }
 
-        $response = (new CsrfMiddleware($tokens))->process($this->request('GET'), $this->ok());
+    #[DataProvider('safeMethods')]
+    public function test_a_safe_request_passes_without_touching_the_session(string $method): void
+    {
+        $tokens = new CsrfTokenManager(new UnusableSession());
+
+        $response = (new CsrfMiddleware($tokens))->process($this->request($method), $this->ok());
 
         self::assertSame(204, $response->getStatusCode());
-        self::assertIsString($session->get(CsrfTokenManager::SESSION_KEY));
+    }
+
+    public function test_an_unsafe_request_without_a_token_is_refused_without_touching_the_session(): void
+    {
+        $tokens = new CsrfTokenManager(new UnusableSession());
+
+        $response = (new CsrfMiddleware($tokens))->process($this->request('POST'), $this->ok());
+
+        self::assertSame(403, $response->getStatusCode());
     }
 
     public function test_an_except_prefix_exempts_only_matching_paths(): void

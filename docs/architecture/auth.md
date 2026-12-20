@@ -105,7 +105,7 @@ These are expected outcomes: they are logged at warning with the exception class
 - sessions start in strict mode with cookies only, so an id the server never issued (a planted one, for session fixation) is replaced instead of adopted. `RedisSessionHandler` implements `validateId()` for this, and `updateTimestamp()` to keep unchanged sessions alive;
 - a session started elsewhere makes `NativeSession::start()` throw, instead of silently running with another cookie policy.
 
-`CsrfTokenManager` keeps the per-session CSRF token in the session. `CsrfMiddleware` primes it on every request and checks it, from the `_csrf` form field or the `X-CSRF-Token` header, on POST, PUT, PATCH and DELETE; an empty or missing token never validates. Give `SessionGuard` the same manager and it rotates the token together with the session id on login and logout, so a token captured before a privilege change is useless after it.
+`CsrfTokenManager` keeps the per-session CSRF token in the session. The token is created when a page first renders it with `$csrf_field()`. `CsrfMiddleware` checks it, from the `_csrf` form field or the `X-CSRF-Token` header, on POST, PUT, PATCH and DELETE; an empty or missing token never validates and is refused without reading the session. So a request that renders no form, such as a static file, an error page or a refused POST, starts no session and gets no session cookie. Give `SessionGuard` the same manager and it rotates the token together with the session id on login and logout, so a token captured before a privilege change is useless after it.
 
 ## TokenService and refresh rotation
 
