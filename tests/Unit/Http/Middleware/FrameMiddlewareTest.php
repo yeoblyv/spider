@@ -64,22 +64,22 @@ final class FrameMiddlewareTest extends TestCase
         self::assertSame('<header><main>page</main></footer>', (string) $response->getBody());
     }
 
-    public function test_a_head_response_is_not_wrapped(): void
+    public function test_a_head_response_uses_the_same_layout_as_get_before_its_body_is_suppressed(): void
     {
         file_put_contents($this->public . '/header.php', '<header>');
         file_put_contents($this->public . '/footer.php', '</footer>');
 
         $response = $this->middleware()->process(new ServerRequest('HEAD', new Uri('http://example.com/')), $this->html());
 
-        self::assertSame('<main>page</main>', (string) $response->getBody());
+        self::assertSame('<header><main>page</main></footer>', (string) $response->getBody());
     }
 
-    public function test_the_options_flag_selects_options_requests_for_wrapping(): void
+    public function test_the_options_list_selects_options_requests_for_wrapping(): void
     {
         file_put_contents($this->public . '/header.php', '<header>');
         $paths = new PathProvider();
         $paths->setBasePath('public', $this->public);
-        $middleware = new FrameMiddleware($paths, true, HttpMethod::OPTIONS);
+        $middleware = new FrameMiddleware($paths, true, [HttpMethod::OPTIONS]);
 
         $options = $middleware->process(new ServerRequest('OPTIONS', new Uri('http://example.com/')), $this->html());
         $get = $middleware->process(new ServerRequest('GET', new Uri('http://example.com/')), $this->html());

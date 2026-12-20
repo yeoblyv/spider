@@ -38,7 +38,7 @@ final class RouteCacheTest extends TestCase
     {
         $routes = new RouteCollection();
         $routes->add(Route::controller(HttpMethod::GET, '/search', 'App\\Controllers\\SearchController', 'index'));
-        $routes->add(new Route(HttpMethod::GET | HttpMethod::POST, '/login', HandlerType::SERVER, '/app/login.php'));
+        $routes->add(new Route([HttpMethod::GET, HttpMethod::POST], '/login', HandlerType::File, '/app/login.php'));
 
         $this->routeCache->store($routes);
 
@@ -57,8 +57,8 @@ final class RouteCacheTest extends TestCase
         $loaded = $this->routeCache->load();
 
         $route = $loaded->all()[0];
-        self::assertTrue($route->matches('GET', '/search'));
-        self::assertFalse($route->matches('POST', '/search'));
+        self::assertSame([], $route->match('GET', '/search'));
+        self::assertNull($route->match('POST', '/search'));
         self::assertSame('App\\Controllers\\SearchController@index', $route->getTarget());
     }
 
@@ -72,9 +72,9 @@ final class RouteCacheTest extends TestCase
         [$options, $head] = $this->routeCache->load()->all();
 
         self::assertSame(['OPTIONS'], $options->getHttpMethods());
-        self::assertTrue($options->matches('OPTIONS', '/feed'));
+        self::assertSame([], $options->match('OPTIONS', '/feed'));
         self::assertSame(['HEAD'], $head->getHttpMethods());
-        self::assertTrue($head->matches('HEAD', '/feed'));
+        self::assertSame([], $head->match('HEAD', '/feed'));
     }
 
     public function test_route_parameters_still_resolve_after_a_round_trip(): void
@@ -86,8 +86,7 @@ final class RouteCacheTest extends TestCase
         $loaded = $this->routeCache->load();
 
         $route = $loaded->all()[0];
-        self::assertTrue($route->matches('GET', '/posts/42'));
-        self::assertSame(['id' => '42'], $route->getParams());
+        self::assertSame(['id' => '42'], $route->match('GET', '/posts/42'));
     }
 
     public function test_quantifier_constraints_and_literal_dots_match_the_same_after_a_round_trip(): void
@@ -98,15 +97,14 @@ final class RouteCacheTest extends TestCase
         $this->routeCache->store($routes);
         $route = $this->routeCache->load()->all()[0];
 
-        self::assertTrue($route->matches('GET', '/archive/2024/feed.xml'));
-        self::assertSame(['year' => '2024'], $route->getParams());
-        self::assertFalse($route->matches('GET', '/archive/2024/feedXxml'));
-        self::assertFalse($route->matches('GET', '/archive/24/feed.xml'));
+        self::assertSame(['year' => '2024'], $route->match('GET', '/archive/2024/feed.xml'));
+        self::assertNull($route->match('GET', '/archive/2024/feedXxml'));
+        self::assertNull($route->match('GET', '/archive/24/feed.xml'));
     }
 
     public function test_a_cached_pattern_that_is_now_rejected_makes_load_fail(): void
     {
-        $this->cache->set('spider.routes.compiled.v2', [['path' => '/x/{x:*}', 'middleware' => []] + self::routeSpec()]);
+        $this->cache->set('spider.routes.compiled.v3', [['path' => '/x/{x:*}', 'middleware' => []] + self::routeSpec()]);
 
         try {
             $this->routeCache->load();
@@ -127,7 +125,7 @@ final class RouteCacheTest extends TestCase
         $this->routeCache->store($routes);
         $loaded = $this->routeCache->load();
 
-        self::assertTrue($loaded->all()[0]->matches('GET', '/api/v1/search'));
+        self::assertSame([], $loaded->all()[0]->match('GET', '/api/v1/search'));
     }
 
     public function test_storing_a_callback_route_is_rejected(): void
@@ -166,7 +164,7 @@ final class RouteCacheTest extends TestCase
     public function test_cached_middleware_requires_a_container(): void
     {
         $routes = new RouteCollection();
-        $routes->add(Route::redirect('/next', '/home')->middleware(new MiddlewareReference(new Container(), 'route.policy')));
+        $routes->add(Route::redirect('/next', '/home')->withMiddleware(new MiddlewareReference(new Container(), 'route.policy')));
         $this->routeCache->store($routes);
 
         $this->expectExceptionMessage('Loading cached middleware requires the application container.');
@@ -176,7 +174,9 @@ final class RouteCacheTest extends TestCase
     public function test_old_snapshots_are_ignored_and_can_be_cleared(): void
     {
         $oldKey = 'spider.routes.compiled';
+        $v2Key = 'spider.routes.compiled.v2';
         $this->cache->set($oldKey, [self::routeSpec()]);
+        $this->cache->set($v2Key, [self::routeSpec()]);
 
         self::assertFalse($this->routeCache->has());
         self::assertSame([], $this->routeCache->load()->all());
@@ -184,12 +184,13 @@ final class RouteCacheTest extends TestCase
         $this->routeCache->clear();
 
         self::assertFalse($this->cache->has($oldKey));
+        self::assertFalse($this->cache->has($v2Key));
     }
 
     #[DataProvider('invalidSnapshots')]
     public function test_an_invalid_current_snapshot_is_rejected(mixed $snapshot): void
     {
-        $this->cache->set('spider.routes.compiled.v2', $snapshot);
+        $this->cache->set('spider.routes.compiled.v3', $snapshot);
 
         $this->expectExceptionMessage('Invalid route cache.');
         $this->routeCache->load();
@@ -212,13 +213,13 @@ final class RouteCacheTest extends TestCase
         (new RouteCache($cache))->store(new RouteCollection());
     }
 
-    /** @return array{methods: int, path: string, handlerType: int, target: string, status: int} */
+    /** @return array{methods: list<string>, path: string, handlerType: string, target: string, status: int} */
     private static function routeSpec(): array
     {
         return [
-            'methods' => HttpMethod::GET,
+            'methods' => ['GET'],
             'path' => '/next',
-            'handlerType' => HandlerType::REDIRECT,
+            'handlerType' => HandlerType::Redirect->value,
             'target' => '/home',
             'status' => 302,
         ];

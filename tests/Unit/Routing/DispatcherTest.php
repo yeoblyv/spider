@@ -11,6 +11,7 @@ use Spider\Http\Message\Uri;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\HandlerType;
 use Spider\Routing\Route;
+use Spider\Routing\RouteMatch;
 use Tests\Fixtures\Routing\GreetingController;
 use Tests\Fixtures\Routing\NonResponseController;
 
@@ -45,9 +46,7 @@ final class DispatcherTest extends TestCase
     {
         $route = $this->controllerRoute('/hello/{name}', GreetingController::class . '@show');
         $request = new ServerRequest('GET', new Uri('/hello/ada'));
-        self::assertTrue($route->matches('GET', '/hello/ada'));
-
-        $response = (new Dispatcher($this->views))->dispatch($route, $request);
+        $response = (new Dispatcher($this->views))->dispatch($this->match($route, '/hello/ada'), $request);
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('Hello, ada!', (string) $response->getBody());
@@ -62,9 +61,7 @@ final class DispatcherTest extends TestCase
             return new $class();
         };
         $route = $this->controllerRoute('/hello/{name}', GreetingController::class . '@show');
-        self::assertTrue($route->matches('GET', '/hello/bob'));
-
-        (new Dispatcher($this->views, $factory))->dispatch($route, new ServerRequest('GET', new Uri('/hello/bob')));
+        (new Dispatcher($this->views, $factory))->dispatch($this->match($route, '/hello/bob'), new ServerRequest('GET', new Uri('/hello/bob')));
 
         self::assertSame([GreetingController::class], $built);
     }
@@ -75,7 +72,7 @@ final class DispatcherTest extends TestCase
         $this->expectExceptionMessage('Controller class not found');
 
         (new Dispatcher($this->views))->dispatch(
-            $this->controllerRoute('/x', 'Tests\\Fixtures\\Routing\\MissingController@show'),
+            $this->match($this->controllerRoute('/x', 'Tests\\Fixtures\\Routing\\MissingController@show'), '/x'),
             new ServerRequest('GET', new Uri('/x')),
         );
     }
@@ -86,7 +83,7 @@ final class DispatcherTest extends TestCase
         $this->expectExceptionMessage('Controller method not found');
 
         (new Dispatcher($this->views))->dispatch(
-            $this->controllerRoute('/x', GreetingController::class . '@missing'),
+            $this->match($this->controllerRoute('/x', GreetingController::class . '@missing'), '/x'),
             new ServerRequest('GET', new Uri('/x')),
         );
     }
@@ -97,13 +94,21 @@ final class DispatcherTest extends TestCase
         $this->expectExceptionMessage('must return a ResponseInterface');
 
         (new Dispatcher($this->views))->dispatch(
-            $this->controllerRoute('/x', NonResponseController::class . '@show'),
+            $this->match($this->controllerRoute('/x', NonResponseController::class . '@show'), '/x'),
             new ServerRequest('GET', new Uri('/x')),
         );
     }
 
     private function controllerRoute(string $path, string $target): Route
     {
-        return new Route(HttpMethod::GET, $path, HandlerType::CONTROLLER, $target);
+        return new Route([HttpMethod::GET], $path, HandlerType::Controller, $target);
+    }
+
+    private function match(Route $route, string $path): RouteMatch
+    {
+        $params = $route->match('GET', $path);
+        self::assertNotNull($params);
+
+        return new RouteMatch($route, $params);
     }
 }

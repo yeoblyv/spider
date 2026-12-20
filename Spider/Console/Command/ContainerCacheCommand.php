@@ -36,7 +36,7 @@ final class ContainerCacheCommand implements CommandInterface
     {
         $seeds = [];
         foreach ($this->routes->all() as $route) {
-            if ($route->getHandlerType() !== HandlerType::CONTROLLER) {
+            if ($route->getHandlerType() !== HandlerType::Controller) {
                 continue;
             }
 

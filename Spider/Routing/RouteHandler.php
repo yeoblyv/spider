@@ -12,16 +12,16 @@ use Psr\Http\Server\RequestHandlerInterface;
 final class RouteHandler implements RequestHandlerInterface
 {
     private DispatcherInterface $dispatcher;
-    private Route $route;
+    private RouteMatch $match;
 
-    public function __construct(DispatcherInterface $dispatcher, Route $route)
+    public function __construct(DispatcherInterface $dispatcher, RouteMatch $match)
     {
         $this->dispatcher = $dispatcher;
-        $this->route = $route;
+        $this->match = $match;
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->dispatcher->dispatch($this->route, $request);
+        return $this->dispatcher->dispatch($this->match, $request);
     }
 }

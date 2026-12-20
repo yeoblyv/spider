@@ -78,10 +78,12 @@ use Spider\Plugin\PluginManager;
 use Spider\Queue\DatabaseQueue;
 use Spider\Queue\QueueInterface;
 use Spider\Routing\Dispatcher;
+use Spider\Routing\DispatcherInterface;
 use Spider\Routing\Route;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
 use Spider\Routing\Router;
+use Spider\Routing\RouterInterface;
 use Spider\Security\Audit\AuditLoggerInterface;
 use Spider\Security\Audit\Psr3AuditLogger;
 use Spider\Security\Auth\Throttle\DatabaseThrottleStore;
@@ -448,6 +450,7 @@ return (static function (): Container {
 
         return new Router($routeCache->has() ? $routeCache->load() : $c->get(RouteCollection::class));
     });
+    $di->set(RouterInterface::class, fn ($c) => $c->get(Router::class));
 
     // Shared per-request instance: the header emitted by SecurityHeadersMiddleware
     // and the value templates render must be the identical nonce.
@@ -470,6 +473,7 @@ return (static function (): Container {
         $c->get(Nonce::class),
         $c->get(CsrfTokenManager::class),
     ));
+    $di->set(DispatcherInterface::class, fn ($c) => $c->get(Dispatcher::class));
 
     $di->set(SecurityHeadersMiddleware::class, fn ($c) => new SecurityHeadersMiddleware(
         $c->get(Nonce::class),
