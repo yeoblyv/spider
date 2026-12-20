@@ -15,35 +15,51 @@ status: draft
 
 Applies and rolls back migrations, tracking applied versions in a
 `migrations` table so a re-run only touches pending ones.
+Migrations are not transactional. MySQL DDL commits implicitly, so a failed
+migration stays Pending and statements before the failure may already be
+committed. A migration that needs atomic data changes must open its own
+transaction. The runner is intended for CLI processes and serializes runs
+with its configured migration lock.
 
 ## Methods
 
-### `__construct(Spider\Database\DatabaseInterface $db, Spider\Database\Migration\MigrationRegistry $registry): mixed` {#migrationrunner-__construct}
+### `__construct(Spider\Database\DatabaseInterface $db, Spider\Database\Migration\MigrationRegistry $registry, ?Spider\Database\Migration\MigrationLockInterface $lock): mixed` {#migrationrunner-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$db` | `Spider\Database\DatabaseInterface` |  |
 | `$registry` | `Spider\Database\Migration\MigrationRegistry` |  |
+| `$lock` | `?Spider\Database\Migration\MigrationLockInterface` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `up(): void` {#migrationrunner-up}
+### `up(): array` {#migrationrunner-up}
 
-Apply every pending migration, in version order, one transaction per migration.
+Apply every pending migration in version order.
 
-**Returns** `void`
+**Returns** `list<string>` — Versions applied by this call.
+**Throws** `MigrationException` — If a migration fails or the lock is unavailable.
 **Since** 1.0.0
 
-### `down(): void` {#migrationrunner-down}
+### `down(int $steps): array` {#migrationrunner-down}
 
-Roll back only the most recently applied migration.
+Roll back the most recently applied migrations.
 
-**Returns** `void`
+| Parameter | Type | Description |
+|---|---|---|
+| `$steps` | `int` | Number of migrations to roll back. |
+
+**Returns** `list<string>` — Versions rolled back by this call.
+**Throws** `MigrationException` — If a migration fails or the lock is unavailable.
+**Throws** `\InvalidArgumentException` — If $steps is less than one.
 **Since** 1.0.0
 
 ### `status(): array` {#migrationrunner-status}
 
+Report the status of every discovered migration.
+
 **Returns** `array<string, MigrationStatus>` — Every discovered migration's version mapped to its status.
+**Throws** `MigrationException` — If the lock is unavailable.
 **Since** 1.0.0
 

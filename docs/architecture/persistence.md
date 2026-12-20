@@ -67,6 +67,8 @@ $db->transaction(function () use ($db, $fromId, $toId, $amount) {
 
 Commits on a normal return, rolls back and re-throws on any exception. `TransactionalTrait` (shared by every `DatabaseInterface` implementation) tracks nesting depth so a `transaction()` call made from inside another one joins the outer transaction instead of starting a new one — a repository method that wraps its own writes in `transaction()` composes safely with a caller that's already inside one.
 
+MySQL DDL statements implicitly commit the active transaction. `inTransaction()` lets the shared trait avoid calling `commit()` or `rollBack()` after that boundary, and statements that follow the DDL run in autocommit mode. DDL is therefore not a substitute for an application transaction.
+
 `MySQL\Connection` connects lazily, on the first `query()`/`transaction()` call, not in its constructor — building the connection object (e.g. while assembling a request pipeline) never touches the network, so an unreachable database fails from inside whatever try/catch is already handling that request rather than aborting bootstrap before any error handling exists. Driver exceptions are logged with full detail and re-thrown as a generic `\RuntimeException`, so a raw PDO message — which can reference schema or connection details — never reaches a caller or an error page.
 
 ## Migrations
@@ -87,7 +89,11 @@ return new class implements MigrationInterface {
 };
 ```
 
-`MigrationRegistry` collects these from one or more registered directories, keyed by version (the filename's leading timestamp); `MigrationRunner::up()` applies every version not yet recorded in its own `migrations` tracking table, each inside its own transaction, in version order. `down()` rolls back only the single most-recently-applied migration — never a batch — and refuses (`\RuntimeException`) to roll back a version whose file is no longer present on disk, since there'd be nothing to run. `SeederRunner` follows the identical shape for fixture data, one transaction per seeder.
+`MigrationRegistry` collects these from one or more registered directories, keyed by version (the filename's leading timestamp). `MigrationRunner::up()` applies every version not yet recorded in its own `migrations` tracking table, in version order, and returns the versions applied by that call. `down($steps)` rolls back up to the requested number of migrations in reverse application order and returns the versions it rolled back. Both operations use a migration lock when one is configured. Migrations run outside a wrapper transaction because MySQL DDL commits implicitly. A version is recorded only after its `up()` method succeeds. `down()` refuses (`MigrationException`) to roll back a version whose file is no longer present on disk, since there'd be nothing to run. `SeederRunner` follows the identical shape for fixture data, one transaction per seeder.
+
+### Recovering from a failed migration
+
+When a migration fails, its version stays Pending. On MySQL, statements before the failing statement may already be committed, so inspect the schema and either revert or finish the partial change by hand, or update the migration to tolerate an already-applied statement such as `CREATE TABLE IF NOT EXISTS`, before running the migration again. Insert a version row by hand only when the migration was fully completed by hand.
 
 ## Multiple connections
 

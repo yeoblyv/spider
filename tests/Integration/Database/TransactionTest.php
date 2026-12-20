@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Integration\Database;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
+use Spider\Database\TransactionalTrait;
+use Tests\Fixtures\Database\ImplicitCommitDatabase;
 use Tests\Fixtures\Database\SqliteDatabase;
 
 final class TransactionTest extends TestCase
@@ -85,6 +88,91 @@ final class TransactionTest extends TestCase
         }
 
         self::assertSame(0, $this->countRows());
+    }
+
+    public function test_an_implicit_commit_inside_the_callback_does_not_throw(): void
+    {
+        $db = new ImplicitCommitDatabase();
+
+        $db->transaction(function () use ($db): void {
+            $db->query('CREATE TABLE committed (id INTEGER PRIMARY KEY)');
+            $db->query('INSERT INTO committed (id) VALUES (1)');
+        });
+
+        self::assertSame(1, (int)$db->query('SELECT COUNT(*) AS c FROM committed')->fetch()['c']);
+    }
+
+    public function test_a_failure_after_an_implicit_commit_rethrows_the_callbacks_exception(): void
+    {
+        $db = new ImplicitCommitDatabase();
+
+        $message = null;
+        try {
+            $db->transaction(function () use ($db): void {
+                $db->query('CREATE TABLE committed (id INTEGER PRIMARY KEY)');
+                throw new \RuntimeException('callback failure');
+            });
+        } catch (\RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+        self::assertSame('callback failure', $message);
+    }
+
+    public function test_a_failing_rollback_does_not_replace_the_callbacks_exception(): void
+    {
+        $db = new class () implements DatabaseInterface {
+            use TransactionalTrait;
+
+            private \PDO $pdo;
+
+            public function __construct()
+            {
+                $this->pdo = new \PDO('sqlite::memory:');
+                $this->pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            }
+
+            public function query(string $sql, array $params = []): \PDOStatement
+            {
+                $statement = $this->pdo->prepare($sql);
+                $statement->execute($params);
+                return $statement;
+            }
+
+            public function lastInsertId(): string
+            {
+                return $this->pdo->lastInsertId();
+            }
+
+            public function beginTransaction(): bool
+            {
+                return $this->pdo->beginTransaction();
+            }
+
+            public function commit(): bool
+            {
+                return $this->pdo->commit();
+            }
+
+            public function rollBack(): bool
+            {
+                throw new \RuntimeException('rollback failure');
+            }
+
+            public function inTransaction(): bool
+            {
+                return $this->pdo->inTransaction();
+            }
+        };
+
+        $message = null;
+        try {
+            $db->transaction(function (): void {
+                throw new \RuntimeException('callback failure');
+            });
+        } catch (\RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+        self::assertSame('callback failure', $message);
     }
 
     private function countRows(): int

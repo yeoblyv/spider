@@ -45,9 +45,16 @@ status: draft
 **Returns** `bool`
 **Since** 1.0.0
 
+### `inTransaction(): bool` {#databaseinterface-intransaction}
+
+Whether the driver currently has an open transaction. MySQL ends a transaction implicitly for DDL, so this may become false while a transaction callback is still running.
+
+**Returns** `bool`
+**Since** 1.0.0
+
 ### `transaction(callable $callback): mixed` {#databaseinterface-transaction}
 
-Run $callback inside a transaction: committed if it returns normally, rolled back (and the exception re-thrown) if it throws. A call nested inside another transaction() joins the outer transaction rather than starting a new one.
+Run $callback inside a transaction: committed if it returns normally, rolled back (and the exception re-thrown) if it throws. A call nested inside another transaction() joins the outer transaction rather than starting a new one. A statement that commits implicitly, such as MySQL DDL, ends the transaction early and later statements in the callback run in autocommit mode.
 
 | Parameter | Type | Description |
 |---|---|---|

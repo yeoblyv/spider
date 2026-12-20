@@ -82,6 +82,18 @@ class Connection implements DatabaseInterface
         return $this->pdo()->rollBack();
     }
 
+    /**
+     * Report whether the current PDO session has an open transaction.
+     *
+     * The connection remains lazy and is not opened by this method.
+     *
+     * @since 1.0.0
+     */
+    public function inTransaction(): bool
+    {
+        return $this->pdo !== null && $this->pdo->inTransaction();
+    }
+
     private function pdo(): PDO
     {
         if ($this->pdo !== null) {

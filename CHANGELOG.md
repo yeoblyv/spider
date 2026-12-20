@@ -11,8 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Require PHP 8.3 or later. CI now covers PHP 8.3, 8.4 and 8.5 on Linux, macOS and Windows.
 - Redis adapters now require an explicit `composer require predis/predis:^3.8`
   in applications that use them. Other installations no longer pull in Predis.
+- Migration runners no longer wrap migrations in a transaction because MySQL DDL
+  commits implicitly. `DatabaseInterface` implementations must provide
+  `inTransaction()`. `MigrationRunner::up()` and `down()` return the versions
+  affected by the call, and `down()` accepts a step count.
+
+### Added
+- A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
+  `MigrationException` that preserves the failed migration and its original
+  error.
 
 ### Fixed
+- Migrations now apply all pending versions in one MySQL run, record a version
+  only after its `up()` method succeeds, preserve the original failure, and
+  roll back versions in deterministic order.
 - Preserve route and group middleware in cached routes when registered through
   container service references. Route caching rejects direct middleware
   instances and ignores snapshots from the previous format.
