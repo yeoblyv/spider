@@ -142,6 +142,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `docs/architecture/stability.md` lists the known limitations of the
+  experimental Redis, tracing and metrics, MFA and passkey, and compliance
+  modules, so adopters can judge whether to use them in 1.0.
 - Lifecycle operations for the token, login-throttle and rate-limit
   stores. `TokenServiceInterface::revokeAllFor()` logs a subject out
   everywhere, `listFor()` lists its usable tokens as claims and

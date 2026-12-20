@@ -146,6 +146,31 @@ Webhook alerts are stable, not experimental, but follow the same rule: they are 
 
 ## Known limitations
 
+These gaps in the experimental modules are known in 1.0. They are documented rather than fixed in 1.0, and any of them may change in a 1.x minor release.
+
+### Redis
+
+- `RedisSessionHandler` does not lock sessions. When two requests in the same session run at the same time, the one that finishes last overwrites the other's changes.
+- `RedisQueue` can, rarely, run a delayed job, or a job whose reservation expired, more than once when several workers poll the same queue.
+- `RedisThrottleStore` keys do not expire. A key's state stays until a successful login clears it, and `prune()` does not remove it.
+
+### Tracing and metrics
+
+- The server span takes its span id from the incoming `traceparent` instead of starting a child span of it, so a tracing backend does not show it under the caller's span. `tracestate` is not passed on, and only version `00` of `traceparent` is accepted.
+- `OtlpHttpSpanExporter` sends each span synchronously when the request ends, so the collector's response time, up to the exporter's timeout (2 seconds by default), adds to the response time.
+- `InMemoryMetrics` keeps its values in the current process. Under PHP-FPM every worker has its own values and nothing combines them. Histograms are recorded as a sum and a count only.
+
+### MFA and passkeys
+
+- `TotpProvider` accepts a valid code again within its validity window (the current time step and one on each side by default); it does not record codes that were already used.
+- MFA is not part of `SessionGuard`'s login. The application checks the second factor itself after the password.
+- Passkeys are an interface only: Spider ships no implementation of `PasskeyProviderInterface`.
+
+### Compliance
+
+- `ErasureRegistry` starts empty. The application registers a handler for every place that stores a subject's data.
+- Retention policies are not applied automatically; nothing runs them on a schedule.
+
 ## See also
 
 - [Observability](./observability.md)
