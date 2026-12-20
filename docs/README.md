@@ -73,7 +73,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 ### Specification
 
 - [Security Hardening & Secure REST API](./security-and-api-spec.md) — threat model, ASVS, defense-in-depth, API pipeline
-- [Testing Strategy & Procedure](./testing.md) — test pyramid, security suite, coverage & mutation gates
+- [Testing Strategy & Procedure](./testing.md) — test pyramid, security suite and coverage gate
 - [Authentication & Authorization Toolkit](./auth-toolkit-spec.md) — opaque tokens, argon2id, libsodium, policy layer
 
 ### Contributing

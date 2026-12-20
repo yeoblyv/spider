@@ -11,9 +11,10 @@ status: draft
 
 # Security Hardening & Secure REST API — Technical Specification
 
+This document is a design target, not a description of completed 1.0 features. Spider 1.0 makes no OWASP ASVS level claim. Passages describing the "current" implementation below refer to the code before the framework's 1.0 changes; consult the API and architecture guides for shipped behavior.
+
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![scope](https://img.shields.io/badge/scope-core%20rewrite-b91c1c)
-![baseline](https://img.shields.io/badge/OWASP%20ASVS-L2%20baseline%20%2F%20L3%20sensitive-5b4fe0)
 
 This specification defines two coupled programs of work: **(I)** a secure REST API server built on Spider, and **(II)** an enterprise-grade, defense-in-depth security posture for the entire framework. A full rewrite of the core is in scope where it removes whole classes of vulnerabilities. Requirements use RFC 2119 keywords (**MUST**, **SHOULD**, **MAY**).
 
@@ -39,7 +40,7 @@ This specification defines two coupled programs of work: **(I)** a secure REST A
 **Non-goal: "invulnerable to everything."** Absolute invulnerability is not achievable by any system and is not an engineering target. Claiming it is a red flag, not a badge. We replace it with a stronger, testable definition:
 
 1. **Eliminate known vulnerability classes by design** — the architecture makes the OWASP Top 10 and API Top 10 categories structurally hard to introduce.
-2. **Measure residual risk** — every release is verified against OWASP ASVS (baseline L2, L3 for sensitive deployments).
+2. **Measure residual risk** — the target is to verify future releases against OWASP ASVS (L2, and L3 for sensitive deployments).
 3. **Assume breach** — least privilege and isolation keep a single failure from becoming total compromise.
 4. **Detect and respond fast** — security-relevant events are logged, correlated, and alertable.
 
@@ -49,7 +50,7 @@ If a control cannot be tested or measured, it is not part of this spec.
 
 | Standard | Use in this project |
 |---|---|
-| OWASP ASVS 4.x | Verification checklist and acceptance criteria (L2 baseline, L3 sensitive) |
+| OWASP ASVS 4.x | Future verification checklist and acceptance criteria (L2 target, L3 for sensitive deployments) |
 | OWASP Top 10 (2021) | Web vulnerability classes to design out |
 | OWASP API Security Top 10 (2023) | API-specific classes — BOLA/BFLA, etc. |
 | OWASP SAMM | Program maturity model for the security SDLC |
@@ -198,7 +199,7 @@ interface RateLimiter
 ### II.1 Secure SDLC (SSDF / SAMM)
 
 - **MUST** threat-model each non-trivial feature (STRIDE) before implementation.
-- **MUST** treat relevant ASVS controls as acceptance criteria on every change.
+- **Target:** treat relevant ASVS controls as acceptance criteria on every change after the verification program is in place.
 - **MUST** run a security-focused review on every pull request (dedicated checklist; a security-review agent is recommended for high-risk changes).
 - **MUST** publish `SECURITY.md` with a coordinated disclosure process and security contact; **SHOULD** run a bug bounty once stable.
 
@@ -209,7 +210,7 @@ The rewrite pays for itself by making insecurity structurally difficult.
 - **Remove global mutable state** — replace the static `DB` facade and `$GLOBALS`-based `Nonce` with container-scoped services (ref. F-07).
 - **Fail-closed defaults** across routing, authorization, CORS, and file serving.
 - **Typed, immutable value objects** for security-sensitive data: identifiers, tokens, file paths, URLs — never raw strings across boundaries.
-- **Separate static serving from PHP execution** — the current `StaticFileServer` executes any resolved `*.php`, which combined with uploads is a remote-code-execution surface (ref. F-08). Static assets are served as bytes; code runs only through explicit routes.
+- **Separate static serving from PHP execution** — the pre-1.0 `StaticFileServer` executed resolved `*.php` files. Static assets must be served as bytes; code runs only through explicit routes.
 - **Central typed configuration** with secret handling: config from environment, secrets never in the repo or logs (ref. F-02).
 
 ### II.3 Input, output & data security
@@ -241,7 +242,7 @@ The rewrite pays for itself by making insecurity structurally difficult.
 - **MUST** centralize crypto behind one module built on libsodium (AEAD encryption, signing); no hand-rolled crypto.
 - **MUST** use a CSPRNG (`random_bytes` — already) for all tokens, nonces, salts.
 - **MUST** support key management and rotation (envelope encryption for data at rest).
-- **MUST** keep secrets out of logs — the current logger writes SQL and parameters at DEBUG, a disclosure vector; production logging is WARNING+ with parameter scrubbing (ref. F-03).
+- **MUST** keep secrets out of logs — before the 1.0 logging changes, DEBUG output included SQL and parameters. Production logging must scrub parameters and default to WARNING+.
 
 ### II.7 Observability & detection
 
@@ -259,7 +260,7 @@ The rewrite pays for itself by making insecurity structurally difficult.
 
 ### II.9 Verification & assurance
 
-- **MUST** encode ASVS controls as an executable test suite; ship abuse-case and security-regression tests.
+- **Target:** map ASVS controls to executable tests and ship abuse-case and security-regression tests before making any ASVS level claim.
 - **MUST** gate CI on SAST (Psalm/PHPStan security rules, semgrep), secret scanning, and dependency audit.
 - **SHOULD** run DAST against the reference app and fuzz the parsers (router, Markdown, config, JSON).
 - **SHOULD** schedule periodic third-party penetration tests before major releases.
@@ -268,7 +269,7 @@ The rewrite pays for itself by making insecurity structurally difficult.
 
 ## Phased delivery
 
-Security work maps onto the core rewrite in ordered, independently valuable phases. Baseline acceptance is **ASVS L2**; sensitive deployments target **L3**.
+Security work maps onto the core rewrite in ordered, independently valuable phases. A future verification program targets **ASVS L2**; sensitive deployments may target **L3**. Neither level is claimed for Spider 1.0.
 
 | Phase | Theme | Key outcomes |
 |---|---|---|
@@ -285,7 +286,7 @@ The secure REST API server ([Part I](#part-i--secure-rest-api-server)) is delive
 
 A release claims "security-hardened" only when all hold:
 
-- [ ] ASVS L2 controls verified by the automated suite; L3 where the deployment requires it.
+- [ ] Future target: ASVS L2 controls verified by a complete assessment; L3 where the deployment requires it.
 - [ ] No global mutable state; static serving cannot execute code; secrets absent from repo and logs.
 - [ ] Central deny-by-default authorization with object-level checks; token auth hardened.
 - [ ] SQL identifiers allow-listed; mass assignment, upload, deserialization, and SSRF controls in place.
@@ -298,7 +299,7 @@ A release claims "security-hardened" only when all hold:
 
 These require an explicit choice before S2/S5; defaults are proposed.
 
-- **ASVS target level.** *Default:* L2 baseline, L3 for sensitive deployments.
+- **ASVS target level for a future assessment.** L2 is proposed, with L3 for sensitive deployments. Spider 1.0 makes no level claim.
 - **Token model.** Opaque tokens + server-side introspection (simpler, revocable) **vs** JWT (stateless, but revocation and key handling are harder). *Default:* opaque tokens; JWT as an opt-in adapter.
 - **Multi-tenancy & data-at-rest encryption.** In scope? Drives tenant isolation and envelope encryption. *Default:* out of scope until a tenant requirement exists.
 - **Compliance targets.** GDPR / SOC 2 / ISO 27001 / PCI-DSS — none assumed unless a deployment requires them.
