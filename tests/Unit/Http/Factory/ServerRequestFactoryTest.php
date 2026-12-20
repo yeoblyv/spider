@@ -12,6 +12,7 @@ use Spider\Http\ClientIp;
 use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Factory\ServerRequestFactory;
 use Spider\Http\TrustedProxies;
+use Spider\Http\TrustedUpstream;
 
 final class ServerRequestFactoryTest extends TestCase
 {
@@ -397,6 +398,14 @@ final class ServerRequestFactoryTest extends TestCase
 
         self::assertSame('http', $request->getUri()->getScheme());
         self::assertSame('10.0.0.5', $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    public function test_a_request_from_a_trusted_proxy_is_marked_as_such(): void
+    {
+        self::assertTrue(TrustedUpstream::of($this->behind('10.0.0.0/8', ['REMOTE_ADDR' => '10.0.0.5'])));
+        self::assertFalse(TrustedUpstream::of($this->behind('10.0.0.0/8', ['REMOTE_ADDR' => '192.0.2.7'])));
+        self::assertFalse(TrustedUpstream::of($this->behind('', ['REMOTE_ADDR' => '10.0.0.5'])));
+        self::assertFalse(TrustedUpstream::of($this->behind('10.0.0.0/8', [])));
     }
 
     public function test_a_trusted_proxy_supplies_the_client_and_the_scheme(): void

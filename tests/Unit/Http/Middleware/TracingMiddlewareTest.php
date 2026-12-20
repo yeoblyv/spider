@@ -13,6 +13,7 @@ use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\CorrelationIdMiddleware;
 use Spider\Http\Middleware\TracingMiddleware;
+use Spider\Http\TrustedUpstream;
 use Spider\Observability\Tracing\Tracer;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Observability\Tracing\InMemorySpanExporter;
@@ -63,15 +64,32 @@ final class TracingMiddlewareTest extends TestCase
         self::assertMatchesRegularExpression('/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/', $response->getHeaderLine('traceparent'));
     }
 
-    public function test_an_incoming_traceparent_is_continued(): void
+    public function test_a_traceparent_from_a_trusted_proxy_is_continued(): void
     {
         $incoming = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
-        $request = $this->request()->withHeader('traceparent', $incoming);
+        $request = $this->request()
+            ->withHeader('traceparent', $incoming)
+            ->withAttribute(TrustedUpstream::ATTRIBUTE, true);
 
         $this->middleware->process($request, $this->handler());
 
         $span = $this->exporter->exported()[0];
         self::assertSame('4bf92f3577b34da6a3ce929d0e0e4736', $span->traceId);
+    }
+
+    public function test_a_traceparent_from_a_client_starts_a_new_trace(): void
+    {
+        $incoming = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+
+        foreach ([$this->request(), $this->request()->withAttribute(TrustedUpstream::ATTRIBUTE, false)] as $request) {
+            $response = $this->middleware->process($request->withHeader('traceparent', $incoming), $this->handler());
+
+            self::assertStringNotContainsString('4bf92f3577b34da6a3ce929d0e0e4736', $response->getHeaderLine('traceparent'));
+        }
+        foreach ($this->exporter->exported() as $span) {
+            self::assertNotSame('4bf92f3577b34da6a3ce929d0e0e4736', $span->traceId);
+            self::assertNotSame('00f067aa0ba902b7', $span->spanId);
+        }
     }
 
     public function test_a_downstream_exception_still_exports_the_span_and_marks_it_errored(): void

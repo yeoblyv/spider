@@ -16,7 +16,8 @@ status: experimental
 *Class* · `Spider\Http\Middleware\TracingMiddleware`
 
 Starts a root span for the request, continuing an incoming W3C
-`traceparent` when present and valid or starting a fresh trace otherwise,
+`traceparent` when it is valid and came through a trusted proxy
+({@see TrustedUpstream}), or starting a fresh trace otherwise,
 and always ends/exports it — even when a downstream throws, since a span
 for a failed request is at least as valuable as one for a successful one.
 Positioned after {@see CorrelationIdMiddleware} so the span can carry the
