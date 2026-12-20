@@ -32,6 +32,26 @@ final class RouterTest extends TestCase
         self::assertSame(['id' => '42'], $route->getParams());
     }
 
+    public function test_it_matches_routes_across_nested_groups(): void
+    {
+        $routes = new RouteCollection();
+        $routes->group('/api', function (RouteCollection $api): void {
+            $api->group('/v1.0', function (RouteCollection $v1): void {
+                $v1->add(Route::callback(HttpMethod::GET, '/users/{id:\d+}', fn () => null));
+            });
+            $api->add(Route::callback(HttpMethod::GET, '/status', fn () => null));
+        });
+        $router = new Router($routes);
+
+        $user = $router->match('GET', '/api/v1.0/users/5');
+        self::assertNotNull($user);
+        self::assertSame(['id' => '5'], $user->getParams());
+        self::assertNotNull($router->match('GET', '/api/status'));
+        self::assertNull($router->match('GET', '/api/v1x0/users/5'));
+        self::assertNull($router->match('GET', '/api/v1.0/users/abc'));
+        self::assertNull($router->match('GET', '/api/status/'));
+    }
+
     /** @dataProvider methodMismatchCases */
     public function test_it_reports_allowed_methods_on_method_mismatch(string $method): void
     {

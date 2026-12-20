@@ -21,6 +21,7 @@ Routes are declared explicitly in the application's `bootstrap.php` (there is no
 
 - [Overview](#overview)
 - [Declaring routes](#declaring-routes)
+- [Path patterns](#path-patterns)
 - [Groups and prefixes](#groups-and-prefixes)
 - [Handler types](#handler-types)
 - [HEAD and OPTIONS](#head-and-options)
@@ -48,6 +49,20 @@ $routes->add(Route::controller(HttpMethod::GET, '/search', SearchController::cla
 | `Route::callback($methods, $path, $callback)` | Invokes a closure directly — not cacheable, see below. |
 | `Route::file($methods, $path, $file)` | Includes a plain PHP script (`Public/login.php`-style handlers). |
 | `Route::redirect($path, $to, $status = 302)` | An HTTP redirect, no handler code at all. |
+
+## Path patterns
+
+A path pattern is literal text with placeholders. Literal text matches only itself: `.`, `+`, `(` and every other character are not regex syntax, so `/feed.xml` does not match `/feedXxml`. The whole path must match, and a trailing slash is not implied: `/users` does not match `/users/`.
+
+| Placeholder | Matches |
+|---|---|
+| `{id}` | One path segment: one or more characters other than `/`. |
+| `{year:\d{4}}` | The regex after the colon. It ends at the `}` that closes the opening brace, so it may use quantifiers like `{4}`. |
+| `{path:.+}` | Any regex, including one that crosses `/`. |
+
+The name starts with a letter or `_` and continues with letters, digits or `_`. A `{` that does not start a placeholder this way is literal text. Inside a constraint, a brace in a character class (`[^}]`) or escaped (`\}`) does not close the placeholder, and groups such as `(json|xml)` and a `#` are allowed. Each parameter is read by name, so groups inside a constraint do not shift the values of later parameters. Captured values are percent-decoded before `Route::getParams()` returns them.
+
+An invalid pattern throws `InvalidArgumentException` when the route is created or its group prefix is applied: an unterminated or empty placeholder, a parameter name used twice, or a constraint PCRE cannot compile. The message names the route path and the reason. A route cache written by an earlier release that holds such a pattern fails to load with the usual "Run route:clear" message.
 
 ## Groups and prefixes
 
