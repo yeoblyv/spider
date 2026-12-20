@@ -8,12 +8,15 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Spider\Http\TrustedUpstream;
 
 /**
  * A correlation/request ID for tracing one request across logs, traces, and
  * the security audit log (roadmap §6). Reuses an incoming X-Request-Id
- * header when a trusted upstream (a load balancer, another service) already
- * set one and it looks legitimate; otherwise generates a fresh one.
+ * header only when the request came through a trusted proxy
+ * ({@see TrustedUpstream}, configured with TRUSTED_PROXIES) and the value
+ * looks legitimate; otherwise generates a fresh one, so a client cannot
+ * choose the id written to the logs.
  *
  * Attaches the ID to the request as an attribute so anything downstream —
  * {@see RequestLogMiddleware}, a controller, the audit log — can include it
@@ -38,7 +41,7 @@ final class CorrelationIdMiddleware implements MiddlewareInterface
 
     private function resolveId(ServerRequestInterface $request): string
     {
-        $incoming = $request->getHeaderLine(self::HEADER);
+        $incoming = TrustedUpstream::of($request) ? $request->getHeaderLine(self::HEADER) : '';
 
         return $this->isValid($incoming) ? $incoming : $this->generate();
     }

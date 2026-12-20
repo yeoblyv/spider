@@ -12,12 +12,19 @@ use Spider\Http\Message\Response;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\CorrelationIdMiddleware;
+use Spider\Http\TrustedUpstream;
 
 final class CorrelationIdMiddlewareTest extends TestCase
 {
     private function request(): ServerRequest
     {
         return new ServerRequest('GET', new Uri('http://example.com/'));
+    }
+
+    /** A request that came through a trusted proxy, as ServerRequestFactory marks it. */
+    private function trusted(): ServerRequest
+    {
+        return $this->request()->withAttribute(TrustedUpstream::ATTRIBUTE, true);
     }
 
     /** @return array{0: RequestHandlerInterface, 1: \Closure(): ?ServerRequestInterface} */
@@ -67,10 +74,22 @@ final class CorrelationIdMiddlewareTest extends TestCase
         self::assertNotSame($capturedA()?->getAttribute(CorrelationIdMiddleware::ATTRIBUTE), $capturedB()?->getAttribute(CorrelationIdMiddleware::ATTRIBUTE));
     }
 
-    public function test_a_valid_incoming_id_is_reused(): void
+    public function test_an_id_from_a_client_is_replaced(): void
+    {
+        foreach ([$this->request(), $this->request()->withAttribute(TrustedUpstream::ATTRIBUTE, false)] as $request) {
+            [$handler, $captured] = $this->capturingHandler();
+
+            $response = (new CorrelationIdMiddleware())->process($request->withHeader('X-Request-Id', 'client-chosen-id'), $handler);
+
+            self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', (string)$captured()?->getAttribute(CorrelationIdMiddleware::ATTRIBUTE));
+            self::assertNotSame('client-chosen-id', $response->getHeaderLine('X-Request-Id'));
+        }
+    }
+
+    public function test_a_valid_id_from_a_trusted_proxy_is_reused(): void
     {
         [$handler, $captured] = $this->capturingHandler();
-        $request = $this->request()->withHeader('X-Request-Id', 'upstream-id-123');
+        $request = $this->trusted()->withHeader('X-Request-Id', 'upstream-id-123');
 
         $response = (new CorrelationIdMiddleware())->process($request, $handler);
 
@@ -84,7 +103,7 @@ final class CorrelationIdMiddlewareTest extends TestCase
         // own CR/LF/NUL check) but outside this middleware's own, stricter
         // ID charset.
         [$handler, $captured] = $this->capturingHandler();
-        $request = $this->request()->withHeader('X-Request-Id', 'not an id; has spaces');
+        $request = $this->trusted()->withHeader('X-Request-Id', 'not an id; has spaces');
 
         (new CorrelationIdMiddleware())->process($request, $handler);
 
@@ -94,7 +113,7 @@ final class CorrelationIdMiddlewareTest extends TestCase
     public function test_an_overly_long_incoming_id_is_replaced(): void
     {
         [$handler, $captured] = $this->capturingHandler();
-        $request = $this->request()->withHeader('X-Request-Id', str_repeat('a', 101));
+        $request = $this->trusted()->withHeader('X-Request-Id', str_repeat('a', 101));
 
         (new CorrelationIdMiddleware())->process($request, $handler);
 

@@ -35,8 +35,8 @@ final class ApiPipelineTest extends FunctionalTestCase
         self::assertBaselineSecurityHeaders($response['headers']);
         self::assertArrayNotHasKey('content-security-policy', $response['headers']);
         self::assertArrayNotHasKey('set-cookie', $response['headers'], 'The API must not start a session.');
-        // A well-formed incoming request ID is kept, so logs across services line up.
-        self::assertSame('monitor-1234', $response['headers']['x-request-id'] ?? '');
+        // No proxy is trusted here, so a client cannot choose the request ID.
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $response['headers']['x-request-id'] ?? '');
     }
 
     public function test_a_wrong_method_is_answered_with_problem_json(): void
