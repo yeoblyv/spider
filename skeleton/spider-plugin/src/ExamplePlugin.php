@@ -5,36 +5,37 @@ declare(strict_types=1);
 namespace Vendor\PluginName;
 
 use Spider\Container\ContainerInterface;
+use Spider\Plugin\PluginInterface;
 
 /**
- * Rename this class, its namespace, and vendor/plugin-name throughout
- * composer.json to start a real plugin — see ../README.md and
- * docs/extending/plugin-tutorial.md in the framework repository.
- *
- * TODO: `implements \Spider\Plugin\PluginInterface` once that contract
- * ships (docs/plugin-architecture.md) — this class already matches its
- * planned register()/boot() shape so no further change will be needed.
+ * The plugin's entry class, named in extra.spider.plugin of composer.json.
+ * Rename it, its namespace and vendor/plugin-name in composer.json to start
+ * a real plugin; see ../README.md.
  */
-final class ExamplePlugin
+final class ExamplePlugin implements PluginInterface
 {
     /**
-     * Register phase: bind factories into the container only. Nothing may
-     * be resolved yet — other plugins may not have registered.
+     * Bind services only, for example:
+     *
+     *     $container->set(GreetingService::class, fn ($c) => new GreetingService($c->get(LoggerInterface::class)));
+     *
+     * The application registers every plugin before it binds its own
+     * services, and its bindings replace a plugin's for the same id.
      */
-    public function register(ContainerInterface $c): void
+    public function register(ContainerInterface $container): void
     {
-        // $c->set(MyService::class, fn ($c) => new MyService($c->get(SomeDependency::class)));
     }
 
     /**
-     * Boot phase: runs once every plugin has registered, so the container
-     * is fully assembled. Add routes, middleware, event listeners, CLI
-     * commands here.
+     * Runs after every plugin has registered and the application has bound
+     * its services. Add routes and event listeners here, for example:
+     *
+     *     $container->get(RouteCollection::class)->add(
+     *         Route::controller(HttpMethod::GET, '/greeting', GreetingController::class, 'show'),
+     *     );
+     *     $container->get(ListenerProvider::class)->listen(UserRegistered::class, fn (UserRegistered $event) => ...);
      */
-    public function boot(ContainerInterface $c): void
+    public function boot(ContainerInterface $container): void
     {
-        // $c->get(\Spider\Routing\RouteCollection::class)->add(
-        //     \Spider\Routing\Route::controller(\Spider\Http\HttpMethod::GET, '/example', ExampleController::class, 'index')
-        // );
     }
 }

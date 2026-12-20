@@ -116,6 +116,8 @@ $routeCache = new RouteCache($cache, $container);
 
 Pass references for group middleware through the third argument of `RouteCollection::group()`. `route:cache` rejects callback routes and directly attached middleware instances before writing a snapshot. Direct instances still work on uncached routes.
 
+In the skeleton, `RouteCollection::class` is the live route table: the application's routes plus those plugins add in `boot()`. `route:cache` and `container:cache` snapshot that table after the plugins have booted, and only `Router` reads the snapshot, so plugin routes are cached like application routes.
+
 Earlier snapshots are ignored, so the application rebuilds routes from its definitions after upgrading. Run `php bin/spider route:clear` to remove both formats, then `php bin/spider route:cache` to rebuild from the current route definitions. Rebuild the cache after changing route middleware registrations.
 
 ## See also
