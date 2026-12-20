@@ -13,6 +13,10 @@ use Spider\Database\Query;
  * Redis drivers"). See Migrations/ for the `queue_jobs`/`queue_dead_letters`
  * tables this expects.
  *
+ * A row whose payload cannot be decoded (a renamed job class, corrupt data)
+ * moves to `queue_dead_letters` with an error naming the problem, and pop()
+ * goes on to the next row.
+ *
  * Jobs are popped oldest first by availability time. Jobs that become
  * available in the same second are popped in an unspecified order.
  *
@@ -28,6 +32,7 @@ use Spider\Database\Query;
 final class DatabaseQueue implements QueueInterface
 {
     private const DATE_FORMAT = 'Y-m-d H:i:s';
+    private const MAX_UNDECODABLE_PER_POP = 10;
 
     public function __construct(
         private readonly DatabaseInterface $db,
@@ -48,6 +53,21 @@ final class DatabaseQueue implements QueueInterface
     }
 
     public function pop(string $queue = 'default'): ?QueuedJob
+    {
+        // A row whose payload cannot be decoded is dead-lettered and the next
+        // row is tried, so one bad job never blocks or crashes the worker.
+        for ($attempt = 0; $attempt < self::MAX_UNDECODABLE_PER_POP; $attempt++) {
+            $result = $this->reserveNext($queue);
+            if (!$result instanceof UndecodableJobException) {
+                return $result;
+            }
+        }
+
+        return null;
+    }
+
+    /** Reserve the next due row; an undecodable row is dead-lettered and its error returned. */
+    private function reserveNext(string $queue): QueuedJob|UndecodableJobException|null
     {
         $now = $this->clock->now();
         $nowFormatted = $this->format($now);
@@ -78,8 +98,13 @@ final class DatabaseQueue implements QueueInterface
             return null;
         }
 
-        /** @var JobInterface $job */
-        $job = unserialize((string)$row['payload']);
+        try {
+            $job = JobPayload::decodeJob((string)$row['payload']);
+        } catch (UndecodableJobException $e) {
+            $this->moveUndecodableToDeadLetter((string)$row['id'], $queue, (string)$row['payload'], $attempts, $e);
+
+            return $e;
+        }
 
         return new QueuedJob((string)$row['id'], $job, $attempts, $queue);
     }
@@ -121,6 +146,21 @@ final class DatabaseQueue implements QueueInterface
         ]);
 
         return $id;
+    }
+
+    private function moveUndecodableToDeadLetter(string $id, string $queue, string $payload, int $attempts, UndecodableJobException $error): void
+    {
+        $this->db->transaction(function () use ($id, $queue, $payload, $attempts, $error): void {
+            (new Query($this->db))->table('queue_dead_letters')->insert([
+                'id' => $id,
+                'queue' => $queue,
+                'payload' => $payload,
+                'attempts' => $attempts,
+                'error' => $error->getMessage(),
+                'failed_at' => $this->format($this->clock->now()),
+            ]);
+            $this->db->query('DELETE FROM queue_jobs WHERE id = ?', [$id]);
+        });
     }
 
     private function moveToDeadLetter(QueuedJob $queuedJob, \Throwable $failure): void

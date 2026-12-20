@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- A queued job whose class no longer exists or whose payload is corrupt moves to
+  the dead-letter store (database queue) or a `queue:<name>:undecodable` list
+  (Redis queue) instead of crashing or vanishing, and `queue:work` keeps running
+  when reserving a job fails.
 - The Redis throttle store counts every parallel failed login, and a Redis rate
   limit counter can no longer be left without an expiry.
 - Database-backed rate limiting and login throttling count parallel requests

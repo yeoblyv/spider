@@ -16,6 +16,7 @@ use Spider\Redis\RedisClientInterface;
  * - `queue:{name}:processing`  HASH   in-flight reservations, id => serialized QueueEnvelope
  * - `queue:{name}:reserved`    ZSET   in-flight reservations, id => reservation-expiry unix timestamp
  * - `queue:{name}:dead`        LIST   exhausted-retry jobs, serialized DeadLetterEntry
+ * - `queue:{name}:undecodable` LIST   raw payloads that could not be decoded (renamed job class, corrupt data)
  *
  * As with {@see DatabaseQueue}, moving due/expired entries between these
  * structures is a best-effort sweep done from pop() rather than a single
@@ -29,6 +30,7 @@ use Spider\Redis\RedisClientInterface;
 final class RedisQueue implements QueueInterface
 {
     private const DATE_FORMAT = 'Y-m-d H:i:s';
+    private const MAX_UNDECODABLE_PER_POP = 10;
 
     public function __construct(
         private readonly RedisClientInterface $redis,
@@ -60,13 +62,23 @@ final class RedisQueue implements QueueInterface
         $this->promoteDueDelayedJobs($queue, $now);
         $this->recoverExpiredReservations($queue, $now);
 
-        $raw = $this->redis->lpop($this->readyKey($queue));
-        if ($raw === null) {
+        $envelope = null;
+        for ($attempt = 0; $attempt < self::MAX_UNDECODABLE_PER_POP && $envelope === null; $attempt++) {
+            $raw = $this->redis->lpop($this->readyKey($queue));
+            if ($raw === null) {
+                return null;
+            }
+
+            try {
+                $envelope = JobPayload::decodeEnvelope($raw);
+            } catch (UndecodableJobException) {
+                // Kept, not dropped, so an operator can inspect or replay it.
+                $this->redis->rpush($this->undecodableKey($queue), $raw);
+            }
+        }
+        if ($envelope === null) {
             return null;
         }
-
-        /** @var QueueEnvelope $envelope */
-        $envelope = unserialize($raw);
         $envelope->attempts++;
 
         $this->redis->hset($this->processingKey($queue), $envelope->id, serialize($envelope));
@@ -157,6 +169,11 @@ final class RedisQueue implements QueueInterface
     private function deadKey(string $queue): string
     {
         return "queue:{$queue}:dead";
+    }
+
+    private function undecodableKey(string $queue): string
+    {
+        return $this->readyKey($queue) . ':undecodable';
     }
 
     private function format(\DateTimeImmutable $dt): string
