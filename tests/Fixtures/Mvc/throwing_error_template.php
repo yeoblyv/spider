@@ -1,0 +1,1 @@
+partial template output<?php throw new \RuntimeException('template boom'); ?>

@@ -50,7 +50,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 - [Container](./architecture/container.md) — autowiring, lifecycle, contextual bindings
 - Middleware — *planned*
 - [Routing](./architecture/routing.md) — route declaration, groups, caching
-- MVC — *planned*
+- [Views](./architecture/views.md) — templates, escaping by default, raw output
 
 ### Extending
 

@@ -1,0 +1,1 @@
+partial server output<?php throw new \RuntimeException('server boom'); ?>

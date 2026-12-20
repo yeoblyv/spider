@@ -107,4 +107,22 @@ final class ErrorMiddlewareTest extends TestCase
         self::assertSame($body, (string) $response->getBody());
         self::assertSame([], $reporter->reports());
     }
+
+    public function test_an_error_template_that_throws_leaves_no_buffer_and_no_output(): void
+    {
+        $middleware = new ErrorMiddleware([500 => dirname(__DIR__, 3) . '/Fixtures/Mvc/throwing_error_template.php']);
+        $level = ob_get_level();
+
+        ob_start();
+        try {
+            $middleware->process($this->request(), $this->throwing(new \LogicException('original')));
+            self::fail('The template should have thrown.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('template boom', $e->getMessage());
+        }
+        $leaked = (string) ob_get_clean();
+
+        self::assertSame($level, ob_get_level());
+        self::assertSame('', $leaked);
+    }
 }

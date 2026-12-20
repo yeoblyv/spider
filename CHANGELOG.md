@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `Spider\Mvc\View` escapes all view data before the template
+  sees it (strings, `Stringable` values and arrays, keys included), so
+  templates print variables directly and use `$e()` only for values they
+  compute themselves. `$raw()` now takes a variable name and returns its
+  original value (`$raw('content')` in layouts). View data may hold only
+  scalars, null, arrays, `Stringable`, `DateTimeInterface` and `BackedEnum`;
+  other objects, and keys named after the helpers, are rejected. Templates
+  no longer see `$this`. The sample templates are migrated.
 - `logout()` on a token guard revokes the presented token. `ErrorMiddleware`
   answers a `ValidationException` with 422 instead of 500.
 - `SeederRunner::run()` returns the number of seeders it ran. Application
@@ -60,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- A template, server handler file, frame header or footer, or error template
+  that throws no longer leaves partial output in the response or an output
+  buffer open.
 - `Spider\Log\FileLogger` keeps the class, code, message, location and trace of
   an exception passed in the log context (a `Throwable` or the array Spider's
   error handlers pass), including previous exceptions. An entry that cannot
