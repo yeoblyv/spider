@@ -32,7 +32,9 @@ final class BuiltInServer
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $this->port = self::freePort();
             $command = [
-                PHP_BINARY, '-d', 'session.save_path=' . $this->sessionDirectory,
+                // Quoted: "-d" values are parsed as INI, where an unquoted Windows
+                // short path such as C:\Users\RUNNER~1\... is a syntax error.
+                PHP_BINARY, '-d', 'session.save_path="' . $this->sessionDirectory . '"',
                 '-S', '127.0.0.1:' . $this->port, '-t', 'Public', 'Public/index.php',
             ];
             $descriptors = [0 => ['pipe', 'r'], 1 => ['file', $this->logFile, 'a'], 2 => ['file', $this->logFile, 'a']];
