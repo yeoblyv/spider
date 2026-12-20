@@ -21,6 +21,7 @@ status: draft
 - [Overview](#overview)
 - [Values are bound, identifiers are allow-listed](#values-are-bound-identifiers-are-allow-listed)
 - [Transactions](#transactions)
+- [Connection options](#connection-options)
 - [Migrations](#migrations)
 - [Console commands](#console-commands)
 - [Multiple connections](#multiple-connections)
@@ -71,6 +72,23 @@ Commits on a normal return, rolls back and re-throws on any exception. `Transact
 MySQL DDL statements implicitly commit the active transaction. `inTransaction()` lets the shared trait avoid calling `commit()` or `rollBack()` after that boundary, and statements that follow the DDL run in autocommit mode. DDL is therefore not a substitute for an application transaction.
 
 `MySQL\Connection` connects lazily, on the first `query()`/`transaction()` call, not in its constructor — building the connection object (e.g. while assembling a request pipeline) never touches the network, so an unreachable database fails from inside whatever try/catch is already handling that request rather than aborting bootstrap before any error handling exists. Driver exceptions are logged with full detail and re-thrown as a generic `\RuntimeException`, so a raw PDO message — which can reference schema or connection details — never reaches a caller or an error page.
+
+## Connection options
+
+`MySQL\Connection` takes an optional `ConnectionOptions` as its last argument. The skeleton builds it from `DB_SOCKET`, `DB_SSL_CA`, `DB_SSL_VERIFY` and `DB_PERSISTENT` (see [Installation](../getting-started/installation.md#database-connection)):
+
+```php
+use Spider\Database\MySQL\Connection;
+use Spider\Database\MySQL\ConnectionOptions;
+
+$db = new Connection($host, $database, $user, $password, $port, $logger, new ConnectionOptions(
+    sslCa: '/etc/mysql/ca.pem',
+));
+```
+
+- **Unix socket.** `unixSocket` connects through the server's socket file instead of TCP; host and port are then not used.
+- **TLS.** `sslCa` names the CA certificate file that signed the server's certificate and turns TLS on. The server certificate and its host name are verified against it unless `sslVerifyServerCert` is `false`, which still encrypts but accepts any certificate. Without `sslCa` the connection is not encrypted, so set it whenever the database is reached over a network you do not control. The TLS options need the `pdo_mysql` extension.
+- **Persistent connections.** Off by default: each request opens its own connection and closes it at the end. `persistent: true` lets PHP keep the connection open for the next request served by the same process, which saves the connect and TLS handshake but has two costs. With PHP-FPM every worker holds a connection whether it is busy or not, so `max_connections` on the server must cover all workers of all application servers. And the next request inherits the session state the previous one left behind: user variables, session settings such as `SET time_zone`, temporary tables and named locks taken with `GET_LOCK()`. Turn it on only when connection setup is a measured bottleneck and no code relies on a clean session.
 
 ## Migrations
 
@@ -140,6 +158,7 @@ Connections are never shared globally — a `ConnectionManager` instance is itse
 - [`Identifier::quote()`](../api/identifier.md#identifier-quote)
 - [`MigrationRunner`](../api/migrationrunner.md) / [`MigrationInterface`](../api/migrationinterface.md)
 - [`ConnectionManager`](../api/connectionmanager.md)
+- [`ConnectionOptions`](../api/connectionoptions.md)
 
 ## See also
 

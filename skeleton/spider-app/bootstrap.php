@@ -32,6 +32,7 @@ use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Database\Migration\MySqlMigrationLock;
 use Spider\Database\MySQL\Connection as MySqlConnection;
+use Spider\Database\MySQL\ConnectionOptions as MySqlConnectionOptions;
 use Spider\Database\Seeding\SeederRegistry;
 use Spider\Database\Seeding\SeederRunner;
 use Spider\Filesystem\FilesystemInterface;
@@ -188,6 +189,11 @@ return (static function (): Container {
 
         $cfg = $conf->get('mysql');
 
+        $socket = trim((string)EnvLoader::get('DB_SOCKET', ''));
+        $sslCa = trim((string)EnvLoader::get('DB_SSL_CA', ''));
+        $sslVerify = trim((string)EnvLoader::get('DB_SSL_VERIFY', ''));
+        $persistent = trim((string)EnvLoader::get('DB_PERSISTENT', ''));
+
         // The password never has a config-file fallback: it comes from the
         // environment only, so it can never re-enter a versioned config file.
         return new MySqlConnection(
@@ -196,7 +202,13 @@ return (static function (): Container {
             EnvLoader::get('DB_USER', $cfg['user'] ?? 'root'),
             EnvLoader::get('DB_PASS', ''),
             (int)EnvLoader::get('DB_PORT', $cfg['port'] ?? 3306),
-            $logger
+            $logger,
+            new MySqlConnectionOptions(
+                unixSocket: $socket !== '' ? $socket : null,
+                sslCa: $sslCa !== '' ? $sslCa : null,
+                sslVerifyServerCert: $sslVerify === '' || RuntimeEnvironment::parseBoolean('DB_SSL_VERIFY', $sslVerify),
+                persistent: $persistent !== '' && RuntimeEnvironment::parseBoolean('DB_PERSISTENT', $persistent),
+            ),
         );
     });
 
@@ -259,11 +271,9 @@ return (static function (): Container {
             return new LogMailer($logger);
         }
 
-        $encryption = match (EnvLoader::get('MAIL_ENCRYPTION', 'none')) {
-            'tls' => SmtpEncryption::Tls,
-            'starttls' => SmtpEncryption::StartTls,
-            default => SmtpEncryption::None,
-        };
+        // STARTTLS unless MAIL_ENCRYPTION says otherwise; an unknown value
+        // throws instead of silently sending in plaintext.
+        $encryption = SmtpEncryption::fromString((string)EnvLoader::get('MAIL_ENCRYPTION', ''));
 
         $username = EnvLoader::get('MAIL_USERNAME', '');
         $password = EnvLoader::get('MAIL_PASSWORD', '');

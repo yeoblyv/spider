@@ -14,6 +14,8 @@ final class SpySmtpConnection implements SmtpConnectionInterface
     private array $responseQueue;
     /** @var list<string> */
     private array $written = [];
+    /** @var list<string> */
+    private array $events = [];
     private bool $cryptoEnabled = false;
     private bool $closed = false;
 
@@ -39,6 +41,7 @@ final class SpySmtpConnection implements SmtpConnectionInterface
     public function write(string $data): void
     {
         $this->written[] = $data;
+        $this->events[] = 'write ' . $data;
     }
 
     public function readLine(): string
@@ -53,6 +56,7 @@ final class SpySmtpConnection implements SmtpConnectionInterface
     public function enableCrypto(): void
     {
         $this->cryptoEnabled = true;
+        $this->events[] = 'enableCrypto';
     }
 
     public function close(): void
@@ -64,6 +68,16 @@ final class SpySmtpConnection implements SmtpConnectionInterface
     public function written(): array
     {
         return $this->written;
+    }
+
+    /**
+     * Every write ('write ' and the data) and TLS upgrade ('enableCrypto'), in order.
+     *
+     * @return list<string>
+     */
+    public function events(): array
+    {
+        return $this->events;
     }
 
     public function cryptoWasEnabled(): bool

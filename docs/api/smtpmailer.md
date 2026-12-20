@@ -25,6 +25,10 @@ caller-supplied header value is not guaranteed to avoid a leading ".".
 Subjects and display names containing non-ASCII text are RFC 2047
 encoded-words (`=?UTF-8?B?...?=`) — as a single word, so this does not
 implement RFC 2047's 75-character-per-word splitting for very long values.
+The connection uses STARTTLS unless another {@see SmtpEncryption} is given;
+a server that does not accept STARTTLS fails the send instead of falling
+back to plaintext. Credentials are sent only over TLS, or in plaintext to a
+relay on the same machine (localhost, 127.0.0.1 or ::1).
 
 ## Methods
 
@@ -51,5 +55,6 @@ implement RFC 2047's 75-character-per-word splitting for very long values.
 | `$email` | `Spider\Mail\Email` |  |
 
 **Returns** `void`
+**Throws** `SmtpException` — When credentials would be sent without TLS to a host other than a loopback relay, the connection fails, or the server rejects a command.
 **Since** 1.0.0
 
