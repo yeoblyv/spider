@@ -140,6 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameters and request data.
 - `Spider\Http\Factory\UploadedFileFactory`, the PSR-17 uploaded file
   factory.
+- The contract test suite runs the php-http PSR-7 integration suite against
+  the message classes and factories.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
   `MigrationException` that preserves the failed migration and its original
   error.
