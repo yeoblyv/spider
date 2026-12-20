@@ -6,7 +6,9 @@ namespace Tests\Unit\Routing;
 
 use PHPUnit\Framework\TestCase;
 use Spider\Http\HttpMethod;
+use Spider\Http\Message\Response;
 use Spider\Http\Message\ServerRequest;
+use Spider\Http\Message\Stream;
 use Spider\Http\Message\Uri;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\HandlerType;
@@ -97,6 +99,49 @@ final class DispatcherTest extends TestCase
             $this->match($this->controllerRoute('/x', NonResponseController::class . '@show'), '/x'),
             new ServerRequest('GET', new Uri('/x')),
         );
+    }
+
+    public function test_callback_receives_the_request_and_independent_parameters(): void
+    {
+        $route = Route::callback(HttpMethod::GET, '/items/{id}', static fn (ServerRequest $request, array $params): Response =>
+            new Response(202, Stream::fromString($request->getMethod() . ':' . $params['id'])));
+        $dispatcher = new Dispatcher($this->views);
+
+        $first = $dispatcher->dispatch($this->match($route, '/items/1'), new ServerRequest('GET', new Uri('/items/1')));
+        $second = $dispatcher->dispatch($this->match($route, '/items/2'), new ServerRequest('GET', new Uri('/items/2')));
+
+        self::assertSame('GET:1', (string) $first->getBody());
+        self::assertSame('GET:2', (string) $second->getBody());
+    }
+
+    public function test_file_handler_receives_request_and_parameters_without_dispatcher_scope(): void
+    {
+        $file = $this->views . '/handler.php';
+        file_put_contents($file, '<?php echo $request->getMethod(), ":", $params["id"], ":", array_key_exists("this", get_defined_vars()) ? "bound" : "static";');
+        try {
+            $route = Route::file(HttpMethod::GET, '/files/{id}', $file);
+            $response = (new Dispatcher($this->views))->dispatch(
+                $this->match($route, '/files/7'),
+                new ServerRequest('GET', new Uri('/files/7')),
+            );
+
+            self::assertSame('GET:7:static', (string) $response->getBody());
+            self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function test_redirect_keeps_its_status_and_location(): void
+    {
+        $route = Route::redirect('/old', '/new', 307);
+        $response = (new Dispatcher($this->views))->dispatch(
+            $this->match($route, '/old'),
+            new ServerRequest('GET', new Uri('/old')),
+        );
+
+        self::assertSame(307, $response->getStatusCode());
+        self::assertSame('/new', $response->getHeaderLine('Location'));
     }
 
     private function controllerRoute(string $path, string $target): Route

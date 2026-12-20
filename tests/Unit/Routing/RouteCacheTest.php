@@ -44,8 +44,12 @@ final class RouteCacheTest extends TestCase
 
         self::assertTrue($this->routeCache->has());
         $loaded = $this->routeCache->load();
+        $snapshot = $this->cache->get('spider.routes.compiled.v3');
 
         self::assertCount(2, $loaded->all());
+        self::assertIsArray($snapshot);
+        self::assertSame(['GET', 'POST'], $snapshot[1]['methods']);
+        self::assertSame('file', $snapshot[1]['handlerType']);
     }
 
     public function test_loaded_routes_match_the_same_way_the_originals_did(): void
@@ -199,9 +203,13 @@ final class RouteCacheTest extends TestCase
     /** @return iterable<string, array{mixed}> */
     public static function invalidSnapshots(): iterable
     {
+        $valid = self::routeSpec() + ['middleware' => []];
         yield 'non-list' => [self::routeSpec()];
         yield 'missing middleware field' => [[self::routeSpec()]];
         yield 'invalid middleware id' => [[self::routeSpec() + ['middleware' => [123]]]];
+        yield 'unknown method' => [[['methods' => ['TRACE']] + $valid]];
+        yield 'empty method list' => [[['methods' => []] + $valid]];
+        yield 'unknown handler type' => [[['handlerType' => 'unknown'] + $valid]];
     }
 
     public function test_failed_snapshot_write_is_reported(): void

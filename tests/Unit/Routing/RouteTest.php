@@ -194,6 +194,11 @@ final class RouteTest extends TestCase
         new Route([], '/', HandlerType::Callback);
     }
 
+    public function test_redirect_handles_every_method_case(): void
+    {
+        self::assertSame(HttpMethod::cases(), Route::redirect('/old', '/new')->getMethods());
+    }
+
     private static function route(string $pattern): Route
     {
         return Route::callback(HttpMethod::GET, $pattern, fn () => null);
