@@ -19,6 +19,8 @@ use Spider\Markdown\MarkdownParser;
  * through verbatim, an intentional security deviation from the spec (see
  * {@see \Spider\Markdown\Inline\InlineParser}'s docblock).
  * {@see MarkdownRawHtmlSecurityTest} covers that behavior directly instead.
+ *
+ * Fixture source, author and license (CC BY-SA 4.0): tests/Fixtures/Markdown/README.md.
  */
 final class CommonMarkSpecTest extends TestCase
 {

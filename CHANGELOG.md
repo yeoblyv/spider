@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MigrationException` that preserves the failed migration and its original
   error.
 
+### Removed
+- Unused Montserrat font files from the web root (`Public/static/`).
+
 ### Fixed
 - Migrations now apply all pending versions in one MySQL run, record a version
   only after its `up()` method succeeds, preserve the original failure, and
