@@ -19,7 +19,7 @@ use Tests\Fixtures\Http\Session\SpySessionHandler;
 
 /**
  * The CSRF token lives in the session the application configured. When the
- * CSRF middleware is the first thing to touch the session, it must still go
+ * token is the first thing to touch the session, the session must still go
  * through the configured handler, not PHP's default file storage.
  */
 final class CsrfSessionHandlerTest extends TestCase
@@ -33,8 +33,10 @@ final class CsrfSessionHandlerTest extends TestCase
         $handler = new SpySessionHandler();
         $tokens = new CsrfTokenManager(new NativeSession($handler));
 
-        (new CsrfMiddleware($tokens))->process(
-            new ServerRequest('GET', new Uri('http://example.com/')),
+        // A form renders the token, then posts it back.
+        $token = $tokens->token();
+        $response = (new CsrfMiddleware($tokens))->process(
+            (new ServerRequest('POST', new Uri('http://example.com/')))->withParsedBody(['_csrf' => $token]),
             new class () implements RequestHandlerInterface {
                 public function handle(ServerRequestInterface $request): ResponseInterface
                 {
@@ -46,6 +48,7 @@ final class CsrfSessionHandlerTest extends TestCase
 
         $files = glob($savePath . DIRECTORY_SEPARATOR . '*') ?: [];
         @rmdir($savePath);
+        self::assertSame(204, $response->getStatusCode());
         self::assertContains('read', $handler->calls);
         self::assertContains('write', $handler->calls);
         self::assertSame([], $files);

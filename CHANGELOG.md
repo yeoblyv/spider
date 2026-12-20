@@ -182,6 +182,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `StreamFactory::createStreamFromFile()` throws `RuntimeException` for an
   empty file name and `InvalidArgumentException` for an invalid mode, as
   PSR-17 requires.
+- Web requests that render no form no longer start a PHP session.
+  `CsrfMiddleware` created the CSRF token on every request, so static
+  files, error pages and HEAD requests got a session cookie, a session
+  file and the session's no-cache headers next to their own caching
+  headers. The token is now created when a form renders it, and a missing
+  or empty submitted token is refused without reading the session.
 - A placeholder constraint ends at the brace that closes the placeholder,
   so `{year:\d{4}}` works. Constraints may also contain `#`, which broke the
   compiled regex, and groups, which shifted the values of later parameters:
