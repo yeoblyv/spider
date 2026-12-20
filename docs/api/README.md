@@ -422,7 +422,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Security\Csrf
 
-- [Spider\Security\Csrf\TokenManager](./tokenmanager.md)
+- [Spider\Security\Csrf\CsrfTokenManager](./csrftokenmanager.md)
 
 ## Spider\Security\Password
 

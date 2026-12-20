@@ -9,6 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Spider\Mvc\ControllerInterface;
 use Spider\Mvc\View;
 use Spider\Security\Csp\Nonce;
+use Spider\Security\Csrf\CsrfTokenManager;
 
 /**
  * Invokes the handler bound to a matched route.
@@ -35,8 +36,12 @@ class Dispatcher implements DispatcherInterface
      *
      * @since 1.0.0
      */
-    public function __construct(string $viewsPath, ?callable $controllerFactory = null, ?Nonce $nonce = null)
-    {
+    public function __construct(
+        string $viewsPath,
+        ?callable $controllerFactory = null,
+        ?Nonce $nonce = null,
+        private readonly ?CsrfTokenManager $csrf = null,
+    ) {
         if ($viewsPath === '') {
             throw new \InvalidArgumentException('Dispatcher requires a views directory.');
         }
@@ -75,7 +80,7 @@ class Dispatcher implements DispatcherInterface
 
         // Only framework controllers receive the request/view context.
         if ($controller instanceof ControllerInterface) {
-            $controller->__init($request, new View($this->viewsPath, $this->nonce), $route->getParams());
+            $controller->__init($request, new View($this->viewsPath, $this->nonce, $this->csrf), $route->getParams());
         }
         if (!method_exists($controller, $method)) {
             throw new \RuntimeException("Controller method not found: {$class}::{$method}()");

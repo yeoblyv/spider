@@ -20,6 +20,7 @@ Four layers, each with one job: `Crypto`/`KeyRing` turn raw key material into ro
 
 - [Overview](#overview)
 - [Guards: three ways to establish identity](#guards-three-ways-to-establish-identity)
+- [Sessions and CSRF](#sessions-and-csrf)
 - [TokenService and refresh rotation](#tokenservice-and-refresh-rotation)
 - [Crypto and key rotation](#crypto-and-key-rotation)
 - [Gate and PolicyInterface](#gate-and-policyinterface)
@@ -85,6 +86,16 @@ Security failures are answered by status, never by a 500 and never with their me
 | `ValidationException` | 422 | 422 problem+json with field errors |
 
 These are expected outcomes: they are logged at warning with the exception class only and never sent to the error reporter.
+
+## Sessions and CSRF
+
+`NativeSession` is the only code that touches PHP's native session (`session_*()` and `$_SESSION`); everything else, `SessionGuard` and the CSRF token included, goes through `SessionInterface`. That way a configured handler, such as `RedisSessionHandler`, and one cookie policy always apply:
+
+- the cookie is `HttpOnly`, `SameSite=Lax` and scoped to `/`, and `Secure` when the request is HTTPS. The skeleton takes the scheme from the request as resolved through `TRUSTED_PROXIES`, so HTTPS terminated by a load balancer still gets a secure cookie;
+- sessions start in strict mode with cookies only, so an id the server never issued (a planted one, for session fixation) is replaced instead of adopted. `RedisSessionHandler` implements `validateId()` for this, and `updateTimestamp()` to keep unchanged sessions alive;
+- a session started elsewhere makes `NativeSession::start()` throw, instead of silently running with another cookie policy.
+
+`CsrfTokenManager` keeps the per-session CSRF token in the session. `CsrfMiddleware` primes it on every request and checks it, from the `_csrf` form field or the `X-CSRF-Token` header, on POST, PUT, PATCH and DELETE; an empty or missing token never validates. Give `SessionGuard` the same manager and it rotates the token together with the session id on login and logout, so a token captured before a privilege change is useless after it.
 
 ## TokenService and refresh rotation
 

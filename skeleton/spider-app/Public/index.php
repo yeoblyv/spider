@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Spider\Config\EnvLoader;
 use Spider\Config\RuntimeEnvironment;
@@ -37,6 +38,7 @@ use Spider\Path\PathProvider;
 use Spider\Routing\Dispatcher;
 use Spider\Routing\Router;
 use Spider\Security\Csp\Nonce;
+use Spider\Security\Csrf\CsrfTokenManager;
 
 // Fail closed until the environment is known: no error display, and
 // anything thrown outside the middleware pipeline (a configuration error
@@ -55,6 +57,8 @@ try {
 
     try {
         $request = (new ServerRequestFactory($runtime->trustedProxies()))->fromGlobals();
+        // Services such as the session read the resolved request (its scheme) from here.
+        $di->set(ServerRequestInterface::class, fn () => $request);
     } catch (BadRequestHttpException $e) {
         // Raised before any middleware runs, so the pipeline's error handlers
         // cannot answer it. Only the fixed message is logged, never request data.
@@ -112,7 +116,7 @@ try {
             $di->get(SecurityHeadersMiddleware::class),
             new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),
             new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class), $di->get(ErrorReporterInterface::class), $runtime->debug()),
-            new CsrfMiddleware(),
+            new CsrfMiddleware($di->get(CsrfTokenManager::class)),
             new StaticMiddleware($di->get(StaticFileServer::class), $di->get(PathProvider::class)),
             new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
         ];
