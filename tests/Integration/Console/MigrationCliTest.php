@@ -66,6 +66,8 @@ final class MigrationCliTest extends TestCase
             '2026_08_02_000000_create_queue_jobs_table',
             '2026_08_02_000001_create_queue_dead_letters_table',
             '2026_08_02_000002_create_consent_log_table',
+            // The sample application's own migration, applied last.
+            '2026_12_20_000000_create_articles_table',
         ];
 
         [$exit, $stdout, $stderr] = $this->runCommand(['migrate'], $environment);
@@ -89,12 +91,12 @@ final class MigrationCliTest extends TestCase
 
         [$exit, $stdout, $stderr] = $this->runCommand(['migrate:rollback'], $environment);
         self::assertSame(0, $exit);
-        self::assertStringContainsString('Rolled back: 2026_08_02_000002_create_consent_log_table', $stdout);
+        self::assertStringContainsString('Rolled back: 2026_12_20_000000_create_articles_table', $stdout);
         self::assertSame('', $stderr);
 
         [$exit, $stdout, $stderr] = $this->runCommand(['migrate'], $environment);
         self::assertSame(0, $exit);
-        self::assertStringContainsString('Applied: 2026_08_02_000002_create_consent_log_table', $stdout);
+        self::assertStringContainsString('Applied: 2026_12_20_000000_create_articles_table', $stdout);
         self::assertSame('', $stderr);
     }
 
@@ -123,7 +125,9 @@ final class MigrationCliTest extends TestCase
     public function test_commands_fail_cleanly_when_mysql_is_unreachable(): void
     {
         $seeders = $this->app . '/Private/App/Database/Seeders';
-        mkdir($seeders, 0755, true);
+        if (!is_dir($seeders)) {
+            mkdir($seeders, 0755, true);
+        }
         file_put_contents($seeders . '/001_probe.php', <<<'PHP'
 <?php
 return new class () implements \Spider\Database\Seeding\SeederInterface {

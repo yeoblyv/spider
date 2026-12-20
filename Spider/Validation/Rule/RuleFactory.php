@@ -7,7 +7,13 @@ namespace Spider\Validation\Rule;
 /** Parses one rule token (e.g. "min:3", "in:draft,published") from a schema's pipe-delimited rule string into a {@see RuleInterface}. */
 final class RuleFactory
 {
-    public static function make(string $ruleSpec): RuleInterface
+    /**
+     * @param string $ruleSpec       One rule token, such as "max:120".
+     * @param bool   $numericContext The field is declared integer or numeric, so min and max compare values.
+     *
+     * @throws \InvalidArgumentException When the rule name is unknown.
+     */
+    public static function make(string $ruleSpec, bool $numericContext = false): RuleInterface
     {
         $name = $ruleSpec;
         $paramString = null;
@@ -25,8 +31,8 @@ final class RuleFactory
             'bool', 'boolean' => new BooleanRule(),
             'array' => new ArrayRule(),
             'email' => new EmailRule(),
-            'min' => new MinRule((float)($params[0] ?? 0)),
-            'max' => new MaxRule((float)($params[0] ?? 0)),
+            'min' => new MinRule((float)($params[0] ?? 0), $numericContext),
+            'max' => new MaxRule((float)($params[0] ?? 0), $numericContext),
             'in' => new InRule($params),
             'regex' => new RegexRule($paramString ?? ''),
             default => throw new \InvalidArgumentException("Unknown validation rule: \"{$name}\"."),

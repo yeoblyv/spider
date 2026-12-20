@@ -12,8 +12,14 @@ php -S localhost:8000 -t Public Public/index.php
 ```
 
 `create-project` copies `.env.example` to `.env` and fills `APP_KEY` with a
-fresh random key. Set your database credentials in `.env` before using
-database-backed features.
+fresh random key. The welcome page, the sign-in form and `/api/v1/health`
+work without a database. For the sample search page, set your database
+credentials in `.env`, create the database, then run:
+
+```bash
+php bin/spider migrate
+php bin/spider db:seed
+```
 
 ## Layout
 
