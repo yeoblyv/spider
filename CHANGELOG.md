@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- A queued job whose class no longer exists or whose payload is corrupt moves to
+  the dead-letter store (database queue) or a `queue:<name>:undecodable` list
+  (Redis queue) instead of crashing or vanishing, and `queue:work` keeps running
+  when reserving a job fails.
 - Storage paths are treated as file paths, not URLs: `LocalFilesystem` no longer
   maps 'Invoice #12.pdf' and 'Invoice #13.pdf' to the same file, and names with
   non-ASCII characters can be written.

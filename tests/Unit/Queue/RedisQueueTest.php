@@ -157,4 +157,30 @@ final class RedisQueueTest extends TestCase
 
         self::assertNull($queue->pop());
     }
+
+    /** A serialized job whose class no longer exists, with the length prefix fixed. */
+    private static function renamedJobPayload(): string
+    {
+        $payload = serialize(new SpyJob('renamed'));
+        $old = 'O:' . strlen(SpyJob::class) . ':"' . SpyJob::class . '"';
+        $new = 'O:' . strlen('App\\Jobs\\RemovedJob') . ':"App\\Jobs\\RemovedJob"';
+
+        return str_replace($old, $new, $payload);
+    }
+
+    public function test_undecodable_payloads_are_kept_aside_and_the_next_job_is_delivered(): void
+    {
+        $this->redis->rpush('queue:default', self::renamedJobPayload());
+        $this->redis->rpush('queue:default', 'not a serialized envelope');
+        $queue = $this->queue();
+        $queue->push(new SpyJob('valid'));
+
+        $popped = $queue->pop();
+
+        self::assertNotNull($popped);
+        self::assertInstanceOf(SpyJob::class, $popped->job);
+        self::assertSame('valid', $popped->job->label);
+        self::assertSame(self::renamedJobPayload(), $this->redis->lpop('queue:default:undecodable'));
+        self::assertSame('not a serialized envelope', $this->redis->lpop('queue:default:undecodable'));
+    }
 }

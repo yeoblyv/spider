@@ -20,6 +20,7 @@ drivers"), using Redis's own data structures rather than SQL:
 - `queue:{name}:processing`  HASH   in-flight reservations, id => serialized QueueEnvelope
 - `queue:{name}:reserved`    ZSET   in-flight reservations, id => reservation-expiry unix timestamp
 - `queue:{name}:dead`        LIST   exhausted-retry jobs, serialized DeadLetterEntry
+- `queue:{name}:undecodable` LIST   raw payloads that could not be decoded (renamed job class, corrupt data)
 As with {@see DatabaseQueue}, moving due/expired entries between these
 structures is a best-effort sweep done from pop() rather than a single
 atomic operation — Redis has no cross-key transaction that conditionally
