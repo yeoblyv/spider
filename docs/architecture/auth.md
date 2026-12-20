@@ -164,6 +164,28 @@ $gate->authorize($currentUser, 'edit', $post); // throws AuthorizationException 
 
 `PolicyInterface::allows()` takes either a resource *instance* — an object-level check verifying ownership/permission against that specific row (closes BOLA/IDOR: the id being checked comes from the loaded resource, never a client-supplied parameter) — or a *class-string* for a function-level check with no instance yet, e.g. "can this identity create a `Post` at all" (closes BFLA). `OwnerPolicy` grants an action only to a resource's own owner, read from the instance itself; `RolePolicy` is the RBAC baseline. ABAC needs no dedicated class — `PolicyInterface` is already general enough for an application's own attribute logic in a custom implementation.
 
+### Guests
+
+A guest, a caller that is not authenticated, is a `null` identity. The Gate passes it to the registered policy like any other caller, so a resource that guests may read is still decided by its policy, in the one place every check goes through. An unregistered resource stays denied, and the shipped `OwnerPolicy` and `RolePolicy` deny `null` for every action.
+
+```php
+final class ArticlePolicy implements PolicyInterface
+{
+    public function allows(?Identity $who, string $action, object|string $resource): bool
+    {
+        if ($action === 'view') {
+            return $resource instanceof Article && $resource->isPublished();
+        }
+
+        // Every other action needs a signed-in author.
+        return $who !== null && $resource instanceof Article && $resource->authorId() === $who->id();
+    }
+}
+
+$gate->register(Article::class, new ArticlePolicy());
+$gate->allows($guard->user(), 'view', $article); // user() is null for a guest
+```
+
 ## API
 
 - [`GuardInterface`](../api/guardinterface.md)

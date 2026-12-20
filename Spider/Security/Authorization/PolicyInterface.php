@@ -17,8 +17,12 @@ use Spider\Security\Auth\Identity;
  * explicitly recognize — {@see Gate} already denies unregistered resource
  * types, but a policy covering only some actions of its resource type must
  * keep that same deny-by-default posture for the rest.
+ *
+ * $who is null for a guest: a caller that is not authenticated. A policy
+ * decides for guests explicitly, for example to allow reading a public
+ * resource; a policy that does not expect guests returns false for null.
  */
 interface PolicyInterface
 {
-    public function allows(Identity $who, string $action, object|string $resource): bool;
+    public function allows(?Identity $who, string $action, object|string $resource): bool;
 }

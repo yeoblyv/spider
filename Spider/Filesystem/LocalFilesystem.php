@@ -28,7 +28,12 @@ final class LocalFilesystem implements FilesystemInterface
     ) {
     }
 
-    public function write(string $path, string $contents): void
+    /**
+     * Local storage keeps only the bytes: $options is accepted for the
+     * interface and not stored, since the web server decides the type of a
+     * file it serves.
+     */
+    public function write(string $path, string $contents, ?WriteOptions $options = null): void
     {
         $resolved = $this->resolve($path);
 

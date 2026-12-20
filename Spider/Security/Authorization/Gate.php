@@ -13,6 +13,10 @@ use Spider\Security\Auth\Identity;
  * (docs/auth-toolkit-spec.md §6: "complete mediation" — every access
  * decision, web or API, flows through here). A resource type with no
  * registered policy is denied, not merely unchecked.
+ *
+ * A null identity is a guest. The Gate passes guests to the registered
+ * policy like anyone else, so a policy can allow public reads; it does not
+ * decide for them itself.
  */
 final class Gate
 {
@@ -33,20 +37,20 @@ final class Gate
         $this->policies[$resourceClass] = $policy;
     }
 
-    public function allows(Identity $who, string $action, object|string $resource): bool
+    public function allows(?Identity $who, string $action, object|string $resource): bool
     {
         $policy = $this->policies[$this->resourceClass($resource)] ?? null;
 
         return $policy !== null && $policy->allows($who, $action, $resource);
     }
 
-    public function denies(Identity $who, string $action, object|string $resource): bool
+    public function denies(?Identity $who, string $action, object|string $resource): bool
     {
         return !$this->allows($who, $action, $resource);
     }
 
-    /** @throws AuthorizationException When $who is not permitted $action on $resource. */
-    public function authorize(Identity $who, string $action, object|string $resource): void
+    /** @throws AuthorizationException When $who, or a guest for null, is not permitted $action on $resource. */
+    public function authorize(?Identity $who, string $action, object|string $resource): void
     {
         if (!$this->allows($who, $action, $resource)) {
             $this->audit->log('authz.denied', $who, $this->resourceClass($resource), ['action' => $action]);
