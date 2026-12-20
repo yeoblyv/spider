@@ -227,6 +227,18 @@ vendor/bin/phpunit --exclude-testsuite security && vendor/bin/phpunit --testsuit
 The suite drops every table in that schema, so never point it at a database
 that holds data you need.
 
+### Concurrency of security counters
+
+`tests/Integration/Concurrency/SecurityCounterConcurrencyTest.php` starts 40
+separate PHP processes (`tests/Fixtures/Concurrency/counter_worker.php`) that
+hit the database rate limiter, the login throttle store and refresh-token
+rotation at the same moment. It asserts that a limit of 10 allows exactly 10
+of 200 hits, that every parallel failed login is counted, and that a refresh
+token rotates once. It runs only against MySQL, so it executes in the MySQL CI
+jobs and locally with the `SPIDER_TEST_MYSQL_*` variables above, and is skipped
+elsewhere. Single-connection interleavings of the same races run on SQLite in
+`tests/Security/ConcurrentCounterTest.php`.
+
 ## 9. Procedure & workflow
 
 - **Behaviour change ⇒ tests.** No feature or fix merges without accompanying tests.
