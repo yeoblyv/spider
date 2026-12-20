@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MigrationException` that preserves the failed migration and its original
   error.
 
+### Removed
+- Unused Montserrat font files from the web root (`Public/static/`).
+
 ### Fixed
 - Database-backed rate limiting and login throttling count parallel requests
   exactly and no longer fail for a new client's parallel first requests. A
