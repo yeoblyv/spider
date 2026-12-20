@@ -31,24 +31,25 @@ final class TokenService implements TokenServiceInterface
 
     public function issue(Identity $who, array $scopes = [], int $ttl = 3600, TokenKind $kind = TokenKind::Access): IssuedToken
     {
-        $id = $this->newId();
-        $plaintext = $this->newPlaintext();
-        $expiresAt = $this->clock->now()->modify("+{$ttl} seconds");
+        $issued = $this->store((string)$who->id(), null, $kind, array_values($scopes), $ttl);
+        $this->auditIssued($who, $issued);
+
+        return $issued;
+    }
+
+    public function issuePair(Identity $who, array $scopes = [], int $accessTtl = 900, int $refreshTtl = 1209600): TokenPair
+    {
+        $subjectId = (string)$who->id();
         $scopes = array_values($scopes);
 
-        $this->repository->insert(new TokenRecord(
-            id: $id,
-            hash: $this->crypto->hmac($plaintext),
-            subjectId: (string)$who->id(),
-            family: $id,
-            kind: $kind,
-            scopes: $scopes,
-            expiresAt: $expiresAt,
-        ));
+        // The refresh token starts the family; the access token joins it, so
+        // revoking the family on refresh-token reuse reaches both.
+        $refresh = $this->store($subjectId, null, TokenKind::Refresh, $scopes, $refreshTtl);
+        $access = $this->store($subjectId, $refresh->family, TokenKind::Access, $scopes, $accessTtl);
+        $this->auditIssued($who, $refresh);
+        $this->auditIssued($who, $access);
 
-        $this->audit->log('token.issued', $who, "token:{$id}", ['kind' => $kind->value, 'scopes' => $scopes, 'family' => $id]);
-
-        return new IssuedToken($id, $plaintext, $id, $kind, $scopes, $expiresAt);
+        return new TokenPair($access, $refresh);
     }
 
     public function resolve(#[\SensitiveParameter] string $plaintext): ?TokenClaims
@@ -73,7 +74,7 @@ final class TokenService implements TokenServiceInterface
         $this->audit->log('token.family_revoked', null, "token-family:{$family}");
     }
 
-    public function rotate(#[\SensitiveParameter] string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
+    public function rotate(#[\SensitiveParameter] string $plaintextRefreshToken, int $accessTtl = 900, int $refreshTtl = 1209600): TokenPair
     {
         $record = $this->findByPlaintext($plaintextRefreshToken);
         if ($record === null) {
@@ -91,28 +92,24 @@ final class TokenService implements TokenServiceInterface
 
         // Consuming the presented token is the atomic step: of two parallel
         // rotations of one token, only one revokes it. The other is handled
-        // exactly like a replay.
+        // exactly like a replay and revokes the family. The replacements are
+        // stored first, so by the time any replay revokes the family the
+        // winner's new tokens already exist and are revoked with it, instead
+        // of outliving the detected reuse.
+        $refresh = $this->store($record->subjectId, $record->family, TokenKind::Refresh, $record->scopes, $refreshTtl);
+        $access = $this->store($record->subjectId, $record->family, TokenKind::Access, $record->scopes, $accessTtl);
         if (!$this->repository->revokeIfActive($record->id)) {
             $this->failOnReuse($record);
         }
 
-        $id = $this->newId();
-        $plaintext = $this->newPlaintext();
-        $expiresAt = $this->clock->now()->modify("+{$ttl} seconds");
+        $this->audit->log('token.rotated', null, "token:{$refresh->id}", [
+            'replaces' => $record->id,
+            'access_id' => $access->id,
+            'subject_id' => $record->subjectId,
+            'family' => $record->family,
+        ]);
 
-        $this->repository->insert(new TokenRecord(
-            id: $id,
-            hash: $this->crypto->hmac($plaintext),
-            subjectId: $record->subjectId,
-            family: $record->family,
-            kind: TokenKind::Refresh,
-            scopes: $record->scopes,
-            expiresAt: $expiresAt,
-        ));
-
-        $this->audit->log('token.rotated', null, "token:{$id}", ['replaces' => $record->id, 'subject_id' => $record->subjectId, 'family' => $record->family]);
-
-        return new IssuedToken($id, $plaintext, $record->family, TokenKind::Refresh, $record->scopes, $expiresAt);
+        return new TokenPair($access, $refresh);
     }
 
     public function revokeAllFor(Identity $who): int
@@ -160,6 +157,37 @@ final class TokenService implements TokenServiceInterface
         );
 
         throw new TokenReuseException("Refresh token reuse detected for family \"{$record->family}\".");
+    }
+
+    /**
+     * Persists a new token and returns it with its plaintext. A null $family
+     * starts a new family named after the token itself.
+     *
+     * @param list<string> $scopes
+     */
+    private function store(string $subjectId, ?string $family, TokenKind $kind, array $scopes, int $ttl): IssuedToken
+    {
+        $id = $this->newId();
+        $family ??= $id;
+        $plaintext = $this->newPlaintext();
+        $expiresAt = $this->clock->now()->modify("+{$ttl} seconds");
+
+        $this->repository->insert(new TokenRecord(
+            id: $id,
+            hash: $this->crypto->hmac($plaintext),
+            subjectId: $subjectId,
+            family: $family,
+            kind: $kind,
+            scopes: $scopes,
+            expiresAt: $expiresAt,
+        ));
+
+        return new IssuedToken($id, $plaintext, $family, $kind, $scopes, $expiresAt);
+    }
+
+    private function auditIssued(Identity $who, IssuedToken $issued): void
+    {
+        $this->audit->log('token.issued', $who, "token:{$issued->id}", ['kind' => $issued->kind->value, 'scopes' => $issued->scopes, 'family' => $issued->family]);
     }
 
     private function newId(): string

@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**289 symbols documented.**
+**290 symbols documented.**
 
 Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
 
@@ -456,6 +456,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Security\Token\TokenClaims](./tokenclaims.md)
 - [Spider\Security\Token\TokenException](./tokenexception.md)
 - [Spider\Security\Token\TokenKind](./tokenkind.md)
+- [Spider\Security\Token\TokenPair](./tokenpair.md)
 - [Spider\Security\Token\TokenRecord](./tokenrecord.md)
 - [Spider\Security\Token\TokenRepositoryInterface](./tokenrepositoryinterface.md)
 - [Spider\Security\Token\TokenReuseException](./tokenreuseexception.md)

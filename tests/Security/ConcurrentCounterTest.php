@@ -139,7 +139,36 @@ final class ConcurrentCounterTest extends TestCase
         }
 
         self::assertTrue($db->fired());
-        self::assertLessThanOrEqual(1, $this->liveTokens($issued->family));
+        self::assertSame(0, $this->liveTokens($issued->family), 'The losing rotation revokes the family, the winner\'s new pair included.');
+    }
+
+    public function test_a_replay_during_a_rotation_revokes_the_pair_that_rotation_issues(): void
+    {
+        $crypto = new Crypto(new KeyRing([1 => str_repeat('k', 32)], 1));
+        $other = new TokenService(new DatabaseTokenRepository($this->db, $this->clock), $crypto, $this->clock);
+        $login = $other->issuePair(new TestIdentity('42'));
+        $replays = 0;
+        $replay = static function () use ($other, $login, &$replays): void {
+            try {
+                $other->rotate($login->refresh->plaintext);
+            } catch (TokenReuseException) {
+                $replays++;
+            }
+        };
+
+        // The other request presents the same refresh token while this
+        // rotation is about to store its new pair.
+        $db = new InterleavingDatabase($this->db, '/^INSERT/i', $replay);
+        $service = new TokenService(new DatabaseTokenRepository($db, $this->clock), $crypto, $this->clock);
+        try {
+            $service->rotate($login->refresh->plaintext);
+        } catch (TokenReuseException) {
+            $replays++;
+        }
+
+        self::assertTrue($db->fired());
+        self::assertSame(1, $replays, 'Exactly one of the two presentations is detected as reuse.');
+        self::assertSame(0, $this->liveTokens($login->family()), 'No token of the family survives the detected reuse.');
     }
 
     private function storedHits(string $key): int

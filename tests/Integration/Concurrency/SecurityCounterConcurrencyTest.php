@@ -110,7 +110,8 @@ final class SecurityCounterConcurrencyTest extends TestCase
         self::assertSame(1, array_sum(array_column($results, 'ok')));
         self::assertCount(self::PROCESSES - 1, $errors);
         self::assertSame([TokenReuseException::class], array_values(array_unique($errors)));
-        self::assertLessThanOrEqual(1, $this->scalar('SELECT COUNT(*) FROM `tokens` WHERE `family` = ? AND `revoked_at` IS NULL', [$issued->family]));
+        // The replays revoke the family after the winner stored its new pair.
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM `tokens` WHERE `family` = ? AND `revoked_at` IS NULL', [$issued->family]));
     }
 
     /**

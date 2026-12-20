@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `TokenServiceInterface::rotate()` returns a `TokenPair`, a
+  new access token and a new refresh token in the presented token's family
+  with its scopes, instead of a single `IssuedToken`. It takes
+  `$accessTtl` (default 900 seconds) and `$refreshTtl` (default 1209600
+  seconds, 14 days) in place of `$ttl`, which set the refresh-token
+  lifetime and defaulted to an hour. Callers read `->access` and
+  `->refresh`; custom implementations of the interface must change the
+  signature and add `issuePair()`.
 - **Breaking:** `CronExpression::parse()` accepts only standard five-field
   cron syntax and throws `InvalidArgumentException` naming the field for
   anything else; `ScheduledCommand::cron()` checks the expression, so a bad
@@ -159,6 +167,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `TokenServiceInterface::issuePair()` issues an access token and a refresh
+  token in one new family, returned as a `TokenPair`, for logins that hand
+  out refresh tokens. `issue()` still issues a standalone token in a family
+  of its own.
 - `docs/architecture/stability.md` lists the known limitations of the
   experimental Redis, tracing and metrics, MFA and passkey, and compliance
   modules, so adopters can judge whether to use them in 1.0.
@@ -386,6 +398,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Refresh-token reuse detection also revokes the access tokens of the
+  family: the access token issued with the refresh token at login and the
+  ones issued by its rotations stop authenticating, so a stolen refresh
+  token can no longer leave valid access tokens behind. A rotation stores
+  its new pair before it consumes the presented token, so a replay detected
+  while that rotation runs revokes the new pair as well.
 - An incoming `X-Request-Id` or `traceparent` is kept only when the
   request came through a proxy listed in `TRUSTED_PROXIES`; otherwise a
   fresh value is generated. A client could choose the request id written
