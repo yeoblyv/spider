@@ -7,6 +7,12 @@
          failOnRisky="true"
          failOnDeprecation="true"
          cacheDirectory=".phpunit.cache">
+    <php>
+        <!-- The Markdown denial-of-service tests parse 256 KiB inputs in the
+             test process, on top of what the rest of a full run holds. Their
+             128 MB bound is checked separately, in a child process. -->
+        <ini name="memory_limit" value="512M"/>
+    </php>
     <testsuites>
         <testsuite name="unit">
             <directory>tests/Unit</directory>
