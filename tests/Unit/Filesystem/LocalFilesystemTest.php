@@ -161,4 +161,15 @@ final class LocalFilesystemTest extends TestCase
         self::assertSame('p', $fs->read('photos/summer + winter 2026.jpg'));
         self::assertSame('u', $fs->read('docs/отчёт.txt'));
     }
+
+    public function test_a_write_with_options_stores_the_same_bytes(): void
+    {
+        $fs = new LocalFilesystem($this->rootDir);
+
+        $fs->write('with.bin', "\x00\x01bytes", new \Spider\Filesystem\WriteOptions('image/png', 'max-age=60'));
+        $fs->write('without.bin', "\x00\x01bytes");
+
+        self::assertSame($fs->read('without.bin'), $fs->read('with.bin'));
+        self::assertSame(['with.bin', 'without.bin'], array_values(array_diff(scandir($this->rootDir) ?: [], ['.', '..'])));
+    }
 }

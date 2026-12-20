@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   public reads; unregistered resources stay denied, and `OwnerPolicy` and
   `RolePolicy` deny guests for every action. A denied guest is audited
   with no actor.
+- **Breaking:** `FilesystemInterface::write()` takes an optional third
+  argument, `WriteOptions`, with a content type and a Cache-Control value.
+  Every implementation must add the parameter. `LocalFilesystem` accepts
+  it and stores only the bytes; `S3Filesystem` sends both with the upload.
 - The skeleton loads plugins at boot: every plugin registers before the
   application binds its own services, so an application binding replaces a
   plugin binding for the same id, and every plugin boots after them. The
@@ -198,6 +202,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- S3 uploads send a Content-Type (`application/octet-stream` unless
+  `WriteOptions` names one) and always a Content-Length, and both are
+  signed. Uploads used to go out as `application/x-www-form-urlencoded`
+  with a PHP notice, and an empty file was refused with HTTP 411.
 - `UploadedFile::getStream()` and `moveTo()` throw a `RuntimeException` for a
   failed upload and for a file without a temporary path, instead of a
   `ValueError` from `fopen('')`; a stream-backed upload with an error can no

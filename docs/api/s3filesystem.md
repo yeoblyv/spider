@@ -38,12 +38,15 @@ implemented.
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `write(string $path, string $contents): void` {#s3filesystem-write}
+### `write(string $path, string $contents, ?Spider\Filesystem\WriteOptions $options): void` {#s3filesystem-write}
+
+Uploads with a Content-Type (application/octet-stream unless $options names one), an explicit Content-Length, also for an empty body, and the Cache-Control from $options. All three are part of the signature.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$path` | `string` |  |
 | `$contents` | `string` |  |
+| `$options` | `?Spider\Filesystem\WriteOptions` |  |
 
 **Returns** `void`
 **Since** 1.0.0

@@ -8,6 +8,7 @@ use Psr\Clock\ClockInterface;
 use Spider\Filesystem\FilesystemInterface;
 use Spider\Filesystem\Http\HttpClientInterface;
 use Spider\Filesystem\Http\HttpResponse;
+use Spider\Filesystem\WriteOptions;
 
 /**
  * An S3-compatible {@see FilesystemInterface} (roadmap §5's "local + S3-compatible"),
@@ -32,9 +33,22 @@ final class S3Filesystem implements FilesystemInterface
     ) {
     }
 
-    public function write(string $path, string $contents): void
+    /**
+     * Uploads with a Content-Type (application/octet-stream unless $options
+     * names one), an explicit Content-Length, also for an empty body, and the
+     * Cache-Control from $options. All three are part of the signature.
+     */
+    public function write(string $path, string $contents, ?WriteOptions $options = null): void
     {
-        $response = $this->send('PUT', $path, $contents);
+        $headers = [
+            'content-length' => (string)strlen($contents),
+            'content-type' => $options === null ? 'application/octet-stream' : ($options->contentType ?? 'application/octet-stream'),
+        ];
+        if ($options !== null && $options->cacheControl !== null) {
+            $headers['cache-control'] = $options->cacheControl;
+        }
+
+        $response = $this->send('PUT', $path, $contents, $headers);
         $this->assertSuccess($response, "write \"{$path}\"");
     }
 
@@ -85,7 +99,8 @@ final class S3Filesystem implements FilesystemInterface
         return rtrim($this->endpoint, '/') . '/' . $this->bucket . '/' . ltrim($path, '/');
     }
 
-    private function send(string $method, string $path, string $body): HttpResponse
+    /** @param array<string, string> $headers Lower-case headers to sign and send with the request. */
+    private function send(string $method, string $path, string $body, array $headers = []): HttpResponse
     {
         $key = ltrim($path, '/');
         $encodedKey = implode('/', array_map(rawurlencode(...), explode('/', $key)));
@@ -95,9 +110,10 @@ final class S3Filesystem implements FilesystemInterface
         $scheme = $parsedEndpoint['scheme'] ?? 'https';
         $host = ($parsedEndpoint['host'] ?? '') . (isset($parsedEndpoint['port']) ? ':' . $parsedEndpoint['port'] : '');
 
-        $headers = $this->signer->sign($method, $host, $canonicalUri, '', [], $body, $this->clock->now());
+        // Every header sent is signed, so what S3 verifies is what it receives.
+        $signed = $this->signer->sign($method, $host, $canonicalUri, '', $headers, $body, $this->clock->now());
 
-        return $this->http->request($method, "{$scheme}://{$host}{$canonicalUri}", $headers, $body);
+        return $this->http->request($method, "{$scheme}://{$host}{$canonicalUri}", $signed, $body);
     }
 
     private function assertSuccess(HttpResponse $response, string $action): void
