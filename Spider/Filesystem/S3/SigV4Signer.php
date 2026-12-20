@@ -15,6 +15,7 @@ final class SigV4Signer
 {
     public function __construct(
         private readonly string $accessKeyId,
+        #[\SensitiveParameter]
         private readonly string $secretAccessKey,
         private readonly string $region,
         private readonly string $service = 's3',

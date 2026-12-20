@@ -71,6 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A template, server handler file, frame header or footer, or error template
   that throws no longer leaves partial output in the response or an output
   buffer open.
+- `Spider\Log\FileLogger` keeps the class, code, message, location and trace of
+  an exception passed in the log context (a `Throwable` or the array Spider's
+  error handlers pass), including previous exceptions. An entry that cannot
+  be written goes to PHP's error log instead of being dropped, and an
+  unknown minimum level is rejected; levels are case-insensitive and accept
+  `warn`, `err`, `crit` and `emerg`.
 - A queued job whose class no longer exists or whose payload is corrupt moves to
   the dead-letter store (database queue) or a `queue:<name>:undecodable` list
   (Redis queue) instead of crashing or vanishing, and `queue:work` keeps running
@@ -123,6 +129,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Log files no longer leak or forge data. The MySQL connection logs the number
+  of bound values instead of the values, and replaces the values a driver
+  error echoes with `'?'`. `FileLogger` redacts context keys that look
+  secret, escapes line breaks so logged input cannot start an entry of its
+  own, and creates files `0660` and directories `0770`. Parameters that carry
+  passwords, tokens and keys are marked `#[\SensitiveParameter]`.
 - Refresh tokens no longer authenticate requests: `BearerGuard` and
   `ApiKeyGuard` accept only access tokens unless configured otherwise. Failed
   authentication, rejected tokens and authorization denials now answer 401 or

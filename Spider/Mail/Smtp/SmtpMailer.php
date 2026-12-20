@@ -33,6 +33,7 @@ final class SmtpMailer implements MailerInterface
         private readonly SmtpEncryption $encryption = SmtpEncryption::None,
         private readonly string $heloDomain = 'localhost',
         private readonly ?string $username = null,
+        #[\SensitiveParameter]
         private readonly ?string $password = null,
         private readonly float $timeoutSeconds = 10.0,
     ) {

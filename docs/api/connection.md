@@ -42,6 +42,8 @@ the caller or an error page.
 
 ### `query(string $sql, array $params): PDOStatement` {#connection-query}
 
+Logs the statement text and the number of bound values, never the values themselves; a driver error is logged with the values it echoes replaced by '?'.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$sql` | `string` |  |

@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**271 symbols documented.**
+**272 symbols documented.**
 
 ## Spider\Cache
 
@@ -131,6 +131,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Database\MySQL
 
 - [Spider\Database\MySQL\Connection](./connection.md)
+- [Spider\Database\MySQL\ErrorMessageRedactor](./errormessageredactor.md)
 
 ## Spider\Database\Seeding
 
