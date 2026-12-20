@@ -235,6 +235,9 @@ start the server writes a self-signed `ca.pem` into its data directory:
 export SPIDER_TEST_MYSQL_SSL_CA=/tmp/spider-mysql/ca.pem SPIDER_TEST_MYSQL_SOCKET=/tmp/spider-mysql.sock
 ```
 
+CI sets both in the MySQL 8.0 and 8.4 jobs: it copies `ca.pem` out of the
+service container and shares the server's socket directory with the runner.
+
 ### Concurrency of security counters
 
 `tests/Integration/Concurrency/SecurityCounterConcurrencyTest.php` starts 40
