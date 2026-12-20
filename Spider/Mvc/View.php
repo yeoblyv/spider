@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Spider\Mvc;
 
 use Spider\Security\Csp\Nonce;
-use Spider\Security\Csrf\TokenManager;
+use Spider\Security\Csrf\CsrfTokenManager;
 
 /**
  * Renders PHP templates with HTML-escaped data.
@@ -33,7 +33,8 @@ final class View
     private string $baseDir;
     private Nonce $nonce;
 
-    public function __construct(string $baseDir, Nonce $nonce)
+    /** @param CsrfTokenManager|null $csrf Backs `$csrf_field()`; without it that helper throws. */
+    public function __construct(string $baseDir, Nonce $nonce, private readonly ?CsrfTokenManager $csrf = null)
     {
         $this->baseDir = rtrim($baseDir, '/\\');
         $this->nonce = $nonce;
@@ -67,10 +68,13 @@ final class View
 
             return self::stringValue($data[$name], $name);
         };
-        $vars['csrf_field'] = static function (): string {
-            $token = TokenManager::getToken();
+        $csrf = $this->csrf;
+        $vars['csrf_field'] = static function () use ($csrf): string {
+            if ($csrf === null) {
+                throw new \LogicException('$csrf_field() needs a View built with a CsrfTokenManager.');
+            }
 
-            return '<input type="hidden" name="_csrf" value="' . self::escapeString($token) . '">';
+            return '<input type="hidden" name="_csrf" value="' . self::escapeString($csrf->token()) . '">';
         };
         // Matches the value SecurityHeadersMiddleware put in the CSP header,
         // because both resolve the same request-scoped Nonce instance.

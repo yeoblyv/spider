@@ -12,30 +12,60 @@ namespace Spider\Http\Session;
  * (closes the same class of issue as audit finding F-07).
  *
  * $handler, when given, replaces PHP's default file-based session storage
- * with a shared store (e.g. {@see \Spider\Session\RedisSessionHandler}) — the
+ * with a shared store (e.g. {@see \Spider\Http\Session\RedisSessionHandler}) — the
  * "session" entry in roadmap §5's swappable-backend requirement, since the
  * default file handler only works on a single server without a shared
  * filesystem.
+ *
+ * One cookie policy: HttpOnly, SameSite (Lax by default), path `/`, and
+ * Secure when the request is HTTPS. Sessions start in strict mode with
+ * cookies only, so a session id the server never issued is replaced
+ * instead of adopted.
  */
 final class NativeSession implements SessionInterface
 {
-    public function __construct(private readonly ?\SessionHandlerInterface $handler = null)
-    {
+    private bool $started = false;
+
+    /**
+     * @param \SessionHandlerInterface|null $handler Storage; PHP's file storage when null.
+     * @param bool|null $secure Secure cookie flag; when null, taken from the HTTPS server parameter.
+     *                          Pass the resolved request scheme behind a TLS-terminating proxy.
+     * @param string $sameSite The cookie's SameSite attribute.
+     * @param string|null $name The session cookie name; PHP's default when null.
+     */
+    public function __construct(
+        private readonly ?\SessionHandlerInterface $handler = null,
+        private readonly ?bool $secure = null,
+        private readonly string $sameSite = 'Lax',
+        private readonly ?string $name = null,
+    ) {
     }
 
+    /** @throws \LogicException When a session was started without this object. */
     public function start(): void
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_set_cookie_params([
-                'httponly' => true,
-                'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-                'samesite' => 'Lax',
-            ]);
-            if ($this->handler !== null) {
-                session_set_save_handler($this->handler, true);
-            }
-            session_start();
+        if ($this->started && session_status() === PHP_SESSION_ACTIVE) {
+            return;
         }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            throw new \LogicException('A PHP session was started outside NativeSession.');
+        }
+
+        $https = $_SERVER['HTTPS'] ?? '';
+        session_set_cookie_params([
+            'httponly' => true,
+            'secure' => $this->secure ?? (is_string($https) && $https !== '' && strtolower($https) !== 'off'),
+            'samesite' => $this->sameSite,
+            'path' => '/',
+        ]);
+        if ($this->handler !== null) {
+            session_set_save_handler($this->handler, true);
+        }
+        if ($this->name !== null) {
+            session_name($this->name);
+        }
+        session_start(['use_strict_mode' => 1, 'use_only_cookies' => 1]);
+        $this->started = true;
     }
 
     public function get(string $key, mixed $default = null): mixed
@@ -73,5 +103,6 @@ final class NativeSession implements SessionInterface
         $this->start();
         $_SESSION = [];
         session_destroy();
+        $this->started = false;
     }
 }

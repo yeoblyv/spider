@@ -20,10 +20,11 @@ The token is read from the `_csrf` parsed-body field or the
 
 ## Methods
 
-### `__construct(array $except): mixed` {#csrfmiddleware-__construct}
+### `__construct(Spider\Security\Csrf\CsrfTokenManager $tokens, array $except): mixed` {#csrfmiddleware-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
+| `$tokens` | `Spider\Security\Csrf\CsrfTokenManager` |  |
 | `$except` | `array` | Prefix masks to exempt, e.g. '/api/public*'. |
 
 **Returns** `mixed`

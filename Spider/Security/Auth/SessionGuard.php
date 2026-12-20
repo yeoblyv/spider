@@ -9,6 +9,7 @@ use Spider\Http\Session\SessionInterface;
 use Spider\Security\Audit\AuditLoggerInterface;
 use Spider\Security\Audit\NullAuditLogger;
 use Spider\Security\Auth\Throttle\Throttler;
+use Spider\Security\Csrf\CsrfTokenManager;
 use Spider\Security\Password\PasswordHasherInterface;
 
 /**
@@ -42,6 +43,7 @@ final class SessionGuard implements GuardInterface
         private readonly int $idleTimeoutSeconds = 1800,
         private readonly int $absoluteTimeoutSeconds = 43200,
         ?AuditLoggerInterface $audit = null,
+        private readonly ?CsrfTokenManager $csrf = null,
     ) {
         $this->audit = $audit ?? new NullAuditLogger();
         $this->dummyHash = $this->passwords->hash(bin2hex(random_bytes(32)));
@@ -78,6 +80,7 @@ final class SessionGuard implements GuardInterface
 
         $this->session->start();
         $this->session->regenerate();
+        $this->csrf?->rotate();
         $now = $this->clock->now()->getTimestamp();
         $this->session->set(self::KEY_USER_ID, $credential->identity->id());
         $this->session->set(self::KEY_STARTED_AT, $now);
@@ -132,5 +135,6 @@ final class SessionGuard implements GuardInterface
         $this->session->remove(self::KEY_STARTED_AT);
         $this->session->remove(self::KEY_LAST_ACTIVITY_AT);
         $this->session->regenerate();
+        $this->csrf?->rotate();
     }
 }

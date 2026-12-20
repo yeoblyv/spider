@@ -12,7 +12,7 @@ use Spider\Redis\RedisClientInterface;
  * per-server file handler so sessions survive load-balanced requests across
  * multiple web servers (roadmap §5's swappable session backend).
  */
-final class RedisSessionHandler implements \SessionHandlerInterface
+final class RedisSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface
 {
     public function __construct(
         private readonly RedisClientInterface $redis,
@@ -54,6 +54,20 @@ final class RedisSessionHandler implements \SessionHandlerInterface
     public function gc(int $max_lifetime): int
     {
         return 0;
+    }
+
+    /** Strict session mode asks this before using an id: only ids with stored data are accepted. */
+    public function validateId(string $id): bool
+    {
+        return $this->redis->exists($this->prefixed($id));
+    }
+
+    /** Called instead of write() when the data did not change: keeps the session alive. */
+    public function updateTimestamp(string $id, string $data): bool
+    {
+        $this->redis->expire($this->prefixed($id), $this->ttlSeconds);
+
+        return true;
     }
 
     private function prefixed(string $id): string

@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Spider\Security\Auth\AuthenticationException;
 use Spider\Security\Auth\SessionGuard;
 use Spider\Security\Auth\Throttle\Throttler;
+use Spider\Security\Csrf\CsrfTokenManager;
 use Spider\Security\Password\Argon2PasswordHasher;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Http\Session\InMemorySession;
@@ -255,5 +256,28 @@ final class SessionGuardTest extends TestCase
         self::assertSame('auth.login.failed', $last['action']);
         self::assertNull($last['actor']);
         self::assertSame('throttled', $last['context']['reason']);
+    }
+
+    public function test_the_csrf_token_rotates_on_login_and_logout(): void
+    {
+        $csrf = new CsrfTokenManager($this->session);
+        $clock = new FixedClock($this->now);
+        $guard = new SessionGuard(
+            $this->session,
+            $this->credentials,
+            $this->passwords,
+            new Throttler($this->throttleStore, $clock),
+            $clock,
+            '203.0.113.1',
+            csrf: $csrf,
+        );
+        $beforeLogin = $csrf->token();
+
+        $guard->attempt('alice@example.com', 'correct-password');
+        $afterLogin = $csrf->token();
+        $guard->logout();
+
+        self::assertNotSame($beforeLogin, $afterLogin);
+        self::assertNotSame($afterLogin, $csrf->token());
     }
 }

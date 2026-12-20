@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `Spider\Security\Csrf\TokenManager` is removed. CSRF tokens
+  come from the new `CsrfTokenManager`, which stores them through
+  `SessionInterface`; `CsrfMiddleware` takes it as its first argument, and
+  `View` and `Dispatcher` take it as an optional last argument for
+  `$csrf_field()`. `NativeSession` takes the secure flag, SameSite value and
+  cookie name, and is now the only code that touches PHP's native session.
+  `SessionGuard` takes an optional `CsrfTokenManager`.
 - `Psr3AuditLogger` records a missing actor as `null` instead of `system`,
   writes context objects as their class name only, and timestamps entries in
   UTC from the clock. The throttle lockout alert is titled `Login throttle
@@ -170,6 +177,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Sessions start in strict mode with cookies only, so planted session ids are
+  replaced instead of adopted (`RedisSessionHandler` implements `validateId()`
+  and `updateTimestamp()` for this). The CSRF token rotates with the session
+  id on login and logout, an empty CSRF token never validates, and the CSRF
+  token is always stored through the configured session handler. The
+  skeleton's session cookie is Secure whenever the request is HTTPS,
+  including behind a trusted proxy.
 - `X-Forwarded-For` and `X-Forwarded-Proto` are ignored unless the direct peer
   is listed in `TRUSTED_PROXIES`; until now any client could make a request
   look like HTTPS. Deployments behind a TLS-terminating proxy see `http` until

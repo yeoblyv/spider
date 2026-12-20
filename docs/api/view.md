@@ -28,12 +28,13 @@ template that throws leaves no partial output and no open output buffer.
 
 ## Methods
 
-### `__construct(string $baseDir, Spider\Security\Csp\Nonce $nonce): mixed` {#view-__construct}
+### `__construct(string $baseDir, Spider\Security\Csp\Nonce $nonce, ?Spider\Security\Csrf\CsrfTokenManager $csrf): mixed` {#view-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$baseDir` | `string` |  |
 | `$nonce` | `Spider\Security\Csp\Nonce` |  |
+| `$csrf` | `?Spider\Security\Csrf\CsrfTokenManager` | Backs `$csrf_field()`; without it that helper throws. |
 
 **Returns** `mixed`
 **Since** 1.0.0
