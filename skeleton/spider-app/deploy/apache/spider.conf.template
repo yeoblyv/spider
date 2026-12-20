@@ -14,6 +14,8 @@
 
     <Directory "{{PROJECT_ROOT}}/Public">
         AllowOverride All
+        # Forward Authorization to CGI and PHP-FPM (Apache 2.4.13+).
+        CGIPassAuth On
         Require all granted
     </Directory>
 

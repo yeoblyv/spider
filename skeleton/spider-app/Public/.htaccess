@@ -2,6 +2,10 @@
 RewriteEngine On
 RewriteBase /
 
+# PHP-FPM and CGI handlers do not receive Authorization by default.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # 1) Deny access to dotfiles (.env, .git, .htaccess, ...)
 RewriteRule "(^|/)\." - [F]
 

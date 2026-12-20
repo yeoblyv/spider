@@ -52,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Forward the Authorization header through the Apache rewrite rules and
+  virtual-host template when using PHP-FPM or CGI.
 - The Redis throttle store counts every parallel failed login, and a Redis rate
   limit counter can no longer be left without an expiry.
 - Database-backed rate limiting and login throttling count parallel requests
