@@ -30,6 +30,9 @@ use Spider\Security\Csp\Nonce;
  * positioned after it — was unreachable and never ran at all. Fixed by
  * placing SecurityHeadersMiddleware and FrameMiddleware above ErrorMiddleware
  * and routing.
+ *
+ * The skeleton's real web middleware array is exercised end to end in
+ * tests/Functional/WebPipelineTest.php.
  */
 final class MiddlewarePipelineTest extends TestCase
 {

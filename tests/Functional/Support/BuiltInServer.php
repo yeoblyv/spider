@@ -14,12 +14,16 @@ final class BuiltInServer
     /** @var resource|null */
     private $process;
     private string $logFile;
+    private string $sessionDirectory;
     private int $port = 0;
 
-    /** @param array<string, string> $env Environment overrides for the server process. */
+    /** @param array<string, string> $env Overrides on top of {@see SkeletonApp::environment()}. */
     public function __construct(private readonly string $root, private readonly array $env = [])
     {
         $this->logFile = (string) tempnam(sys_get_temp_dir(), 'spider-php-s-');
+        // Every web request starts a session; its files go here, not into the shared temp directory.
+        $this->sessionDirectory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'spider-sessions-' . bin2hex(random_bytes(6));
+        mkdir($this->sessionDirectory);
     }
 
     public function start(): void
@@ -27,19 +31,12 @@ final class BuiltInServer
         $lastError = '';
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $this->port = self::freePort();
-            $env = array_merge(getenv(), [
-                'APP_ENV' => 'prod',
-                'APP_DEBUG' => 'false',
-                // An obviously fake key, built at runtime so no key literal is committed.
-                'APP_KEY' => base64_encode(str_repeat('k', 32)),
-                'LOG_LEVEL' => 'warning',
-                'DB_HOST' => '127.0.0.1',
-                'DB_PORT' => (string) self::freePort(),
-                'DB_PASS' => '',
-            ], $this->env);
-            $command = [PHP_BINARY, '-S', '127.0.0.1:' . $this->port, '-t', 'Public', 'Public/index.php'];
+            $command = [
+                PHP_BINARY, '-d', 'session.save_path=' . $this->sessionDirectory,
+                '-S', '127.0.0.1:' . $this->port, '-t', 'Public', 'Public/index.php',
+            ];
             $descriptors = [0 => ['pipe', 'r'], 1 => ['file', $this->logFile, 'a'], 2 => ['file', $this->logFile, 'a']];
-            $process = proc_open($command, $descriptors, $pipes, $this->root, $env);
+            $process = proc_open($command, $descriptors, $pipes, $this->root, SkeletonApp::environment($this->env));
             if (!is_resource($process)) {
                 throw new \RuntimeException('Could not start the built-in server.');
             }
@@ -69,6 +66,10 @@ final class BuiltInServer
     {
         $this->stop();
         @unlink($this->logFile);
+        foreach (glob($this->sessionDirectory . DIRECTORY_SEPARATOR . 'sess_*') ?: [] as $file) {
+            @unlink($file);
+        }
+        @rmdir($this->sessionDirectory);
     }
 
     public function port(): int
@@ -133,7 +134,8 @@ final class BuiltInServer
         return false;
     }
 
-    private static function freePort(): int
+    /** A TCP port on 127.0.0.1 that nothing listened on a moment ago. */
+    public static function freePort(): int
     {
         $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
         if ($server === false) {
