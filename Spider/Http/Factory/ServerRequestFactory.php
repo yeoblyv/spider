@@ -15,6 +15,7 @@ use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\UploadedFile;
 use Spider\Http\Message\Uri;
 use Spider\Http\TrustedProxies;
+use Spider\Http\TrustedUpstream;
 
 /**
  * Builds a {@see ServerRequest} either explicitly or from PHP's superglobals.
@@ -117,6 +118,7 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
 
         $request = $request
             ->withAttribute(ClientIp::ATTRIBUTE, $this->clientIp($server))
+            ->withAttribute(TrustedUpstream::ATTRIBUTE, $this->fromTrustedProxy($server))
             ->withCookieParams($cookies)
             ->withQueryParams($query)
             ->withUploadedFiles($uploadedFiles);

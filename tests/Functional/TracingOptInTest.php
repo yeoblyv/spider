@@ -57,6 +57,9 @@ final class TracingOptInTest extends FunctionalTestCase
             'APP_ENV' => 'dev',
             'APP_DEBUG' => 'false',
             'LOG_LEVEL' => 'debug',
+            // The request ID locates this request's log lines, so the
+            // built-in server's peer (127.0.0.1) must be allowed to set it.
+            'TRUSTED_PROXIES' => '127.0.0.1',
         ]);
         $server->start();
         try {

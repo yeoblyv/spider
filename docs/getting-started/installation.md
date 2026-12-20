@@ -226,6 +226,12 @@ plain HTTP, so without `TRUSTED_PROXIES` every request looks like it comes from
 the proxy, over `http`. Set `TRUSTED_PROXIES` to the proxy addresses to restore
 the real client address and scheme.
 
+`TRUSTED_PROXIES` also decides whose `X-Request-Id` and `traceparent` the
+application keeps. From a trusted proxy they are kept, so logs and traces line
+up across services; from anyone else they are replaced with fresh values. A
+service that calls the application directly and should keep its request id
+needs its address in `TRUSTED_PROXIES` too.
+
 With nginx in front of PHP-FPM you can instead let nginx resolve the client
 address itself and pass it on as `REMOTE_ADDR`; then `TRUSTED_PROXIES` stays
 empty:

@@ -361,6 +361,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- An incoming `X-Request-Id` or `traceparent` is kept only when the
+  request came through a proxy listed in `TRUSTED_PROXIES`; otherwise a
+  fresh value is generated. A client could choose the request id written
+  to the logs and join an arbitrary trace. Deployments whose load balancer
+  sets these headers must list it in `TRUSTED_PROXIES` to keep them. The
+  new `Spider\Http\TrustedUpstream` tells whether a request came
+  through a trusted proxy.
 - STARTTLS refuses to start when the SMTP server sent more data after its
   STARTTLS reply. Those bytes arrive in plaintext before the handshake, and
   read afterwards they would pass for replies over TLS, so a man in the
