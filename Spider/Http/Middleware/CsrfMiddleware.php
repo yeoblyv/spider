@@ -18,6 +18,11 @@ use Spider\Security\Csrf\CsrfTokenManager;
  * The token is read from the `_csrf` parsed-body field or the
  * `X-CSRF-Token` header. Paths matching an `$except` prefix mask (e.g.
  * '/api/public*') are skipped.
+ *
+ * The middleware never creates a token: a form creates it when it renders
+ * one (see {@see CsrfTokenManager::token()}). A request that renders no form
+ * and sends no token, such as a static file, a 404 or an API call, starts no
+ * session.
  */
 final class CsrfMiddleware implements MiddlewareInterface
 {
@@ -36,8 +41,6 @@ final class CsrfMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $method = strtoupper($request->getMethod());
-        // Prime the token so downstream templates can render it into forms.
-        $this->tokens->token();
 
         if (in_array($method, $this->protectedMethods, true)) {
             $path = $request->getUri()->getPath();

@@ -39,7 +39,7 @@ The current token, created on first use: 64 hex characters.
 
 ### `validate(?string $token): bool` {#csrftokenmanager-validate}
 
-Constant-time check of a submitted token; false when either side is missing or empty.
+Constant-time check of a submitted token; false when either side is missing or empty. A missing or empty submission is refused without reading the session, so it starts none.
 
 | Parameter | Type | Description |
 |---|---|---|

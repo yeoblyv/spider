@@ -7,6 +7,7 @@ namespace Tests\Unit\Security\Csrf;
 use PHPUnit\Framework\TestCase;
 use Spider\Security\Csrf\CsrfTokenManager;
 use Tests\Fixtures\Http\Session\InMemorySession;
+use Tests\Fixtures\Http\Session\UnusableSession;
 
 final class CsrfTokenManagerTest extends TestCase
 {
@@ -40,6 +41,14 @@ final class CsrfTokenManagerTest extends TestCase
         $fresh->token();
         self::assertFalse($fresh->validate(''));
         self::assertFalse($fresh->validate(null));
+    }
+
+    public function test_a_missing_or_empty_submission_is_refused_without_reading_the_session(): void
+    {
+        $tokens = new CsrfTokenManager(new UnusableSession());
+
+        self::assertFalse($tokens->validate(null));
+        self::assertFalse($tokens->validate(''));
     }
 
     public function test_rotate_replaces_the_token(): void

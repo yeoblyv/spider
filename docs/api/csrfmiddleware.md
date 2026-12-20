@@ -17,6 +17,10 @@ Validates a CSRF token on state-changing requests.
 The token is read from the `_csrf` parsed-body field or the
 `X-CSRF-Token` header. Paths matching an `$except` prefix mask (e.g.
 '/api/public*') are skipped.
+The middleware never creates a token: a form creates it when it renders
+one (see {@see CsrfTokenManager::token()}). A request that renders no form
+and sends no token, such as a static file, a 404 or an API call, starts no
+session.
 
 ## Methods
 
