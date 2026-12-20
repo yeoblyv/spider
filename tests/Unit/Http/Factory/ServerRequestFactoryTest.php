@@ -12,6 +12,7 @@ use Spider\Http\ClientIp;
 use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Factory\ServerRequestFactory;
 use Spider\Http\TrustedProxies;
+use Spider\Http\TrustedUpstream;
 
 final class ServerRequestFactoryTest extends TestCase
 {
@@ -67,6 +68,33 @@ final class ServerRequestFactoryTest extends TestCase
         self::assertSame('/api/x', $uri->getPath());
         self::assertSame('y=1', $uri->getQuery());
         self::assertSame('example.com', $uri->getHost());
+    }
+
+    public function test_an_absolute_form_target_wins_over_a_conflicting_host_field(): void
+    {
+        $request = $this->request(['REQUEST_URI' => 'http://example.com/api/x', 'HTTP_HOST' => 'evil.test', 'SERVER_PORT' => '8080']);
+
+        self::assertSame('example.com', $request->getUri()->getHost());
+        self::assertNull($request->getUri()->getPort(), 'An authority without a port uses the default, not SERVER_PORT.');
+        self::assertSame(['example.com'], $request->getHeader('Host'));
+        self::assertSame('Host', array_key_first($request->getHeaders()));
+    }
+
+    public function test_an_absolute_form_port_is_kept(): void
+    {
+        $request = $this->request(['REQUEST_URI' => 'http://example.com:8443/x', 'HTTP_HOST' => 'evil.test:9999']);
+
+        self::assertSame(8443, $request->getUri()->getPort());
+        self::assertSame('example.com:8443', $request->getHeaderLine('Host'));
+    }
+
+    public function test_an_origin_form_target_keeps_the_host_field_and_server_port(): void
+    {
+        $request = $this->request(['REQUEST_URI' => '/x', 'HTTP_HOST' => 'app.test', 'SERVER_PORT' => '8080']);
+
+        self::assertSame('app.test', $request->getUri()->getHost());
+        self::assertSame(8080, $request->getUri()->getPort());
+        self::assertSame('app.test', $request->getHeaderLine('Host'));
     }
 
     /** @return iterable<string, array{string}> */
@@ -397,6 +425,14 @@ final class ServerRequestFactoryTest extends TestCase
 
         self::assertSame('http', $request->getUri()->getScheme());
         self::assertSame('10.0.0.5', $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    public function test_a_request_from_a_trusted_proxy_is_marked_as_such(): void
+    {
+        self::assertTrue(TrustedUpstream::of($this->behind('10.0.0.0/8', ['REMOTE_ADDR' => '10.0.0.5'])));
+        self::assertFalse(TrustedUpstream::of($this->behind('10.0.0.0/8', ['REMOTE_ADDR' => '192.0.2.7'])));
+        self::assertFalse(TrustedUpstream::of($this->behind('', ['REMOTE_ADDR' => '10.0.0.5'])));
+        self::assertFalse(TrustedUpstream::of($this->behind('10.0.0.0/8', [])));
     }
 
     public function test_a_trusted_proxy_supplies_the_client_and_the_scheme(): void

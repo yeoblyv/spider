@@ -15,8 +15,10 @@ status: draft
 
 A correlation/request ID for tracing one request across logs, traces, and
 the security audit log (roadmap §6). Reuses an incoming X-Request-Id
-header when a trusted upstream (a load balancer, another service) already
-set one and it looks legitimate; otherwise generates a fresh one.
+header only when the request came through a trusted proxy
+({@see TrustedUpstream}, configured with TRUSTED_PROXIES) and the value
+looks legitimate; otherwise generates a fresh one, so a client cannot
+choose the id written to the logs.
 Attaches the ID to the request as an attribute so anything downstream —
 {@see RequestLogMiddleware}, a controller, the audit log — can include it
 in its own log context explicitly; this middleware does not mutate the

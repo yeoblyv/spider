@@ -177,6 +177,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Http\StaticFileServer](./staticfileserver.md)
 - [Spider\Http\StaticFileServerInterface](./staticfileserverinterface.md)
 - [Spider\Http\TrustedProxies](./trustedproxies.md)
+- [Spider\Http\TrustedUpstream](./trustedupstream.md)
 
 ## Spider\Http\Exception
 

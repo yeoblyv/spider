@@ -21,6 +21,10 @@ whether a token was missing, malformed, expired, or revoked
 (docs/security-and-api-spec.md §I.3's "MUST NOT reveal whether a token exists").
 With a {@see TokenGuardInterface}, the token's claims are attached too, as
 {@see self::CLAIMS_ATTRIBUTE}, for {@see RequireScopeMiddleware}.
+A response to an authenticated request carries `Cache-Control: no-store`
+unless the handler set its own Cache-Control, so neither a shared cache
+nor the client keeps data meant for one caller. Error responses already
+carry it through {@see \Spider\Http\ProblemDetails}.
 
 ## Methods
 
