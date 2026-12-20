@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**257 symbols documented.**
+**259 symbols documented.**
 
 ## Spider\Cache
 
@@ -258,8 +258,10 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Markdown
 
 - [Spider\Markdown\HtmlRenderer](./htmlrenderer.md)
+- [Spider\Markdown\MarkdownLimitException](./markdownlimitexception.md)
 - [Spider\Markdown\MarkdownParser](./markdownparser.md)
 - [Spider\Markdown\MarkdownParserInterface](./markdownparserinterface.md)
+- [Spider\Markdown\Utf8](./utf8.md)
 
 ## Spider\Markdown\Block
 
