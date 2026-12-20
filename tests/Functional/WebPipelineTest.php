@@ -97,6 +97,39 @@ final class WebPipelineTest extends FunctionalTestCase
         self::assertBaselineSecurityHeaders($response['headers']);
     }
 
+    /**
+     * A session is started only when a page renders a form, so static
+     * files, error pages and refused requests send no session cookie and no
+     * session cache headers.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function requestsWithoutAForm(): iterable
+    {
+        yield 'stylesheet' => ['GET /assets/css/app.css HTTP/1.0'];
+        yield 'unknown page' => ['GET /does-not-exist HTTP/1.0'];
+        yield 'HEAD of an unknown page' => ['HEAD /does-not-exist HTTP/1.0'];
+        yield 'POST without a token' => ['POST /search HTTP/1.0'];
+    }
+
+    #[DataProvider('requestsWithoutAForm')]
+    public function test_a_request_that_renders_no_form_starts_no_session(string $requestLine): void
+    {
+        $response = self::server()->rawRequest($requestLine);
+
+        self::assertArrayNotHasKey('set-cookie', $response['headers']);
+        self::assertArrayNotHasKey('pragma', $response['headers']);
+        self::assertArrayNotHasKey('expires', $response['headers']);
+    }
+
+    public function test_a_page_with_a_form_starts_the_session(): void
+    {
+        $response = self::server()->rawRequest('GET /login HTTP/1.0');
+
+        self::assertSame(200, $response['status']);
+        self::assertArrayHasKey('set-cookie', $response['headers']);
+    }
+
     public function test_a_database_failure_renders_the_generic_error_page(): void
     {
         $response = self::server()->rawRequest('GET /search?q=Spider HTTP/1.0');
