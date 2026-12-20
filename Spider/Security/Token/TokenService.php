@@ -74,22 +74,18 @@ final class TokenService implements TokenServiceInterface
             throw new \RuntimeException('Only refresh tokens can be rotated.');
         }
         if ($record->revokedAt !== null) {
-            // A single-use refresh token being presented a second time means
-            // a copy of it exists somewhere it shouldn't — fail closed for
-            // the whole family, not just this request.
-            $this->repository->revokeByFamily($record->family);
-            $this->alerts->alert(
-                "Refresh token reuse detected for family \"{$record->family}\"",
-                AlertSeverity::Critical,
-                ['subject_id' => $record->subjectId, 'family' => $record->family]
-            );
-            throw new TokenReuseException("Refresh token reuse detected for family \"{$record->family}\".");
+            $this->failOnReuse($record);
         }
         if ($record->expiresAt <= $this->clock->now()) {
             throw new \RuntimeException('Refresh token has expired.');
         }
 
-        $this->repository->revokeById($record->id);
+        // Consuming the presented token is the atomic step: of two parallel
+        // rotations of one token, only one revokes it. The other is handled
+        // exactly like a replay.
+        if (!$this->repository->revokeIfActive($record->id)) {
+            $this->failOnReuse($record);
+        }
 
         $id = $this->newId();
         $plaintext = $this->newPlaintext();
@@ -106,6 +102,25 @@ final class TokenService implements TokenServiceInterface
         ));
 
         return new IssuedToken($id, $plaintext, $record->family, TokenKind::Refresh, $record->scopes, $expiresAt);
+    }
+
+    /**
+     * A single-use refresh token presented a second time means a copy exists
+     * somewhere it should not, so the whole family is revoked, not just this
+     * request.
+     *
+     * @throws TokenReuseException Always.
+     */
+    private function failOnReuse(TokenRecord $record): never
+    {
+        $this->repository->revokeByFamily($record->family);
+        $this->alerts->alert(
+            "Refresh token reuse detected for family \"{$record->family}\"",
+            AlertSeverity::Critical,
+            ['subject_id' => $record->subjectId, 'family' => $record->family]
+        );
+
+        throw new TokenReuseException("Refresh token reuse detected for family \"{$record->family}\".");
     }
 
     private function newId(): string

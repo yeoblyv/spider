@@ -13,7 +13,12 @@ status: draft
 
 *Class* · `Spider\Security\Auth\Throttle\DatabaseThrottleStore`
 
-{@see ThrottleStoreInterface} backed by the query builder; see Migrations/ for the `login_throttle` table this expects.
+{@see ThrottleStoreInterface} backed by the database; see Migrations/ for the
+`login_throttle` table this expects.
+Attempt counts are exact under concurrent requests: the counter is changed
+by a single UPDATE in the database, never by writing back a value computed
+in PHP. increment() must not run inside a caller's transaction, because the
+row for a new key is created by an INSERT that has to commit on its own.
 
 ## Methods
 
@@ -44,6 +49,7 @@ status: draft
 | `$when` | `DateTimeImmutable` |  |
 
 **Returns** `Spider\Security\Auth\Throttle\ThrottleState`
+**Throws** `\RuntimeException` — When the attempt cannot be recorded.
 **Since** 1.0.0
 
 ### `clear(string $key): void` {#databasethrottlestore-clear}

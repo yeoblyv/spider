@@ -73,4 +73,18 @@ final class DatabaseThrottleStoreTest extends TestCase
         self::assertSame(1, $this->store->get('a')->attempts);
         self::assertSame(2, $this->store->get('b')->attempts);
     }
+
+    public function test_a_placeholder_row_left_by_an_interrupted_call_is_counted_correctly(): void
+    {
+        $this->db->query(
+            'INSERT INTO `login_throttle` (`throttle_key`, `attempts`, `last_attempt_at`) VALUES (?, ?, ?)',
+            ['k', 0, '2026-01-01 00:00:00'],
+        );
+        $when = new \DateTimeImmutable('2026-01-01T00:05:00+00:00');
+
+        $state = $this->store->increment('k', $when);
+
+        self::assertSame(1, $state->attempts);
+        self::assertSame(1, $this->store->get('k')?->attempts);
+    }
 }

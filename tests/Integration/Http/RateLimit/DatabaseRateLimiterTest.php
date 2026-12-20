@@ -83,4 +83,25 @@ final class DatabaseRateLimiterTest extends TestCase
         self::assertFalse($decision->allowed);
         self::assertSame(50, $decision->retryAfterSeconds);
     }
+
+    public function test_a_placeholder_row_left_by_an_interrupted_call_is_counted_correctly(): void
+    {
+        $this->db->query(
+            'INSERT INTO `rate_limits` (`limiter_key`, `hits`, `window_expires_at`) VALUES (?, ?, ?)',
+            ['k', 0, '2026-01-15 12:00:00'],
+        );
+
+        $decision = $this->limiter()->hit('k', limit: 5, windowSeconds: 60);
+
+        self::assertTrue($decision->allowed);
+        self::assertSame(4, $decision->remaining);
+        self::assertSame(60, $decision->retryAfterSeconds);
+    }
+
+    public function test_a_window_shorter_than_one_second_is_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->limiter()->hit('k', limit: 5, windowSeconds: 0);
+    }
 }

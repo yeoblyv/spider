@@ -6,6 +6,7 @@ namespace Spider\Security\Token;
 
 use Psr\Clock\ClockInterface;
 use Spider\Database\DatabaseInterface;
+use Spider\Database\Identifier;
 use Spider\Database\Query;
 
 /** {@see TokenRepositoryInterface} backed by the query builder; see Migrations/ for the `tokens` table this expects. */
@@ -45,6 +46,18 @@ final class DatabaseTokenRepository implements TokenRepositoryInterface
     public function revokeById(string $id): void
     {
         $this->query()->where('id', $id)->update(['revoked_at' => $this->format($this->clock->now())]);
+    }
+
+    public function revokeIfActive(string $id): bool
+    {
+        $sql = sprintf(
+            'UPDATE %1$s SET %2$s = ? WHERE %3$s = ? AND %2$s IS NULL',
+            Identifier::quote($this->table),
+            Identifier::quote('revoked_at'),
+            Identifier::quote('id'),
+        );
+
+        return $this->db->query($sql, [$this->format($this->clock->now()), $id])->rowCount() === 1;
     }
 
     public function revokeByFamily(string $family): void
