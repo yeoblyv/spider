@@ -18,6 +18,10 @@ A matched route's own middleware (see {@see \Spider\Routing\Route::middleware()}
 runs around the dispatch through a nested {@see MiddlewareQueue}. This
 middleware is terminal for the routing concern: on a match it returns the
 dispatched response directly rather than delegating to $handler.
+A HEAD request runs the HEAD route, or the GET route when there is none,
+and gets that route's status and headers with an empty body. An OPTIONS
+request on a routed path without an OPTIONS route gets 204 and an Allow
+header listing the path's methods.
 
 ## Methods
 
@@ -39,5 +43,7 @@ dispatched response directly rather than delegating to $handler.
 | `$handler` | `Psr\Http\Server\RequestHandlerInterface` |  |
 
 **Returns** `Psr\Http\Message\ResponseInterface`
+**Throws** `NotFoundHttpException` — When no route matches the path.
+**Throws** `MethodNotAllowedHttpException` — When routes match the path but none allows the method.
 **Since** 1.0.0
 

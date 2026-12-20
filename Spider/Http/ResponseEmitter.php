@@ -15,7 +15,16 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class ResponseEmitter
 {
-    public function emit(ResponseInterface $response): void
+    /**
+     * Sends the status line and headers, then the body unless $withBody is false.
+     *
+     * @param bool $withBody Pass false when answering a HEAD request: the
+     *                       response may still carry a body, such as an
+     *                       error page rendered for it.
+     *
+     * @since 1.0.0
+     */
+    public function emit(ResponseInterface $response, bool $withBody = true): void
     {
         if (!headers_sent()) {
             http_response_code($response->getStatusCode());
@@ -24,6 +33,10 @@ final class ResponseEmitter
                     header("{$name}: {$value}", false);
                 }
             }
+        }
+
+        if (!$withBody) {
+            return;
         }
 
         $body = $response->getBody();

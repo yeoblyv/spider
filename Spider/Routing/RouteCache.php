@@ -132,17 +132,9 @@ final class RouteCache
     /** @param string[] $methods */
     private function methodsBitmask(array $methods): int
     {
-        $map = [
-            'GET' => HttpMethod::GET,
-            'POST' => HttpMethod::POST,
-            'PUT' => HttpMethod::PUT,
-            'DELETE' => HttpMethod::DELETE,
-            'PATCH' => HttpMethod::PATCH,
-        ];
-
         $bitmask = 0;
         foreach ($methods as $method) {
-            $bitmask |= $map[$method] ?? 0;
+            $bitmask |= HttpMethod::fromName($method);
         }
 
         return $bitmask;

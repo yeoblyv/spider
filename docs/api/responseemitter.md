@@ -20,11 +20,14 @@ framework code calls header()/http_response_code()/echo.
 
 ## Methods
 
-### `emit(Psr\Http\Message\ResponseInterface $response): void` {#responseemitter-emit}
+### `emit(Psr\Http\Message\ResponseInterface $response, bool $withBody): void` {#responseemitter-emit}
+
+Sends the status line and headers, then the body unless $withBody is false.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$response` | `Psr\Http\Message\ResponseInterface` |  |
+| `$withBody` | `bool` | Pass false when answering a HEAD request: the response may still carry a body, such as an error page rendered for it. |
 
 **Returns** `void`
 **Since** 1.0.0

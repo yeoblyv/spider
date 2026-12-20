@@ -62,6 +62,21 @@ final class RouteCacheTest extends TestCase
         self::assertSame('App\\Controllers\\SearchController@index', $route->getTarget());
     }
 
+    public function test_head_and_options_flags_survive_a_round_trip(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add(Route::controller(HttpMethod::OPTIONS, '/feed', 'App\\Controllers\\FeedController', 'options'));
+        $routes->add(Route::controller(HttpMethod::HEAD, '/feed', 'App\\Controllers\\FeedController', 'head'));
+
+        $this->routeCache->store($routes);
+        [$options, $head] = $this->routeCache->load()->all();
+
+        self::assertSame(['OPTIONS'], $options->getHttpMethods());
+        self::assertTrue($options->matches('OPTIONS', '/feed'));
+        self::assertSame(['HEAD'], $head->getHttpMethods());
+        self::assertTrue($head->matches('HEAD', '/feed'));
+    }
+
     public function test_route_parameters_still_resolve_after_a_round_trip(): void
     {
         $routes = new RouteCollection();

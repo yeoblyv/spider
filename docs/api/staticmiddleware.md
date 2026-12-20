@@ -13,6 +13,10 @@ status: draft
 
 *Class* · `Spider\Http\Middleware\StaticMiddleware`
 
+Serves files from the public directory for GET and HEAD requests and passes
+everything else on. A HEAD response carries the GET headers, Content-Length
+included, with an empty body.
+
 ## Methods
 
 ### `__construct(Spider\Http\StaticFileServer $static, Spider\Path\PathProvider $paths): mixed` {#staticmiddleware-__construct}

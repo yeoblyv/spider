@@ -38,7 +38,7 @@ final class RouterTest extends TestCase
         $router = $this->routerFor(HttpMethod::GET | HttpMethod::POST, '/users');
 
         self::assertNull($router->match($method, '/users'));
-        self::assertSame(['GET', 'POST'], $router->getAllowedMethods('/users'));
+        self::assertSame(['GET', 'HEAD', 'OPTIONS', 'POST'], $router->getAllowedMethods('/users'));
     }
 
     /** @return iterable<string, array{0: string}> */
@@ -53,6 +53,62 @@ final class RouterTest extends TestCase
         $router = $this->routerFor(HttpMethod::GET, '/users');
 
         self::assertSame([], $router->getAllowedMethods('/unknown'));
+    }
+
+    public function test_head_falls_back_to_the_get_route(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add(new Route(HttpMethod::POST, '/users/{id}', HandlerType::CALLBACK, '', 0, fn () => null));
+        $get = new Route(HttpMethod::GET, '/users/{id}', HandlerType::CALLBACK, '', 0, fn () => null);
+        $routes->add($get);
+        $router = new Router($routes);
+
+        self::assertSame($get, $router->match('HEAD', '/users/7'));
+        self::assertSame(['id' => '7'], $get->getParams());
+    }
+
+    public function test_an_explicit_head_route_wins_over_the_get_fallback(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add(new Route(HttpMethod::GET, '/feed', HandlerType::CALLBACK, '', 0, fn () => null));
+        $head = new Route(HttpMethod::HEAD, '/feed', HandlerType::CALLBACK, '', 0, fn () => null);
+        $routes->add($head);
+        $router = new Router($routes);
+
+        self::assertSame($head, $router->match('HEAD', '/feed'));
+    }
+
+    public function test_head_does_not_fall_back_to_other_methods(): void
+    {
+        $router = $this->routerFor(HttpMethod::POST, '/users');
+
+        self::assertNull($router->match('HEAD', '/users'));
+    }
+
+    public function test_options_matches_only_an_explicit_options_route(): void
+    {
+        $router = $this->routerFor(HttpMethod::ANY, '/users');
+
+        self::assertNull($router->match('OPTIONS', '/users'));
+        self::assertNotNull($this->routerFor(HttpMethod::OPTIONS, '/users')->match('OPTIONS', '/users'));
+    }
+
+    public function test_allowed_methods_add_head_only_when_get_is_allowed(): void
+    {
+        $router = $this->routerFor(HttpMethod::POST, '/users');
+
+        self::assertSame(['OPTIONS', 'POST'], $router->getAllowedMethods('/users'));
+    }
+
+    public function test_allowed_methods_merge_every_route_on_the_path_without_duplicates(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add(new Route(HttpMethod::POST, '/users', HandlerType::CALLBACK, '', 0, fn () => null));
+        $routes->add(new Route(HttpMethod::GET | HttpMethod::HEAD | HttpMethod::OPTIONS, '/users', HandlerType::CALLBACK, '', 0, fn () => null));
+        $routes->add(new Route(HttpMethod::DELETE, '/other', HandlerType::CALLBACK, '', 0, fn () => null));
+        $router = new Router($routes);
+
+        self::assertSame(['GET', 'HEAD', 'OPTIONS', 'POST'], $router->getAllowedMethods('/users'));
     }
 
     private function routerFor(int $methods, string $path): Router

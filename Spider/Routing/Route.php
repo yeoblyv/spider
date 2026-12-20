@@ -106,17 +106,14 @@ class Route
         $this->regex = '#^' . $pattern . '$#u';
     }
 
+    /**
+     * Whether the route allows the upper-case method and its pattern matches
+     * the path; captures the path parameters on a match. HEAD matches only a
+     * route with the HEAD flag; {@see Router::match()} falls back to GET.
+     */
     public function matches(string $method, string $uri): bool
     {
-        $map = [
-            'GET'    => HttpMethod::GET,
-            'POST'   => HttpMethod::POST,
-            'PUT'    => HttpMethod::PUT,
-            'DELETE' => HttpMethod::DELETE,
-            'PATCH'  => HttpMethod::PATCH,
-        ];
-        $methodConst = $map[$method] ?? 0;
-        if (!($this->methods & $methodConst)) {
+        if (($this->methods & HttpMethod::fromName($method)) === 0) {
             return false;
         }
 
@@ -168,20 +165,7 @@ class Route
     /** @return string[] e.g. ['GET','POST'] */
     public function getHttpMethods(): array
     {
-        $map = [
-            'GET'    => HttpMethod::GET,
-            'POST'   => HttpMethod::POST,
-            'PUT'    => HttpMethod::PUT,
-            'DELETE' => HttpMethod::DELETE,
-            'PATCH'  => HttpMethod::PATCH,
-        ];
-        $out = [];
-        foreach ($map as $name => $bit) {
-            if (($this->methods & $bit) !== 0) {
-                $out[] = $name;
-            }
-        }
-        return $out;
+        return HttpMethod::names($this->methods);
     }
 
     /**

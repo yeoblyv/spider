@@ -107,6 +107,8 @@ Rebase the route onto a group prefix; called by {@see RouteCollection::group()} 
 
 ### `matches(string $method, string $uri): bool` {#route-matches}
 
+Whether the route allows the upper-case method and its pattern matches the path; captures the path parameters on a match. HEAD matches only a route with the HEAD flag; {@see Router::match()} falls back to GET.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
