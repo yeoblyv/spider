@@ -19,16 +19,18 @@ final class RedisRateLimiter implements RateLimiterInterface
     {
         $redisKey = $this->prefix . $key;
 
-        // INCR is atomic, so only the one call that takes the count to 1
-        // ever sets the window's expiry — no race between "is this a new
-        // window" and "start its TTL" the way a read-then-write sequence
-        // would risk under concurrent hits.
+        // INCR is atomic, so parallel hits are all counted. The expiry is set
+        // in a separate call; if an earlier call stopped between the two, the
+        // counter has no expiry (TTL -1) and would block the key forever, so
+        // any hit that finds no expiry sets it again.
         $count = $this->redis->incr($redisKey);
-        if ($count === 1) {
+        $ttl = $this->redis->ttl($redisKey);
+        if ($count === 1 || $ttl < 0) {
             $this->redis->expire($redisKey, $windowSeconds);
+            $ttl = $windowSeconds;
         }
 
-        $retryAfter = max(0, $this->redis->ttl($redisKey));
+        $retryAfter = max(0, $ttl);
 
         return new Decision($count <= $limit, max(0, $limit - $count), $retryAfter);
     }
