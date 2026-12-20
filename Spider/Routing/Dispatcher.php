@@ -13,8 +13,11 @@ use Spider\Security\Csp\Nonce;
 /**
  * Invokes the handler bound to a matched route.
  *
- * Controller targets use the "FQCN@method" form. A container is optional: a
- * controller factory and views path may be injected instead.
+ * Controller targets use the "FQCN@method" form. The application supplies the
+ * views directory; a controller factory may be injected to build controllers
+ * through a container.
+ *
+ * @since 1.0.0
  */
 class Dispatcher implements DispatcherInterface
 {
@@ -24,16 +27,33 @@ class Dispatcher implements DispatcherInterface
     private Nonce $nonce;
 
     /**
+     * @param string        $viewsPath         Base directory for view templates, supplied by the application.
      * @param callable|null $controllerFactory function(string $fqcn): object
-     * @param string|null   $viewsPath         Base directory for view templates.
+     * @param Nonce|null    $nonce             CSP nonce shared with the views; a fresh one when omitted.
+     *
+     * @throws \InvalidArgumentException When $viewsPath is empty.
+     *
+     * @since 1.0.0
      */
-    public function __construct($controllerFactory = null, ?string $viewsPath = null, ?Nonce $nonce = null)
+    public function __construct(string $viewsPath, ?callable $controllerFactory = null, ?Nonce $nonce = null)
     {
-        $this->controllerFactory = is_callable($controllerFactory) ? $controllerFactory : null;
-        $this->viewsPath = $viewsPath ?: dirname(__DIR__, 2) . '/Private/App/Views';
+        if ($viewsPath === '') {
+            throw new \InvalidArgumentException('Dispatcher requires a views directory.');
+        }
+
+        $this->viewsPath = $viewsPath;
+        $this->controllerFactory = $controllerFactory;
         $this->nonce = $nonce ?? new Nonce();
     }
 
+    /**
+     * Runs the route's handler and returns its response.
+     *
+     * @throws \RuntimeException When a controller target is malformed, its class or method does not exist,
+     *                           or the action does not return a response.
+     *
+     * @since 1.0.0
+     */
     public function dispatch(Route $route, ServerRequestInterface $request): ResponseInterface
     {
         if ($route->getHandlerType() !== HandlerType::CONTROLLER) {
