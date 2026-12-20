@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**267 symbols documented.**
+**271 symbols documented.**
 
 ## Spider\Cache
 
@@ -264,8 +264,10 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Markdown
 
 - [Spider\Markdown\HtmlRenderer](./htmlrenderer.md)
+- [Spider\Markdown\MarkdownLimitException](./markdownlimitexception.md)
 - [Spider\Markdown\MarkdownParser](./markdownparser.md)
 - [Spider\Markdown\MarkdownParserInterface](./markdownparserinterface.md)
+- [Spider\Markdown\Utf8](./utf8.md)
 
 ## Spider\Markdown\Block
 
@@ -326,11 +328,13 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Queue\DatabaseQueue](./databasequeue.md)
 - [Spider\Queue\DeadLetterEntry](./deadletterentry.md)
 - [Spider\Queue\JobInterface](./jobinterface.md)
+- [Spider\Queue\JobPayload](./jobpayload.md)
 - [Spider\Queue\QueuedJob](./queuedjob.md)
 - [Spider\Queue\QueueEnvelope](./queueenvelope.md)
 - [Spider\Queue\QueueInterface](./queueinterface.md)
 - [Spider\Queue\RedisQueue](./redisqueue.md)
 - [Spider\Queue\RetryPolicy](./retrypolicy.md)
+- [Spider\Queue\UndecodableJobException](./undecodablejobexception.md)
 
 ## Spider\Redis
 

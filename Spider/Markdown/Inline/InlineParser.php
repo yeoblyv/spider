@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spider\Markdown\Inline;
 
+use Spider\Markdown\Utf8;
+
 /**
  * Converts one leaf block's raw text into inline HTML, following CommonMark
  * §6: a single left-to-right scan builds a doubly-linked list of text/
@@ -36,8 +38,30 @@ final class InlineParser
     /** @var array<string, array{dest: string, title: ?string}> */
     private array $references;
 
-    /** @var array<int, array{prev: ?int, next: ?int, type: string, html?: string, char?: string, count?: int, canOpen?: bool, canClose?: bool, active?: bool}> */
-    private array $nodes = [];
+    private const TEXT = 0;
+    private const DELIM = 1;
+
+    /*
+     * The node list is kept as parallel arrays indexed by node id rather
+     * than one array per node: ids grow monotonically, so these stay packed
+     * lists of scalars, several times smaller than an array per node, which
+     * keeps peak memory proportional to the input with a small constant.
+     */
+
+    /** @var array<int, int> Node id => self::TEXT or self::DELIM. */
+    private array $nodeType = [];
+    /** @var array<int, string> Node id => rendered HTML (text node) or delimiter character (delimiter node). */
+    private array $nodeHtml = [];
+    /** @var array<int, ?int> */
+    private array $nodePrev = [];
+    /** @var array<int, ?int> */
+    private array $nodeNext = [];
+    /** @var array<int, int> Delimiter node id => run length still unmatched. */
+    private array $delimCount = [];
+    /** @var array<int, bool> */
+    private array $delimCanOpen = [];
+    /** @var array<int, bool> */
+    private array $delimCanClose = [];
     private int $nextId = 0;
     private ?int $head = null;
     private ?int $tail = null;
@@ -59,8 +83,36 @@ final class InlineParser
     private ?int $delimHead = null;
     private ?int $delimTail = null;
 
-    /** @var list<array{nodeId: int, isImage: bool, active: bool, stackBottom: ?int, rawStart: int}> */
-    private array $brackets = [];
+    /*
+     * The bracket stack ("[" and "![" openers still waiting for "]"), as
+     * parallel lists for the same reason as the node arrays above.
+     */
+
+    /** @var list<int> Text node holding the opener. */
+    private array $bracketNode = [];
+    /** @var list<bool> */
+    private array $bracketIsImage = [];
+    /** @var list<?int> Delimiter stack top when the opener was seen. */
+    private array $bracketStackBottom = [];
+    /** @var list<int> Byte offset just after the opener, where its raw label starts. */
+    private array $bracketRawStart = [];
+
+    /**
+     * Link openers ("[") below this bracket index are inactive: a link
+     * already formed after them, and links may not contain links. Image
+     * openers stay usable. One index instead of a flag per bracket keeps
+     * forming a link O(1) however many openers are still waiting.
+     */
+    private int $linkOpenerFloor = 0;
+
+    /** @var array<int, list<int>>|null Backtick run length => ascending start offsets of the runs; built on first use. */
+    private ?array $backtickRuns = null;
+
+    /** @var array<int, int> Backtick run length => index of the first run that may still close a code span. */
+    private array $backtickRunCursor = [];
+
+    /** @var array<string, array{0: int, 1: int}> Needle => [offset searched from, offset found or -1]. */
+    private array $nextOccurrenceCache = [];
 
     /** @param array<string, array{dest: string, title: ?string}> $references */
     public function __construct(array $references = [])
@@ -70,7 +122,13 @@ final class InlineParser
 
     public function parse(string $text): string
     {
-        $this->nodes = [];
+        $this->nodeType = [];
+        $this->nodeHtml = [];
+        $this->nodePrev = [];
+        $this->nodeNext = [];
+        $this->delimCount = [];
+        $this->delimCanOpen = [];
+        $this->delimCanClose = [];
         $this->nextId = 0;
         $this->head = null;
         $this->tail = null;
@@ -78,9 +136,16 @@ final class InlineParser
         $this->delimNext = [];
         $this->delimHead = null;
         $this->delimTail = null;
-        $this->brackets = [];
+        $this->bracketNode = [];
+        $this->bracketIsImage = [];
+        $this->bracketStackBottom = [];
+        $this->bracketRawStart = [];
+        $this->linkOpenerFloor = 0;
+        $this->backtickRuns = null;
+        $this->backtickRunCursor = [];
+        $this->nextOccurrenceCache = [];
 
-        $this->scan($text);
+        $this->scan(Utf8::prepare($text));
         $this->processEmphasis(null);
         $this->trimTrailingSpaces($this->tail);
 
@@ -90,8 +155,8 @@ final class InlineParser
     /** Trailing spaces at the very end of a block carry no meaning (only a trailing newline turns them into a break) — strip them. */
     private function trimTrailingSpaces(?int $nodeId): void
     {
-        if ($nodeId !== null && $this->nodes[$nodeId]['type'] === 'text') {
-            $this->nodes[$nodeId]['html'] = rtrim($this->nodes[$nodeId]['html'], ' ');
+        if ($nodeId !== null && $this->nodeType[$nodeId] === self::TEXT) {
+            $this->nodeHtml[$nodeId] = rtrim($this->nodeHtml[$nodeId], ' ');
         }
     }
 
@@ -99,15 +164,24 @@ final class InlineParser
     // Linked-list plumbing
     // ------------------------------------------------------------------
 
-    /** @param array{type: string, html?: string, char?: string, count?: int, canOpen?: bool, canClose?: bool, active?: bool} $node */
-    private function append(array $node): int
+    /** Creates a node with no links yet and returns its id. */
+    private function newNode(int $type, string $html): int
     {
         $id = $this->nextId++;
-        $node['prev'] = $this->tail;
-        $node['next'] = null;
-        $this->nodes[$id] = $node;
+        $this->nodeType[$id] = $type;
+        $this->nodeHtml[$id] = $html;
+        $this->nodePrev[$id] = null;
+        $this->nodeNext[$id] = null;
+
+        return $id;
+    }
+
+    private function append(int $type, string $html): int
+    {
+        $id = $this->newNode($type, $html);
+        $this->nodePrev[$id] = $this->tail;
         if ($this->tail !== null) {
-            $this->nodes[$this->tail]['next'] = $id;
+            $this->nodeNext[$this->tail] = $id;
         }
         $this->tail = $id;
         if ($this->head === null) {
@@ -119,12 +193,15 @@ final class InlineParser
 
     private function appendText(string $html): int
     {
-        return $this->append(['type' => 'text', 'html' => $html]);
+        return $this->append(self::TEXT, $html);
     }
 
     private function appendDelim(string $char, int $count, bool $canOpen, bool $canClose): int
     {
-        $id = $this->append(['type' => 'delim', 'char' => $char, 'count' => $count, 'canOpen' => $canOpen, 'canClose' => $canClose, 'active' => true]);
+        $id = $this->append(self::DELIM, $char);
+        $this->delimCount[$id] = $count;
+        $this->delimCanOpen[$id] = $canOpen;
+        $this->delimCanClose[$id] = $canClose;
         $this->delimPrev[$id] = $this->delimTail;
         $this->delimNext[$id] = null;
         if ($this->delimTail !== null) {
@@ -158,10 +235,10 @@ final class InlineParser
     /** Truncates the list at (and including) $fromId, replacing that whole suffix with one new text node. */
     private function replaceSuffixWithText(int $fromId, string $html): void
     {
-        $prev = $this->nodes[$fromId]['prev'];
+        $prev = $this->nodePrev[$fromId];
         $this->tail = $prev;
         if ($prev !== null) {
-            $this->nodes[$prev]['next'] = null;
+            $this->nodeNext[$prev] = null;
         } else {
             $this->head = null;
         }
@@ -222,7 +299,7 @@ final class InlineParser
                 // fewer is a soft break — either way the trailing spaces
                 // themselves are insignificant and never rendered.
                 $hardBreak = false;
-                if ($this->tail !== null && $this->nodes[$this->tail]['type'] === 'text' && preg_match('/  +$/', $this->nodes[$this->tail]['html']) === 1) {
+                if ($this->tail !== null && $this->nodeType[$this->tail] === self::TEXT && preg_match('/  +$/', $this->nodeHtml[$this->tail]) === 1) {
                     $hardBreak = true;
                 }
                 $this->trimTrailingSpaces($this->tail);
@@ -260,7 +337,7 @@ final class InlineParser
 
             if ($ch === '[') {
                 $nodeId = $this->appendText('[');
-                $this->brackets[] = ['nodeId' => $nodeId, 'isImage' => false, 'active' => true, 'stackBottom' => $this->delimTail, 'rawStart' => $i + 1];
+                $this->pushBracket($nodeId, false, $i + 1);
                 $i++;
 
                 continue;
@@ -268,7 +345,7 @@ final class InlineParser
 
             if ($ch === '!' && $i + 1 < $len && $text[$i + 1] === '[') {
                 $nodeId = $this->appendText('![');
-                $this->brackets[] = ['nodeId' => $nodeId, 'isImage' => true, 'active' => true, 'stackBottom' => $this->delimTail, 'rawStart' => $i + 2];
+                $this->pushBracket($nodeId, true, $i + 2);
                 $i += 2;
 
                 continue;
@@ -385,31 +462,72 @@ final class InlineParser
 
     private function scanCodeSpan(string $text, int $i): ?int
     {
-        $len = strlen($text);
-        $openLen = $this->countRun($text, $i, '`');
+        $openLen = strspn($text, '`', $i);
         $searchFrom = $i + $openLen;
-        $pos = $searchFrom;
-        while ($pos < $len) {
-            if ($text[$pos] !== '`') {
-                $pos++;
-
-                continue;
-            }
-            $runLen = $this->countRun($text, $pos, '`');
-            if ($runLen === $openLen) {
-                $content = substr($text, $searchFrom, $pos - $searchFrom);
-                $content = str_replace("\n", ' ', $content);
-                if (strlen($content) >= 2 && $content[0] === ' ' && substr($content, -1) === ' ' && trim($content) !== '') {
-                    $content = substr($content, 1, -1);
-                }
-                $this->appendText('<code>' . $this->escape($content) . '</code>');
-
-                return $pos + $runLen;
-            }
-            $pos += $runLen;
+        $closeAt = $this->nextBacktickRun($text, $openLen, $searchFrom);
+        if ($closeAt === null) {
+            return null;
         }
 
-        return null;
+        $content = substr($text, $searchFrom, $closeAt - $searchFrom);
+        $content = str_replace("\n", ' ', $content);
+        if (strlen($content) >= 2 && $content[0] === ' ' && substr($content, -1) === ' ' && trim($content) !== '') {
+            $content = substr($content, 1, -1);
+        }
+        $this->appendText('<code>' . $this->escape($content) . '</code>');
+
+        return $closeAt + $openLen;
+    }
+
+    /**
+     * Start of the first backtick run of exactly $length bytes at or after
+     * $from, or null. The runs are indexed once per parse, so an opener
+     * that never closes costs no rescan of the rest of the text.
+     */
+    private function nextBacktickRun(string $text, int $length, int $from): ?int
+    {
+        if ($this->backtickRuns === null) {
+            $this->backtickRuns = [];
+            $pos = 0;
+            while (($pos = strpos($text, '`', $pos)) !== false) {
+                $run = strspn($text, '`', $pos);
+                $this->backtickRuns[$run][] = $pos;
+                $pos += $run;
+            }
+        }
+
+        $runs = $this->backtickRuns[$length] ?? [];
+        $count = count($runs);
+        $k = $this->backtickRunCursor[$length] ?? 0;
+        if ($k > 0 && $runs[$k - 1] >= $from) {
+            $k = 0;
+        }
+        while ($k < $count && $runs[$k] < $from) {
+            $k++;
+        }
+        $this->backtickRunCursor[$length] = $k;
+
+        return $k < $count ? $runs[$k] : null;
+    }
+
+    /**
+     * Offset of the first $needle at or after $from, or null. Answers are
+     * cached, so a left-to-right scan that asks again from a later offset
+     * never searches the same stretch twice.
+     */
+    private function nextOccurrence(string $text, string $needle, int $from): ?int
+    {
+        [$searchedFrom, $foundAt] = $this->nextOccurrenceCache[$needle] ?? [PHP_INT_MAX, -1];
+        if ($from > strlen($text)) {
+            return null;
+        }
+        if ($searchedFrom > $from || ($foundAt !== -1 && $foundAt < $from)) {
+            $pos = strpos($text, $needle, $from);
+            $foundAt = $pos === false ? -1 : $pos;
+            $this->nextOccurrenceCache[$needle] = [$from, $foundAt];
+        }
+
+        return $foundAt === -1 ? null : $foundAt;
     }
 
     /**
@@ -482,9 +600,17 @@ final class InlineParser
 
     private function scanAutolinkOrHtml(string $text, int $i): ?int
     {
-        $rest = substr($text, $i);
+        // Every pattern below is anchored at $i with \G on the whole text,
+        // since copying the rest of the text for each "<" would be
+        // quadratic. (*NO_START_OPT) stops PCRE from first searching the rest
+        // of the text for a character the pattern requires (a ">" or ")"),
+        // which would be quadratic in the same way; the same applies to every
+        // \G pattern in this class.
+        if ($this->nextOccurrence($text, '>', $i) === null) {
+            return null;
+        }
 
-        if (preg_match('/^<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^ \t\n<>]*)>/', $rest, $m) === 1) {
+        if (preg_match('/(*NO_START_OPT)\G<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^ \t\n<>]*)>/', $text, $m, 0, $i) === 1) {
             $dest = $m[1];
             $safe = $this->sanitizeUrl($dest, false);
             $this->appendText($safe !== null
@@ -494,7 +620,7 @@ final class InlineParser
             return $i + strlen($m[0]);
         }
 
-        if (preg_match('/^<([A-Za-z0-9.!#$%&\'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)>/', $rest, $m) === 1) {
+        if (preg_match('/(*NO_START_OPT)\G<([A-Za-z0-9.!#$%&\'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)>/', $text, $m, 0, $i) === 1) {
             $email = $m[1];
             $this->appendText('<a href="mailto:' . $this->escape($email) . '">' . $this->escape($email) . '</a>');
 
@@ -502,16 +628,22 @@ final class InlineParser
         }
 
         $tagAttrs = '(?:[ \t\n]+[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t\n]*=[ \t\n]*(?:[^ \t\n"\'=<>`]+|\'[^\']*\'|"[^"]*"))?)*';
+        // Each pattern with an open-ended body runs only when its terminator
+        // exists further on, so a construct that never closes is not scanned
+        // to the end of the text once per "<".
         $patterns = [
-            '/^<[A-Za-z][A-Za-z0-9-]*' . $tagAttrs . '[ \t\n]*\/?>/s',
-            '/^<\/[A-Za-z][A-Za-z0-9-]*[ \t\n]*>/s',
-            '/^<!--(?:(?!-->).)*-->/s',
-            '/^<\?(?:(?!\?>).)*\?>/s',
-            '/^<![A-Za-z]+[ \t\n][^>]*>/s',
-            '/^<!\[CDATA\[.*?\]\]>/s',
+            ['/(*NO_START_OPT)\G<[A-Za-z][A-Za-z0-9-]*' . $tagAttrs . '[ \t\n]*\/?>/s', null, 0],
+            ['/(*NO_START_OPT)\G<\/[A-Za-z][A-Za-z0-9-]*[ \t\n]*>/s', null, 0],
+            ['/(*NO_START_OPT)\G<!--(?:(?!-->).)*-->/s', '-->', 4],
+            ['/(*NO_START_OPT)\G<\?(?:(?!\?>).)*\?>/s', '?>', 2],
+            ['/(*NO_START_OPT)\G<![A-Za-z]+[ \t\n][^>]*>/s', null, 0],
+            ['/(*NO_START_OPT)\G<!\[CDATA\[.*?\]\]>/s', ']]>', 9],
         ];
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $rest, $m) === 1) {
+        foreach ($patterns as [$pattern, $terminator, $skip]) {
+            if ($terminator !== null && $this->nextOccurrence($text, $terminator, $i + $skip) === null) {
+                continue;
+            }
+            if (preg_match($pattern, $text, $m, 0, $i) === 1) {
                 // Documented deviation: escape rather than pass through raw HTML.
                 $this->appendText($this->escape($m[0]));
 
@@ -528,21 +660,34 @@ final class InlineParser
 
     private function closeBracket(string $text, int $i): ?int
     {
-        $bracketIndex = $this->findActiveBracket();
-        if ($bracketIndex === null) {
+        $bracketIndex = count($this->bracketNode) - 1;
+        if ($bracketIndex < 0) {
             return null;
         }
-        $bracket = $this->brackets[$bracketIndex];
+        $openerNode = $this->bracketNode[$bracketIndex];
+        $isImage = $this->bracketIsImage[$bracketIndex];
+        $stackBottom = $this->bracketStackBottom[$bracketIndex];
+        $rawStart = $this->bracketRawStart[$bracketIndex];
 
-        $rest = substr($text, $i + 1);
+        if (!$isImage && $bracketIndex < $this->linkOpenerFloor) {
+            // An inactive opener (a link already formed inside it) is
+            // dropped, and this "]" stays literal text (spec §6.3 and the
+            // "look for link or image" step of its parsing appendix).
+            $this->popBracket();
+
+            return null;
+        }
+
+        $after = $i + 1;
         $consumedAfter = 0;
         $dest = null;
         $title = null;
 
-        if ($rest !== '' && $rest[0] === '(') {
-            $inline = $this->matchInlineLinkTail($rest);
+        if (($text[$after] ?? '') === '(') {
+            $inline = $this->matchInlineLinkTail($text, $after);
             if ($inline !== null) {
-                [$dest, $title, $consumedAfter] = $inline;
+                [$dest, $title, $end] = $inline;
+                $consumedAfter = $end - $after;
             }
         }
 
@@ -550,19 +695,21 @@ final class InlineParser
         // inline-processed content — e.g. "[foo\!]" must NOT match a
         // "[foo!]: ..." definition, even though "\!" renders as a literal
         // "!"; label normalization only case-folds and collapses whitespace.
-        $rawLabel = substr($text, $bracket['rawStart'], $i - $bracket['rawStart']);
-
+        // A label may hold at most 999 characters (spec §4.7); a longer one
+        // is never looked up, which also keeps a long run of nested
+        // brackets from normalizing ever-longer labels.
         if ($dest === null) {
-            if (preg_match('/^\[((?:[^\[\]\\\\]|\\\\.)*)\]/su', $rest, $m) === 1) {
-                $label = $m[1] !== '' ? $m[1] : $rawLabel;
-                $ref = $this->references[$this->normalizeLabel($label)] ?? null;
+            if (preg_match('/(*NO_START_OPT)\G\[((?:[^\[\]\\\\]|\\\\.){0,999}+)\]/su', $text, $m, 0, $after) === 1) {
+                $label = $m[1] !== '' ? $m[1] : $this->rawLabel($text, $rawStart, $i);
+                $ref = $label !== null ? ($this->references[$this->normalizeLabel($label)] ?? null) : null;
                 if ($ref !== null) {
                     $dest = $ref['dest'];
                     $title = $ref['title'];
                     $consumedAfter = strlen($m[0]);
                 }
             } else {
-                $ref = $this->references[$this->normalizeLabel($rawLabel)] ?? null;
+                $label = $this->rawLabel($text, $rawStart, $i);
+                $ref = $label !== null ? ($this->references[$this->normalizeLabel($label)] ?? null) : null;
                 if ($ref !== null) {
                     $dest = $ref['dest'];
                     $title = $ref['title'];
@@ -573,15 +720,14 @@ final class InlineParser
 
         if ($dest === null) {
             // Not a valid link/image: pop this bracket so it can't match again, keep it as literal text.
-            array_splice($this->brackets, $bracketIndex);
+            $this->popBracket();
 
             return null;
         }
 
-        $this->processEmphasis($bracket['stackBottom']);
+        $this->processEmphasis($stackBottom);
 
-        $innerHtml = $this->renderFrom($this->nodes[$bracket['nodeId']]['next']);
-        $isImage = $bracket['isImage'];
+        $innerHtml = $this->renderFrom($this->nodeNext[$openerNode]);
         $safeDest = $this->sanitizeUrl($dest, $isImage);
 
         if ($isImage) {
@@ -597,85 +743,152 @@ final class InlineParser
                 : $innerHtml;
         }
 
-        $this->replaceSuffixWithText($bracket['nodeId'], $html);
+        $this->replaceSuffixWithText($openerNode, $html);
         // Every delimiter from the bracket's own stackBottom onward belongs
         // to its now-fully-rendered inner text — truncate the stack back to
         // exactly where it stood when the bracket opened.
-        if ($bracket['stackBottom'] !== null) {
-            $this->delimNext[$bracket['stackBottom']] = null;
-            $this->delimTail = $bracket['stackBottom'];
+        if ($stackBottom !== null) {
+            $this->delimNext[$stackBottom] = null;
+            $this->delimTail = $stackBottom;
         } else {
             $this->delimHead = null;
             $this->delimTail = null;
         }
 
         if (!$isImage) {
-            for ($k = 0; $k < $bracketIndex; $k++) {
-                if (!$this->brackets[$k]['isImage']) {
-                    $this->brackets[$k]['active'] = false;
-                }
-            }
+            $this->linkOpenerFloor = $bracketIndex;
         }
-        array_splice($this->brackets, $bracketIndex);
+        $this->popBracket();
 
-        return $i + 1 + $consumedAfter;
+        return $after + $consumedAfter;
     }
 
-    private function findActiveBracket(): ?int
+    private function pushBracket(int $nodeId, bool $isImage, int $rawStart): void
     {
-        for ($k = count($this->brackets) - 1; $k >= 0; $k--) {
-            if ($this->brackets[$k]['active']) {
-                return $k;
-            }
-        }
-
-        return null;
+        $this->bracketNode[] = $nodeId;
+        $this->bracketIsImage[] = $isImage;
+        $this->bracketStackBottom[] = $this->delimTail;
+        $this->bracketRawStart[] = $rawStart;
     }
 
-    /** @return array{0: string, 1: ?string, 2: int}|null [dest, title, bytesConsumed including the leading "(" and trailing ")"] */
-    private function matchInlineLinkTail(string $rest): ?array
+    private function popBracket(): void
     {
-        if (preg_match('/^\([ \t\n]*/', $rest, $m) !== 1) {
+        array_pop($this->bracketNode);
+        array_pop($this->bracketIsImage);
+        array_pop($this->bracketStackBottom);
+        array_pop($this->bracketRawStart);
+        $this->linkOpenerFloor = min($this->linkOpenerFloor, count($this->bracketNode));
+    }
+
+    /** The raw text of a link label between $start and $end, or null when it exceeds the spec's 999 characters. */
+    private function rawLabel(string $text, int $start, int $end): ?string
+    {
+        $length = $end - $start;
+        if ($length > 999 * 4) {
             return null;
         }
-        $offset = strlen($m[0]);
+        $label = substr($text, $start, $length);
+        if ($length > 999 && mb_strlen($label, 'UTF-8') > 999) {
+            return null;
+        }
+
+        return $label;
+    }
+
+
+
+    /** @return array{0: string, 1: ?string, 2: int}|null [dest, title, bytesConsumed including the leading "(" and trailing ")"] */
+    /**
+     * Matches "(destination "title")" starting at the "(" at byte $start.
+     *
+     * @return array{0: string, 1: ?string, 2: int}|null [dest, title, offset just past the closing ")"]
+     */
+    private function matchInlineLinkTail(string $text, int $start): ?array
+    {
+        $offset = $start + 1;
+        $offset += strspn($text, " \t\n", $offset);
 
         $dest = '';
-        if (($rest[$offset] ?? '') === '<') {
-            if (preg_match('/^<((?:[^<>\n\\\\]|\\\\.)*)>/', substr($rest, $offset), $dm) !== 1) {
+        if (($text[$offset] ?? '') === '<') {
+            if (preg_match('/(*NO_START_OPT)\G<((?:[^<>\n\\\\]|\\\\.)*)>/', $text, $dm, 0, $offset) !== 1) {
                 return null;
             }
             $dest = $this->unescape($dm[1]);
             $offset += strlen($dm[0]);
         } else {
-            if (preg_match('/^(?<dest>(?:[^\s()\\\\]|\\\\.|\((?&dest)*\))*)/', substr($rest, $offset), $dm) === 1) {
-                $dest = $this->unescape($dm[0]);
-                $offset += strlen($dm[0]);
-            }
+            $end = $this->scanLinkDestination($text, $offset);
+            $dest = $this->unescape(substr($text, $offset, $end - $offset));
+            $offset = $end;
         }
 
         $beforeTitle = $offset;
-        if (preg_match('/^[ \t\n]+/', substr($rest, $offset), $wm) === 1) {
-            $offset += strlen($wm[0]);
-        }
+        $offset += strspn($text, " \t\n", $offset);
 
         $title = null;
-        if (preg_match('/^(["\'])((?:[^\\\\]|\\\\.)*?)\1/su', substr($rest, $offset), $tm) === 1) {
+        if (preg_match('/(*NO_START_OPT)\G(["\'])((?:[^\\\\]|\\\\.)*?)\1/su', $text, $tm, 0, $offset) === 1) {
             $title = $this->unescape($tm[2]);
             $offset += strlen($tm[0]);
-        } elseif (preg_match('/^\(((?:[^()\\\\]|\\\\.)*)\)/su', substr($rest, $offset), $tm) === 1) {
+        } elseif (preg_match('/(*NO_START_OPT)\G\(((?:[^()\\\\]|\\\\.)*)\)/su', $text, $tm, 0, $offset) === 1) {
             $title = $this->unescape($tm[1]);
             $offset += strlen($tm[0]);
         } else {
             $offset = $beforeTitle;
         }
 
-        if (preg_match('/^[ \t\n]*\)/', substr($rest, $offset), $em) !== 1) {
+        $offset += strspn($text, " \t\n", $offset);
+        if (($text[$offset] ?? '') !== ')') {
             return null;
         }
-        $offset += strlen($em[0]);
 
-        return [Entities::decode($dest), $title !== null ? Entities::decode($title) : null, $offset];
+        return [Entities::decode($dest), $title !== null ? Entities::decode($title) : null, $offset + 1];
+    }
+
+    /**
+     * End of the longest link destination starting at $pos: no whitespace,
+     * backslash escapes allowed, parentheses balanced and nested at most
+     * 32 deep (the limit cmark uses), so a run of unbalanced "(" is never
+     * followed to the end of the text.
+     */
+    private function scanLinkDestination(string $text, int $pos): int
+    {
+        $length = strlen($text);
+        $depth = 0;
+        $balancedEnd = $pos;
+        while ($pos < $length) {
+            $pos += strcspn($text, "\\() \t\n\x0B\f\r", $pos);
+            if ($depth === 0) {
+                $balancedEnd = $pos;
+            }
+            if ($pos >= $length) {
+                break;
+            }
+            $char = $text[$pos];
+            if ($char === '\\') {
+                if ($pos + 1 >= $length || $text[$pos + 1] === "\n") {
+                    break;
+                }
+                $pos += 2;
+            } elseif ($char === '(') {
+                if ($depth >= 32) {
+                    break;
+                }
+                $depth++;
+                $pos++;
+            } elseif ($char === ')') {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
+                $pos++;
+            } else {
+                break;
+            }
+            if ($depth === 0) {
+                $balancedEnd = $pos;
+            }
+        }
+
+        return $balancedEnd;
     }
 
     private function unescape(string $s): string
@@ -723,15 +936,16 @@ final class InlineParser
         $closerId = $stackBottomId === null ? $this->delimHead : ($this->delimNext[$stackBottomId] ?? null);
 
         while ($closerId !== null) {
-            $closer = $this->nodes[$closerId] ?? null;
-            if ($closer === null || !$closer['canClose']) {
+            if (!isset($this->delimCount[$closerId]) || !$this->delimCanClose[$closerId]) {
                 $closerId = $this->delimNext[$closerId] ?? null;
 
                 continue;
             }
+            $closerChar = $this->nodeHtml[$closerId];
+            $closerCount = $this->delimCount[$closerId];
+            $closerCanOpen = $this->delimCanOpen[$closerId];
 
-            // $closer['canClose'] is already guaranteed true above.
-            $classKey = $closer['char'] . '|' . ($closer['canOpen'] ? 1 : 0) . '|' . ($closer['count'] % 3);
+            $classKey = $closerChar . '|' . ($closerCanOpen ? 1 : 0) . '|' . ($closerCount % 3);
             $bottomId = $openersBottom[$classKey] ?? -1;
 
             $openerId = $this->delimPrev[$closerId] ?? null;
@@ -743,12 +957,11 @@ final class InlineParser
                 if ($openerId < $bottomId) {
                     break;
                 }
-                $opener = $this->nodes[$openerId] ?? null;
-                if ($opener !== null && $opener['canOpen'] && $opener['char'] === $closer['char']) {
-                    // $opener['canOpen'] and $closer['canClose'] are already guaranteed true above.
-                    $sumMod3 = ($opener['count'] + $closer['count']) % 3;
-                    $bothMultiplesOf3 = ($opener['count'] % 3 === 0) && ($closer['count'] % 3 === 0);
-                    $oddball = $opener['canClose'] || $closer['canOpen'];
+                if (isset($this->delimCount[$openerId]) && $this->delimCanOpen[$openerId] && $this->nodeHtml[$openerId] === $closerChar) {
+                    $openerCount = $this->delimCount[$openerId];
+                    $sumMod3 = ($openerCount + $closerCount) % 3;
+                    $bothMultiplesOf3 = ($openerCount % 3 === 0) && ($closerCount % 3 === 0);
+                    $oddball = $this->delimCanClose[$openerId] || $closerCanOpen;
                     if (!$oddball || $sumMod3 !== 0 || $bothMultiplesOf3) {
                         $found = $openerId;
 
@@ -762,7 +975,7 @@ final class InlineParser
                 // Nothing between stackBottomId and here works for this class — never rescan that range for it again.
                 $openersBottom[$classKey] = $closerId;
                 $next = $this->delimNext[$closerId] ?? null;
-                if (!$closer['canOpen']) {
+                if (!$closerCanOpen) {
                     $this->unlinkDelim($closerId);
                 }
                 $closerId = $next;
@@ -771,24 +984,23 @@ final class InlineParser
             }
 
             $openerId = $found;
-            $opener = $this->nodes[$openerId];
 
-            if ($opener['char'] === '~') {
+            if ($closerChar === '~') {
                 $use = 2;
                 $openTag = '<del>';
                 $closeTag = '</del>';
             } else {
-                $strong = $opener['count'] >= 2 && $closer['count'] >= 2;
+                $strong = $this->delimCount[$openerId] >= 2 && $closerCount >= 2;
                 $use = $strong ? 2 : 1;
                 $openTag = $strong ? '<strong>' : '<em>';
                 $closeTag = $strong ? '</strong>' : '</em>';
             }
 
-            $this->nodes[$openerId]['count'] -= $use;
-            $this->nodes[$closerId]['count'] -= $use;
+            $this->delimCount[$openerId] -= $use;
+            $this->delimCount[$closerId] -= $use;
 
-            $this->insertAfter($openerId, ['type' => 'text', 'html' => $openTag]);
-            $this->insertBefore($closerId, ['type' => 'text', 'html' => $closeTag]);
+            $this->insertAfter($openerId, $openTag);
+            $this->insertBefore($closerId, $closeTag);
 
             // Every delimiter strictly between opener and closer can never
             // match anything else (spec) — drop them from the stack (they
@@ -804,12 +1016,12 @@ final class InlineParser
 
             $nextClosePosition = $this->delimNext[$closerId] ?? null;
 
-            if ($this->nodes[$openerId]['count'] === 0) {
+            if ($this->delimCount[$openerId] === 0) {
                 $this->removeNode($openerId);
                 $this->unlinkDelim($openerId);
             }
 
-            if ($this->nodes[$closerId]['count'] === 0) {
+            if ($this->delimCount[$closerId] === 0) {
                 $this->removeNode($closerId);
                 $this->unlinkDelim($closerId);
                 $closerId = $nextClosePosition;
@@ -819,17 +1031,16 @@ final class InlineParser
         }
     }
 
-    /** @param array{type: string, html: string} $node */
-    private function insertAfter(int $afterId, array $node): int
+    /** Inserts a text node right after $afterId. */
+    private function insertAfter(int $afterId, string $html): int
     {
-        $id = $this->nextId++;
-        $next = $this->nodes[$afterId]['next'];
-        $node['prev'] = $afterId;
-        $node['next'] = $next;
-        $this->nodes[$id] = $node;
-        $this->nodes[$afterId]['next'] = $id;
+        $id = $this->newNode(self::TEXT, $html);
+        $next = $this->nodeNext[$afterId];
+        $this->nodePrev[$id] = $afterId;
+        $this->nodeNext[$id] = $next;
+        $this->nodeNext[$afterId] = $id;
         if ($next !== null) {
-            $this->nodes[$next]['prev'] = $id;
+            $this->nodePrev[$next] = $id;
         } else {
             $this->tail = $id;
         }
@@ -837,18 +1048,16 @@ final class InlineParser
         return $id;
     }
 
-    /** @param array{type: string, html: string} $node */
-    private function insertBefore(int $beforeId, array $node): int
+    /** Inserts a text node right before $beforeId. */
+    private function insertBefore(int $beforeId, string $html): int
     {
-        $prev = $this->nodes[$beforeId]['prev'];
+        $prev = $this->nodePrev[$beforeId];
         if ($prev !== null) {
-            return $this->insertAfter($prev, $node);
+            return $this->insertAfter($prev, $html);
         }
-        $id = $this->nextId++;
-        $node['prev'] = null;
-        $node['next'] = $beforeId;
-        $this->nodes[$id] = $node;
-        $this->nodes[$beforeId]['prev'] = $id;
+        $id = $this->newNode(self::TEXT, $html);
+        $this->nodeNext[$id] = $beforeId;
+        $this->nodePrev[$beforeId] = $id;
         $this->head = $id;
 
         return $id;
@@ -856,19 +1065,27 @@ final class InlineParser
 
     private function removeNode(int $id): void
     {
-        $prev = $this->nodes[$id]['prev'];
-        $next = $this->nodes[$id]['next'];
+        $prev = $this->nodePrev[$id];
+        $next = $this->nodeNext[$id];
         if ($prev !== null) {
-            $this->nodes[$prev]['next'] = $next;
+            $this->nodeNext[$prev] = $next;
         } else {
             $this->head = $next;
         }
         if ($next !== null) {
-            $this->nodes[$next]['prev'] = $prev;
+            $this->nodePrev[$next] = $prev;
         } else {
             $this->tail = $prev;
         }
-        unset($this->nodes[$id]);
+        unset(
+            $this->nodeType[$id],
+            $this->nodeHtml[$id],
+            $this->nodePrev[$id],
+            $this->nodeNext[$id],
+            $this->delimCount[$id],
+            $this->delimCanOpen[$id],
+            $this->delimCanClose[$id],
+        );
     }
 
     // ------------------------------------------------------------------
@@ -879,14 +1096,13 @@ final class InlineParser
     {
         $html = '';
         $id = $from;
-        while ($id !== null && array_key_exists($id, $this->nodes)) {
-            $node = $this->nodes[$id];
-            if ($node['type'] === 'text') {
-                $html .= $node['html'];
+        while ($id !== null && isset($this->nodeType[$id])) {
+            if ($this->nodeType[$id] === self::TEXT) {
+                $html .= $this->nodeHtml[$id];
             } else {
-                $html .= $this->escape(str_repeat($node['char'], max(0, $node['count'])));
+                $html .= $this->escape(str_repeat($this->nodeHtml[$id], max(0, $this->delimCount[$id])));
             }
-            $id = $node['next'];
+            $id = $this->nodeNext[$id];
         }
 
         return $html;
