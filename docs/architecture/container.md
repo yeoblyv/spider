@@ -15,7 +15,7 @@ status: draft
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 ![psr](https://img.shields.io/badge/psr-11-2ea44f)
 
-`Spider\Container\Container` is a PSR-11 dependency container: explicit bindings via `set()`, constructor autowiring for anything not explicitly bound, tagged service groups, and per-consumer contextual bindings [R1]. There is no separate "service provider" concept — `bootstrap.php`'s `buildContainer()` is the one place every binding is defined.
+`Spider\Container\Container` is a PSR-11 dependency container: explicit bindings via `set()`, constructor autowiring for anything not explicitly bound, tagged service groups, and per-consumer contextual bindings [R1]. There is no separate "service provider" concept — the application's `bootstrap.php`, which builds and returns the container, is the one place every binding is defined.
 
 ## On this page
 
@@ -42,7 +42,7 @@ $di->set(RateLimiterInterface::class, fn ($c) => new DatabaseRateLimiter(
 
 ## Lifecycle & scope
 
-A `Container` never shares state across requests by itself: PHP-FPM's shared-nothing execution model (ADR-0001) means a fresh `Container` is built once per request, at the top of `index.php`/`bin/spider`, and discarded at the end of it. "Shared" (the `$shared` flag, true by default) therefore means *shared for the lifetime of one request*, not a process-wide singleton — there is no cross-request cache to invalidate, and no risk of one request's resolved instance leaking into another's.
+A `Container` never shares state across requests by itself: PHP-FPM's shared-nothing execution model (ADR-0001) means a fresh `Container` is built once per request, when `Public/index.php` or `bin/spider` requires the application's `bootstrap.php` (which returns it), and discarded at the end of it. "Shared" (the `$shared` flag, true by default) therefore means *shared for the lifetime of one request*, not a process-wide singleton — there is no cross-request cache to invalidate, and no risk of one request's resolved instance leaking into another's.
 
 ## Autowiring and the recipe cache
 

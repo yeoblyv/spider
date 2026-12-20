@@ -40,36 +40,46 @@ Because Spider has no hidden OS dependencies, it will behave identically on any 
 
 ## Creating a project
 
-Spider does not yet publish a separate application-skeleton package — a project starts as a clone of this repository, which is itself both the framework source and a runnable application shell. For the shortest path to a running instance, see Quickstart [R1]; this page covers the fuller installation and configuration detail.
+The framework is the Composer library `yeoblyv/spider`. An application starts from the `yeoblyv/spider-skeleton` project, which requires the library and holds everything that belongs to your application. For the shortest path to a running instance, see Quickstart [R1]; this page covers the fuller installation and configuration detail.
 
 ```bash
-git clone https://github.com/yeoblyv/spider.git my-app
+composer create-project yeoblyv/spider-skeleton my-app
 cd my-app
-composer install
+```
+
+`create-project` copies `.env.example` to `.env` and fills `APP_KEY` with a fresh random key. Framework updates come through `composer update yeoblyv/spider` and never touch your application files.
+
+Until the first release is published on Packagist, create the project from a clone of the framework repository:
+
+```bash
+git clone https://github.com/yeoblyv/spider.git
+cp -R spider/skeleton/spider-app my-app
+cd my-app
+composer config repositories.spider '{"type": "path", "url": "../spider", "options": {"versions": {"yeoblyv/spider": "1.0.0"}}}'
+composer update
+composer run-script post-create-project-cmd
 ```
 
 ## Directory structure
 
 ```text
 my-app/
-├── Spider/          # Framework source (Spider\ namespace)
 ├── Private/
-│   ├── App/         # Application code (App\ namespace): controllers, views
+│   ├── App/          # Application code (App\ namespace): controllers, views
 │   ├── Configs/      # config.ini / conf.json
 │   ├── Lang/         # Translation message files, one directory per locale
-│   ├── Plugins/      # Plugin registrations
-│   ├── Storage/      # Local filesystem uploads (Spider\Filesystem\LocalFilesystem)
-│   ├── Cache/        # Route/config/container cache, gitignored
-│   └── Logs/         # Application logs, gitignored
-├── Public/           # Web root — point your server here
-│   ├── index.php     # HTTP front controller
-│   └── static/       # Static assets
+│   ├── Storage/      # Local filesystem uploads, created on demand, git-ignored
+│   ├── Cache/        # Route/config/container cache, created on demand, git-ignored
+│   └── Logs/         # Application logs, created on demand, git-ignored
+├── Public/           # Web root: point your server here
+│   └── index.php     # HTTP front controller
 ├── deploy/           # Portable nginx/Apache config templates (see scripts/)
 ├── scripts/          # setup-nginx.sh / setup-apache.sh render deploy/ templates
-│                      #   into the local web server's own config directory
-├── tests/            # PHPUnit suite, mirrors Spider/
+│                     #   into the local web server's own config directory;
+│                     #   post-create-project.php writes .env on create-project
 ├── bin/spider        # Console entry point
-├── bootstrap.php     # Shared container wiring for Public/index.php and bin/spider
+├── bootstrap.php     # Returns the container shared by Public/index.php and bin/spider
+├── vendor/           # Composer dependencies, including yeoblyv/spider (read-only at runtime)
 ├── .env              # Environment variables (git-ignored)
 └── composer.json
 ```
@@ -78,9 +88,8 @@ my-app/
 
 Spider uses environment variables for environment-specific configuration, keeping secrets out of version control.
 
-1. Copy `.env.example` to `.env`.
-2. Generate an application key and set `APP_KEY`: `php -r "echo base64_encode(random_bytes(32));"`.
-3. Fill in your database credentials.
+1. `create-project` creates `.env` from `.env.example` with a fresh `APP_KEY`. Without it, copy the file yourself and set `APP_KEY` to `php -r "echo base64_encode(random_bytes(32));"`.
+2. Fill in your database credentials.
 
 ```ini title=".env"
 APP_ENV=dev          # dev | prod

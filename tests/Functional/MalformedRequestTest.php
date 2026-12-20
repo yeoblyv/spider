@@ -6,10 +6,11 @@ namespace Tests\Functional;
 
 use PHPUnit\Framework\TestCase;
 use Tests\Functional\Support\BuiltInServer;
+use Tests\Functional\Support\SkeletonApp;
 
 /**
- * Sends unusual and malformed requests to the real front controller under the
- * built-in server. None of them may end in a fatal error; malformed requests
+ * Sends unusual and malformed requests to the skeleton application's front
+ * controller under the built-in server. None of them may end in a fatal error; malformed requests
  * get a plain 400, unusual but valid paths are routed as written.
  */
 final class MalformedRequestTest extends TestCase
@@ -18,10 +19,12 @@ final class MalformedRequestTest extends TestCase
     private static string $public;
     private static string $fixtureDir;
     private static string $fixtureName;
+    private static bool $shimCreated = false;
 
     public static function setUpBeforeClass(): void
     {
-        $root = dirname(__DIR__, 2);
+        $root = SkeletonApp::root();
+        self::$shimCreated = SkeletonApp::installAutoloadShim();
         self::$public = $root . DIRECTORY_SEPARATOR . 'Public';
         $suffix = bin2hex(random_bytes(6));
         self::$fixtureDir = 'functional-' . $suffix;
@@ -40,6 +43,9 @@ final class MalformedRequestTest extends TestCase
         @unlink(self::$public . DIRECTORY_SEPARATOR . self::$fixtureDir . DIRECTORY_SEPARATOR . self::$fixtureName);
         @rmdir(self::$public . DIRECTORY_SEPARATOR . self::$fixtureDir);
         @unlink(self::$public . DIRECTORY_SEPARATOR . self::$fixtureName);
+        if (self::$shimCreated) {
+            SkeletonApp::removeAutoloadShim();
+        }
     }
 
     public function test_triple_slash_path_is_routed_not_fatal(): void

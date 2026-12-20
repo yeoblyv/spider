@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The framework package no longer contains or autoloads the sample
+  application. New applications start from the `yeoblyv/spider-skeleton`
+  create-project package, developed in `skeleton/spider-app/`, which holds
+  `App\`, `Private/`, `Public/`, `bootstrap.php`, `bin/spider`, `.env.example`,
+  the deploy templates and their setup scripts. The application's
+  `bootstrap.php` returns the container.
 - Request paths that start with `//` are kept as written instead of being
   rewritten by URL parsing.
 - `Dispatcher` requires an explicit views directory as its first constructor
@@ -30,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error.
 
 ### Removed
+- The global `buildContainer()` function and the unused `Private/Plugins`
+  directory.
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed

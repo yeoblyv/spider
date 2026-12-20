@@ -15,7 +15,7 @@ status: draft
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 ![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
-Routes are declared explicitly in `bootstrap.php` (there is no filesystem/attribute-based route discovery). `RoutingMiddleware`, the last entry in both pipelines [R1], is the only place a `RouteCollection` is queried at request time: it calls `Router::match()` to find the route, then hands it to `Dispatcher` to invoke.
+Routes are declared explicitly in the application's `bootstrap.php` (there is no filesystem/attribute-based route discovery). `RoutingMiddleware`, the last entry in both pipelines [R1], is the only place a `RouteCollection` is queried at request time: it calls `Router::match()` to find the route, then hands it to `Dispatcher` to invoke.
 
 ## On this page
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../bootstrap.php';
+require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Psr\Log\LoggerInterface;
 use Spider\Config\EnvLoader;
@@ -36,7 +36,8 @@ use Spider\Routing\Dispatcher;
 use Spider\Routing\Router;
 use Spider\Security\Csp\Nonce;
 
-$di = buildContainer();
+/** @var \Spider\Container\Container $di */
+$di = require dirname(__DIR__) . '/bootstrap.php';
 
 try {
     $request = (new ServerRequestFactory())->fromGlobals();

@@ -19,6 +19,7 @@
 /tests           export-ignore
 /docs            export-ignore
 /internal        export-ignore
+/skeleton        export-ignore
 /.github         export-ignore
 /.gitattributes  export-ignore
 /.gitignore      export-ignore

@@ -33,12 +33,12 @@ Spider is a small framework built on standard PSR components. You can run it on 
 ## Usage
 
 ```bash
-git clone https://github.com/yeoblyv/spider.git
-cd spider
-cp .env.example .env
-composer install
+composer create-project yeoblyv/spider-skeleton my-app
+cd my-app
 php -S localhost:8000 -t Public Public/index.php
 ```
+
+Until the first release is on Packagist, follow [Installation](./installation.md#creating-a-project) to create the project from a clone.
 
 Visit `http://localhost:8000` in your browser. You should see the Spider welcome page or API response, depending on the routes configured.
 

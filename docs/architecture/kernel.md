@@ -15,7 +15,7 @@ status: draft
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 ![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)
 
-Spider has no single `Kernel` class. `index.php` (the HTTP front controller) builds a PSR-15 middleware pipeline directly from an ordered array and hands it to `Spider\Http\Middleware\MiddlewareQueue`, which is what turns a PSR-7 `ServerRequestInterface` into a `ResponseInterface` [R1]. `bin/spider` is the equivalent entry point for CLI commands, sharing the same container.
+Spider has no single `Kernel` class. The application's `Public/index.php` (the HTTP front controller) builds a PSR-15 middleware pipeline directly from an ordered array and hands it to `Spider\Http\Middleware\MiddlewareQueue`, which is what turns a PSR-7 `ServerRequestInterface` into a `ResponseInterface` [R1]. `bin/spider` is the equivalent entry point for CLI commands, sharing the same container.
 
 ## On this page
 
@@ -77,7 +77,7 @@ Order is load-bearing, not cosmetic — it has been the source of real bugs (see
 2. **Anything that post-processes the response sits above error handling.** `SecurityHeadersMiddleware` and `FrameMiddleware` (web) or `SecurityHeadersMiddleware` and `CorsMiddleware` (API) add headers/wrapping *after* calling `next()` — if they sat below the error middleware, a caught exception's response would skip them entirely.
 3. **Error handling sits above whatever it needs to catch** — CSRF checks and routing, on the web side; JSON body parsing, rate limiting, and routing, on the API side.
 
-Every service the pipeline needs (`Tracer`, `LoggerInterface`, `Router`, `Dispatcher`, …) is resolved once from the container `bootstrap.php` builds — `index.php` holds only the two pipeline arrays and request/response handling that has no CLI equivalent; everything else lives in `buildContainer()` so `bin/spider` gets identical wiring.
+Every service the pipeline needs (`Tracer`, `LoggerInterface`, `Router`, `Dispatcher`, …) is resolved once from the container the application's `bootstrap.php` builds and returns. `Public/index.php` holds only the two pipeline arrays and request/response handling that has no CLI equivalent; everything else lives in `bootstrap.php`, so `bin/spider` gets identical wiring. Both entry points first require Composer's autoloader, then `$di = require dirname(__DIR__) . '/bootstrap.php';`.
 
 ## See also
 

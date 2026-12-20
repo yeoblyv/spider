@@ -2,10 +2,11 @@ parameters:
     level: 6
     paths:
         - Spider
-        - Private/App
-        - Public/index.php
-        - bootstrap.php
-        - bin
+        - skeleton/spider-app/Private/App
+        - skeleton/spider-app/Public/index.php
+        - skeleton/spider-app/bootstrap.php
+        - skeleton/spider-app/bin/spider
+        - skeleton/spider-app/scripts
         - scripts
         - tests
     tmpDir: storage/cache/phpstan

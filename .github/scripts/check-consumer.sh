@@ -39,12 +39,26 @@ JSON
         composer "${update_args[@]}"
         composer check-platform-reqs --no-dev
         composer audit --locked
-        php <<'PHP'
+        PACKAGE_NAME="$package_name" php <<'PHP'
 <?php
 
 declare(strict_types=1);
 
 require 'vendor/autoload.php';
+
+$psr4 = require 'vendor/composer/autoload_psr4.php';
+if (array_key_exists('App\\', $psr4)) {
+    throw new RuntimeException('The framework package must not register the App namespace in consumers.');
+}
+if (class_exists('App\\Controllers\\SearchController')) {
+    throw new RuntimeException('Sample application classes must not be loadable from the framework package.');
+}
+$installed = 'vendor/' . getenv('PACKAGE_NAME');
+foreach (['Private', 'Public', 'bootstrap.php', 'deploy', 'skeleton', 'bin'] as $entry) {
+    if (file_exists($installed . '/' . $entry)) {
+        throw new RuntimeException("The installed framework package must not contain {$entry}.");
+    }
+}
 
 if (Composer\InstalledVersions::isInstalled('predis/predis')) {
     throw new RuntimeException('Predis must stay optional in a production install.');
