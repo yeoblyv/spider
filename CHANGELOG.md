@@ -52,6 +52,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- A queued job whose class no longer exists or whose payload is corrupt moves to
+  the dead-letter store (database queue) or a `queue:<name>:undecodable` list
+  (Redis queue) instead of crashing or vanishing, and `queue:work` keeps running
+  when reserving a job fails.
+- Storage paths are treated as file paths, not URLs: `LocalFilesystem` no longer
+  maps 'Invoice #12.pdf' and 'Invoice #13.pdf' to the same file, and names with
+  non-ASCII characters can be written.
+- The sample application starts cleanly: `/` and `/login` are served by real
+  controllers, 404 and 500 pages render from templates kept outside the web
+  root, the layout loads only a local stylesheet (no remote fonts, no missing
+  assets), and the search example ships an `articles` migration and an
+  idempotent seeder. A functional test starts the application from an empty
+  cache and checks every page it links to.
 - The Redis throttle store counts every parallel failed login, and a Redis rate
   limit counter can no longer be left without an expiry.
 - Database-backed rate limiting and login throttling count parallel requests
@@ -101,6 +114,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   definitions, code spans and raw HTML) are now linear, and peak memory at
   the default size stays under 128 MB. Invalid UTF-8 is replaced with U+FFFD
   before parsing.
+- A 'scheme:' prefix in a storage path can no longer redirect a write to another
+  directory. `LocalFilesystem` rejects : * ? " < > | and control characters on
+  every OS, and `SafePath` refuses any path containing ':', which on Windows
+  addresses an NTFS alternate data stream.
+- The `min` and `max` validation rules compare numeric strings by value on
+  fields declared `integer` or `numeric`, so bounds hold for form and query
+  input (for example `integer|max:120` now rejects `'1000'`).
 - Fixed an algorithmic-complexity (DoS) bug in `Spider\Markdown\Inline\InlineParser`'s
   emphasis delimiter-stack processing, found during an independent adversarial
   security review ahead of the 1.0.0 release: the algorithm rescanned the

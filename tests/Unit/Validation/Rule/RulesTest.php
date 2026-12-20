@@ -109,4 +109,24 @@ final class RulesTest extends TestCase
         self::assertFalse($rule->passes('ABC'));
         self::assertFalse($rule->passes('123'));
     }
+
+    public function test_min_and_max_in_numeric_mode_compare_numeric_strings_by_value(): void
+    {
+        self::assertFalse((new MaxRule(120, true))->passes('1000'));
+        self::assertTrue((new MaxRule(120, true))->passes(' 120 '));
+        self::assertTrue((new MinRule(10, true))->passes('15'));
+        self::assertFalse((new MinRule(1, true))->passes('-5'));
+    }
+
+    public function test_min_and_max_in_numeric_mode_leave_non_numeric_values_to_the_type_rule(): void
+    {
+        self::assertTrue((new MaxRule(1, true))->passes('not a number'));
+        self::assertTrue((new MinRule(100, true))->passes('abc'));
+    }
+
+    public function test_min_and_max_without_numeric_mode_compare_string_length(): void
+    {
+        self::assertTrue((new MaxRule(4))->passes('1000'));
+        self::assertFalse((new MinRule(10))->passes('15'));
+    }
 }

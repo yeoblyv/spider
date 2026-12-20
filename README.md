@@ -32,6 +32,15 @@ cd my-app                 # .env and APP_KEY are created for you
 php -S localhost:8000 -t Public Public/index.php
 ```
 
+Open <http://localhost:8000> for the welcome page. The sample search page
+needs MySQL: set the `DB_*` values in `.env`, create the database, then load
+the schema and the sample articles:
+
+```bash
+php bin/spider migrate
+php bin/spider db:seed
+```
+
 The framework itself is the library `yeoblyv/spider`; your application starts
 from the `yeoblyv/spider-skeleton` project. Until the first release is on
 Packagist, see [Installation](docs/getting-started/installation.md#creating-a-project)

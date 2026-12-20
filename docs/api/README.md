@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**264 symbols documented.**
+**266 symbols documented.**
 
 ## Spider\Cache
 
@@ -327,11 +327,13 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Queue\DatabaseQueue](./databasequeue.md)
 - [Spider\Queue\DeadLetterEntry](./deadletterentry.md)
 - [Spider\Queue\JobInterface](./jobinterface.md)
+- [Spider\Queue\JobPayload](./jobpayload.md)
 - [Spider\Queue\QueuedJob](./queuedjob.md)
 - [Spider\Queue\QueueEnvelope](./queueenvelope.md)
 - [Spider\Queue\QueueInterface](./queueinterface.md)
 - [Spider\Queue\RedisQueue](./redisqueue.md)
 - [Spider\Queue\RetryPolicy](./retrypolicy.md)
+- [Spider\Queue\UndecodableJobException](./undecodablejobexception.md)
 
 ## Spider\Redis
 
