@@ -41,6 +41,22 @@ final class InMemoryTokenRepository implements TokenRepositoryInterface
         }
     }
 
+    public function revokeIfActive(string $id): bool
+    {
+        foreach ($this->byHash as $record) {
+            if ($record->id === $id) {
+                if ($record->revokedAt !== null) {
+                    return false;
+                }
+                $this->revokeById($id);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function revokeByFamily(string $family): void
     {
         foreach ($this->byHash as $hash => $record) {

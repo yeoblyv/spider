@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `TokenRepositoryInterface` gains `revokeIfActive()`, which revokes a token only
+  if it is still active. `DatabaseRateLimiter::hit()` rejects a window shorter
+  than one second.
 - Require PHP 8.3 or later. CI now covers PHP 8.3, 8.4 and 8.5 on Linux, macOS and Windows.
 - Redis adapters now require an explicit `composer require predis/predis:^3.8`
   in applications that use them. Other installations no longer pull in Predis.
@@ -22,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error.
 
 ### Fixed
+- Database-backed rate limiting and login throttling count parallel requests
+  exactly and no longer fail for a new client's parallel first requests. A
+  refresh token can be rotated at most once, also under parallel requests.
 - Migrations now apply all pending versions in one MySQL run, record a version
   only after its `up()` method succeeds, preserve the original failure, and
   roll back versions in deterministic order.

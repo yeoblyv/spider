@@ -46,6 +46,17 @@ Looked up regardless of expiry/revocation state — callers decide what those me
 **Returns** `void`
 **Since** 1.0.0
 
+### `revokeIfActive(string $id): bool` {#tokenrepositoryinterface-revokeifactive}
+
+Revoke the token only if it is not revoked yet. Of several concurrent calls for the same token, exactly one returns true.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$id` | `string` |  |
+
+**Returns** `bool` — True when this call revoked the token.
+**Since** 1.0.0
+
 ### `revokeByFamily(string $family): void` {#tokenrepositoryinterface-revokebyfamily}
 
 | Parameter | Type | Description |

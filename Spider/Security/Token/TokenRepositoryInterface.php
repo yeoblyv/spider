@@ -14,5 +14,15 @@ interface TokenRepositoryInterface
 
     public function revokeById(string $id): void;
 
+    /**
+     * Revoke the token only if it is not revoked yet. Of several concurrent
+     * calls for the same token, exactly one returns true.
+     *
+     * @return bool True when this call revoked the token.
+     *
+     * @since 1.0.0
+     */
+    public function revokeIfActive(string $id): bool;
+
     public function revokeByFamily(string $family): void;
 }
