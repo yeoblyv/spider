@@ -46,6 +46,18 @@ ResponseEmitter (writes status/headers/body to the real response)
 
 `RoutingMiddleware` is the last entry: it resolves the matched route via `Router`, dispatches it through `Dispatcher`, and returns the resulting response back up through every middleware that wraps it — each middleware can inspect/modify the response on the way out, which is how `SecurityHeadersMiddleware` and `FrameMiddleware` attach headers or wrap HTML around whatever the route produced.
 
+## Request construction
+
+`ServerRequestFactory::fromGlobals()` builds the request from PHP's superglobals before any middleware runs; `fromArrays()` does the same from explicit arrays and is what tests use.
+
+- **Paths are kept verbatim.** A request target that starts with `/` becomes the path as written: no slash collapsing, no dot-segment removal. `//admin`, `///x` and `/time/12:30` are routed as they are (usually to a 404), so the application sees the same path an upstream proxy saw.
+- **Absolute-form targets** (`http://host/path`) are accepted; their authority replaces the `Host` header.
+- **Malformed input is a 400.** Any other target (for example `*`), a `Host` value that is not a host name or IP literal with an optional port in 1..65535, and an empty method raise `BadRequestHttpException`. The front controller answers it with a plain-text `400 Bad Request` and logs only the fixed exception message.
+- **IPv6 hosts** such as `[::1]:8080` are accepted and keep their brackets in the URI.
+- **Base path.** The directory of `SCRIPT_NAME` is stripped from the path only when `SCRIPT_NAME` is a `.php` front controller and the path starts with that directory on a segment boundary. Under the built-in server, static files in subdirectories of `Public/` therefore keep their path.
+- **Authorization fallbacks.** When `HTTP_AUTHORIZATION` is missing, the header is taken from `REDIRECT_HTTP_AUTHORIZATION` (Apache with PHP-FPM after a rewrite), then built from `PHP_AUTH_USER`/`PHP_AUTH_PW` (Basic) or `PHP_AUTH_DIGEST` (Digest).
+- `X-Forwarded-Proto` handling is unchanged; trusting proxy headers is configured separately.
+
 ## Two pipelines, never both
 
 `index.php` inspects the request path once, before building anything: a path starting with `/api/` gets the API pipeline; everything else gets the web pipeline. Only one is ever constructed per request — the API pipeline never touches session/CSRF/CSP, and the web pipeline never resolves the database-backed rate limiter the API pipeline needs, so neither pays for the other's dependencies.

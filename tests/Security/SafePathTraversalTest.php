@@ -54,4 +54,18 @@ final class SafePathTraversalTest extends TestCase
         yield 'trailing parent segment' => ['/a/..'];
         yield 'backslash-encoded parent segment' => ['/a\\..\\outside.txt'];
     }
+
+    /** @return iterable<string, array{string}> */
+    public static function unparseablePaths(): iterable
+    {
+        yield 'colon in segment' => ['/time/12:30'];
+        yield 'triple slash' => ['///x'];
+        yield 'port-like suffix' => ['/a:65536'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unparseablePaths')]
+    public function test_unparseable_paths_are_rejected_without_error(string $path): void
+    {
+        self::assertNull(SafePath::resolveInside($this->base, $path));
+    }
 }

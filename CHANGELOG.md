@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Request paths that start with `//` are kept as written instead of being
+  rewritten by URL parsing.
 - Require PHP 8.3 or later. CI now covers PHP 8.3, 8.4 and 8.5 on Linux, macOS and Windows.
 - Redis adapters now require an explicit `composer require predis/predis:^3.8`
   in applications that use them. Other installations no longer pull in Predis.
@@ -17,11 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `ServerRequestFactory::fromArrays()` builds a request from explicit server
+  parameters and request data.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
   `MigrationException` that preserves the failed migration and its original
   error.
 
 ### Fixed
+- Requests with unusual paths, IPv6 Host literals or malformed Host headers no
+  longer fail before the error handler runs; malformed ones get a 400 response.
+  Static files in subdirectories of `Public/` are served by the built-in server,
+  and the Authorization header is recovered from Apache rewrite variables.
 - Migrations now apply all pending versions in one MySQL run, record a version
   only after its `up()` method succeeds, preserve the original failure, and
   roll back versions in deterministic order.
