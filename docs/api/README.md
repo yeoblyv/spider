@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**275 symbols documented.**
+**276 symbols documented.**
 
 ## Spider\Cache
 
@@ -411,6 +411,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Security\Crypto\CryptoException](./cryptoexception.md)
 - [Spider\Security\Crypto\CryptoInterface](./cryptointerface.md)
 - [Spider\Security\Crypto\KeyRing](./keyring.md)
+- [Spider\Security\Crypto\KeyRingFactory](./keyringfactory.md)
 
 ## Spider\Security\Csp
 

@@ -47,7 +47,7 @@ composer create-project yeoblyv/spider-skeleton my-app
 cd my-app
 ```
 
-`create-project` copies `.env.example` to `.env` and fills `APP_KEY` with a fresh random key. Framework updates come through `composer update yeoblyv/spider` and never touch your application files.
+`create-project` copies `.env.example` to `.env` and fills `APP_KEY` and `APP_PEPPER` with fresh random values. Framework updates come through `composer update yeoblyv/spider` and never touch your application files.
 
 Until the first release is published on Packagist, create the project from a clone of the framework repository:
 
@@ -92,7 +92,7 @@ my-app/
 
 Spider uses environment variables for environment-specific configuration, keeping secrets out of version control.
 
-1. `create-project` creates `.env` from `.env.example` with a fresh `APP_KEY`. Without it, copy the file yourself and set `APP_KEY` to `php -r "echo base64_encode(random_bytes(32));"`.
+1. `create-project` creates `.env` from `.env.example` with a fresh `APP_KEY` and `APP_PEPPER`. Without it, copy the file yourself and set each of them to the output of `php -r "echo base64_encode(random_bytes(32));"`.
 2. Fill in your database credentials.
 3. Create the database before the first migration:
 
@@ -120,7 +120,9 @@ run is safe when no new migration files are pending.
 APP_ENV=dev          # required: dev | prod
 APP_DEBUG=true       # true | false; must be false when APP_ENV=prod
 LOG_LEVEL=debug      # PSR-3 level; defaults to warning in prod, debug in dev
-APP_KEY=
+APP_KEY=             # required: base64, at least 32 bytes
+APP_PREVIOUS_KEYS=   # optional: old keys after a rotation, comma-separated
+APP_PEPPER=          # base64, at least 32 bytes; needed to hash passwords
 
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -140,6 +142,14 @@ Error`.
 - `LOG_LEVEL` accepts the PSR-3 names (`debug` through `emergency`) and the
   aliases `warn`, `err`, `crit` and `emerg`, in any case. Unset means `warning`
   in `prod` and `debug` in `dev`.
+
+- `APP_KEY` is required: base64 (an optional `base64:` prefix is allowed) of at
+  least 32 bytes. It protects tokens, recovery codes, signatures and encrypted
+  data. To rotate it, see [Rotating the application key](../architecture/auth.md#rotating-the-application-key).
+- `APP_PREVIOUS_KEYS` lists earlier keys, comma-separated, that must stay
+  readable after a rotation.
+- `APP_PEPPER` (base64, at least 32 bytes) is read only when passwords are
+  hashed. Never change it: a new pepper invalidates every stored password hash.
 
 `.env` must be saved as UTF-8; a byte order mark is ignored.
 

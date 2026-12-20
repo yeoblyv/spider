@@ -65,4 +65,13 @@ final class RecoveryCodeGeneratorTest extends TestCase
 
         self::assertNull($otherGenerator->verify($codes[0]->plaintext, [$codes[0]->hash]));
     }
+
+    public function test_a_code_generated_before_a_key_rotation_still_verifies(): void
+    {
+        $codes = $this->generator()->generate(2);
+        $hashes = array_map(static fn ($code): string => $code->hash, $codes);
+        $rotated = new RecoveryCodeGenerator(new Crypto(new KeyRing([1 => str_repeat('a', 32), 2 => str_repeat('b', 32)], 2)));
+
+        self::assertSame(1, $rotated->verify($codes[1]->plaintext, $hashes));
+    }
 }

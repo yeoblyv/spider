@@ -216,4 +216,15 @@ final class TokenServiceTest extends TestCase
         self::assertNotNull($this->repository->findByHash($this->crypto->hmac($issued->plaintext))?->revokedAt);
         self::assertSame(AlertSeverity::Critical, $alerts->alerts()[0]['severity']);
     }
+
+    public function test_tokens_issued_under_a_previous_key_still_resolve_and_rotate(): void
+    {
+        $access = $this->service()->issue(new TestIdentity('7'));
+        $refresh = $this->service()->issue(new TestIdentity('7'), kind: TokenKind::Refresh);
+        $this->crypto = new Crypto(new KeyRing([1 => str_repeat('k', 32), 2 => str_repeat('n', 32)], 2));
+
+        self::assertSame('7', $this->service()->resolve($access->plaintext)?->subjectId);
+        $rotated = $this->service()->rotate($refresh->plaintext);
+        self::assertSame('7', $this->service()->resolve($rotated->plaintext)?->subjectId);
+    }
 }

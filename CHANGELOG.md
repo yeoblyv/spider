@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- A missing, malformed or shorter-than-32-byte `APP_KEY` stops boot, and
+  `KeyRing` rejects keys under 32 bytes. `Crypto::hmac()` returns
+  `v<key version>:<hex>`, and `hmacVerify()` checks against the key version
+  the value names; the `tokens.token_hash` column is `VARCHAR(80)`. Tokens and
+  recovery codes hashed in the old format no longer verify.
 - The application refuses to boot with a missing or invalid `APP_ENV` (exactly
   `dev` or `prod`), `APP_DEBUG` (boolean, never true in prod) or `LOG_LEVEL`,
   checked by the new `Spider\Config\RuntimeEnvironment` before any service is
@@ -53,6 +58,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- The skeleton builds the key ring from `APP_KEY` and the optional
+  `APP_PREVIOUS_KEYS` at boot (`Spider\Security\Crypto\KeyRingFactory`; key
+  versions are derived from the key bytes) and provides `KeyRing`,
+  `CryptoInterface`, `PasswordHasherInterface` (from a separate `APP_PEPPER`),
+  `TokenServiceInterface`, `Throttler` and `Gate` as container services.
+  `create-project` generates `APP_PEPPER` along with `APP_KEY`.
+  `CryptoInterface::hmacCandidates()` and `KeyRing::versions()` support lookups
+  across key versions.
 - `TokenGuardInterface` (`claims()` of the presented token),
   `RequireScopeMiddleware` for per-route scope checks (403 with an
   `insufficient_scope` challenge), the `auth.claims` request attribute set by
@@ -138,6 +151,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Rotating `APP_KEY` no longer invalidates tokens and MFA recovery codes:
+  hashes record their key version and stay valid while the old key is listed
+  in `APP_PREVIOUS_KEYS`. The password pepper is separate from `APP_KEY`.
 - Environment handling fails closed: configuration errors name the variable but
   never its value, and anything thrown outside the middleware pipeline is
   answered with a generic 500 by the new `Spider\Http\LastResortErrorHandler`

@@ -72,7 +72,21 @@ use Spider\Routing\RouteCollection;
 use Spider\Routing\Router;
 use Spider\Security\Audit\AuditLoggerInterface;
 use Spider\Security\Audit\Psr3AuditLogger;
+use Spider\Security\Auth\Throttle\DatabaseThrottleStore;
+use Spider\Security\Auth\Throttle\Throttler;
+use Spider\Security\Auth\Throttle\ThrottleStoreInterface;
+use Spider\Security\Authorization\Gate;
+use Spider\Security\Crypto\Crypto;
+use Spider\Security\Crypto\CryptoInterface;
+use Spider\Security\Crypto\KeyRing;
+use Spider\Security\Crypto\KeyRingFactory;
 use Spider\Security\Csp\Nonce;
+use Spider\Security\Password\Argon2PasswordHasher;
+use Spider\Security\Password\PasswordHasherInterface;
+use Spider\Security\Token\DatabaseTokenRepository;
+use Spider\Security\Token\TokenRepositoryInterface;
+use Spider\Security\Token\TokenService;
+use Spider\Security\Token\TokenServiceInterface;
 
 /**
  * Builds and returns the container that Public/index.php (the HTTP front
@@ -102,6 +116,13 @@ return (static function (): Container {
     $appEnv = $runtime->name();
     $logLevel = $runtime->logLevel();
 
+    // APP_KEY (and any APP_PREVIOUS_KEYS still needed after a rotation) is
+    // checked here too, so a missing or short key stops both entry points.
+    $keyRing = KeyRingFactory::fromEnvironmentValues(
+        (string)EnvLoader::get('APP_KEY', ''),
+        (string)EnvLoader::get('APP_PREVIOUS_KEYS', ''),
+    );
+
     // The autowiring cache has to be consulted before the container itself
     // exists (its recipes are constructor arguments, not a lazy service), so
     // clock/paths/cache-backend are built directly here rather than resolved
@@ -118,6 +139,7 @@ return (static function (): Container {
     $di = new Container($autowiringCache->has() ? $autowiringCache->load() : []);
 
     $di->set(RuntimeEnvironment::class, fn () => $runtime);
+    $di->set(KeyRing::class, fn () => $keyRing);
     $di->set(ClockInterface::class, fn () => $clock);
     $di->set(PathProvider::class, fn () => $paths);
     $di->set(CacheInterface::class, fn () => $cache);
@@ -296,6 +318,29 @@ return (static function (): Container {
 
         return $webhookUrl === '' ? new NullAlertNotifier() : new WebhookAlertNotifier($webhookUrl);
     });
+
+    // Security services. Guards are request-scoped and stay unbound.
+    $di->set(CryptoInterface::class, fn ($c) => new Crypto($c->get(KeyRing::class)));
+    // The pepper is separate from APP_KEY and must never change: rotating it
+    // would invalidate every stored password hash. It is read only when
+    // passwords are hashed, so apps without passwords need not set it.
+    $di->set(PasswordHasherInterface::class, fn () => new Argon2PasswordHasher(
+        KeyRingFactory::decodeKey('APP_PEPPER', (string)EnvLoader::get('APP_PEPPER', '')),
+    ));
+    $di->set(TokenRepositoryInterface::class, fn ($c) => new DatabaseTokenRepository($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
+    $di->set(TokenServiceInterface::class, fn ($c) => new TokenService(
+        $c->get(TokenRepositoryInterface::class),
+        $c->get(CryptoInterface::class),
+        $c->get(ClockInterface::class),
+        $c->get(AlertNotifierInterface::class),
+    ));
+    $di->set(ThrottleStoreInterface::class, fn ($c) => new DatabaseThrottleStore($c->get(DatabaseInterface::class)));
+    $di->set(Throttler::class, fn ($c) => new Throttler(
+        $c->get(ThrottleStoreInterface::class),
+        $c->get(ClockInterface::class),
+        alerts: $c->get(AlertNotifierInterface::class),
+    ));
+    $di->set(Gate::class, fn () => new Gate());
 
     $di->set(ConsentLoggerInterface::class, fn ($c) => new DatabaseConsentLogger($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 

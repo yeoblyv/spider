@@ -101,13 +101,28 @@ Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(
 
 `KeyRing` holds one or more versioned root keys (sourced from the environment or a KMS — it never generates or persists key material itself) and names one as `current`. `Crypto` never uses a root key directly: every operation (`encrypt`/`decrypt`, `sign`/`verify`, `hmac`/`hmacVerify`) derives a purpose-specific subkey from the root via HKDF first, so one rotatable root key safely serves all three purposes without key reuse across them. Ciphertext and signatures embed the key *version* they were produced with, so rotating `KeyRing`'s current version doesn't break decrypting/verifying material issued under an older one — as long as that older version is still present in the ring.
 
+The skeleton builds the ring from the environment at boot, with `KeyRingFactory`: `APP_KEY` is the current key and `APP_PREVIOUS_KEYS` (comma-separated) the older ones, all base64 and at least 32 bytes. A missing, malformed or short key stops both entry points. A key's version is derived from its bytes, so a key keeps its version when it moves from `APP_KEY` to `APP_PREVIOUS_KEYS`, and nobody numbers keys by hand. The container then provides `KeyRing`, `CryptoInterface`, `TokenServiceInterface`, `Throttler` and `Gate` as shared services. `PasswordHasherInterface` uses its own `APP_PEPPER`, never `APP_KEY`, so rotating the key never touches password hashes. Guards are request-scoped and are not container services.
+
 ```php
-$keyRing = new KeyRing([1 => $oldKeyBytes, 2 => $newKeyBytes], currentVersion: 2);
+$keyRing = KeyRingFactory::fromEnvironmentValues($appKey, $previousKeys);
 $crypto = new Crypto($keyRing);
 
-$ciphertext = $crypto->encrypt($plaintext); // encrypted under version 2
-$crypto->decrypt($olderCiphertext);         // still decrypts version-1 material
+$ciphertext = $crypto->encrypt($plaintext); // under the current key
+$crypto->decrypt($olderCiphertext);         // still works while its key is in the ring
+$crypto->hmac($token);                      // "v<version>:<64 hex>"
 ```
+
+Token hashes and MFA recovery-code hashes are HMACs in the `v<version>:<hex>` form, so they record the key that made them. `TokenService` looks a presented token up under every key in the ring, current key first, and recovery codes verify against the version they name.
+
+### Rotating the application key
+
+1. Generate a new key: `php -r "echo base64_encode(random_bytes(32));"`.
+2. Set it as `APP_KEY` and move the old value into `APP_PREVIOUS_KEYS`.
+3. Deploy. New tokens, codes and ciphertext use the new key; existing ones keep working.
+4. Wait at least as long as the longest refresh-token lifetime, and for as long as recovery codes and encrypted data made with the old key must stay usable.
+5. Remove the old key from `APP_PREVIOUS_KEYS` and deploy again.
+
+Removing a key invalidates every token, recovery code, signature and ciphertext made with it.
 
 ## Gate and PolicyInterface
 

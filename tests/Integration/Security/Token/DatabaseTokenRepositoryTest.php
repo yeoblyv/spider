@@ -111,4 +111,12 @@ final class DatabaseTokenRepositoryTest extends TestCase
     {
         self::assertFalse($this->repository->revokeIfActive('missing'));
     }
+
+    public function test_a_versioned_hash_round_trips_at_full_width(): void
+    {
+        $hash = 'v2147483647:' . str_repeat('f', 64);
+        $this->repository->insert($this->record('tok-wide', $hash));
+
+        self::assertSame('tok-wide', $this->repository->findByHash($hash)?->id);
+    }
 }

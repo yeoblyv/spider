@@ -13,6 +13,8 @@ use Spider\Security\Crypto\CryptoInterface;
  * {@see \Spider\Security\Token\TokenService} hashes opaque tokens with —
  * per auth-toolkit-spec.md A5's "recovery codes stored hashed": only
  * {@see RecoveryCode::$hash} is meant to be persisted, never the plaintext.
+ * The hash names the key version that made it, so stored codes keep
+ * verifying after an APP_KEY rotation while the old key stays in the ring.
  */
 final class RecoveryCodeGenerator
 {

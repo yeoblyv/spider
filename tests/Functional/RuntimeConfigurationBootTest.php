@@ -41,6 +41,8 @@ final class RuntimeConfigurationBootTest extends TestCase
         yield 'debug in production' => [['APP_ENV' => 'prod', 'APP_DEBUG' => 'true'], 'APP_DEBUG', 'true'];
         yield 'unknown APP_DEBUG' => [['APP_ENV' => 'dev', 'APP_DEBUG' => 'maybe'], 'APP_DEBUG', 'maybe'];
         yield 'unknown LOG_LEVEL' => [['APP_ENV' => 'prod', 'LOG_LEVEL' => 'verbose'], 'LOG_LEVEL', 'verbose'];
+        yield 'APP_KEY not base64' => [['APP_ENV' => 'prod', 'APP_KEY' => 'not base64 at all!'], 'APP_KEY', 'not base64'];
+        yield 'APP_KEY of 16 bytes' => [['APP_ENV' => 'prod', 'APP_KEY' => base64_encode(str_repeat('s', 16))], 'APP_KEY', base64_encode(str_repeat('s', 16))];
     }
 
     /** @param array<string, string> $env */
@@ -85,7 +87,14 @@ final class RuntimeConfigurationBootTest extends TestCase
      */
     private static function runScript(array $command, array $env): array
     {
-        $env += ['APP_DEBUG' => 'false', 'LOG_LEVEL' => 'warning', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '1', 'DB_PASS' => ''];
+        $env += [
+            'APP_DEBUG' => 'false',
+            'LOG_LEVEL' => 'warning',
+            'APP_KEY' => base64_encode(str_repeat('k', 32)),
+            'DB_HOST' => '127.0.0.1',
+            'DB_PORT' => '1',
+            'DB_PASS' => '',
+        ];
         $errorLog = (string) tempnam(sys_get_temp_dir(), 'spider-boot-');
         $process = proc_open(
             [PHP_BINARY, '-d', 'error_log=' . $errorLog, ...$command],
