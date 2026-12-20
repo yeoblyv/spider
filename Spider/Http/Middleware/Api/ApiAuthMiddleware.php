@@ -22,6 +22,11 @@ use Spider\Security\Auth\TokenGuardInterface;
  *
  * With a {@see TokenGuardInterface}, the token's claims are attached too, as
  * {@see self::CLAIMS_ATTRIBUTE}, for {@see RequireScopeMiddleware}.
+ *
+ * A response to an authenticated request carries `Cache-Control: no-store`
+ * unless the handler set its own Cache-Control, so neither a shared cache
+ * nor the client keeps data meant for one caller. Error responses already
+ * carry it through {@see \Spider\Http\ProblemDetails}.
  */
 final class ApiAuthMiddleware implements MiddlewareInterface
 {
@@ -51,6 +56,8 @@ final class ApiAuthMiddleware implements MiddlewareInterface
             }
         }
 
-        return $handler->handle($request);
+        $response = $handler->handle($request);
+
+        return $response->hasHeader('Cache-Control') ? $response : $response->withHeader('Cache-Control', 'no-store');
     }
 }

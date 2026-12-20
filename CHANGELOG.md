@@ -232,6 +232,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Responses to authenticated API requests carry `Cache-Control: no-store`
+  unless the handler set its own Cache-Control, so a shared cache or the
+  client never keeps data meant for one caller. Only error responses
+  carried it before.
 - A `Query` shared through the container no longer carries one statement's
   conditions into the next, so the persistence guide's overview example
   counts every published post, and `where($column, null)` matches the rows
