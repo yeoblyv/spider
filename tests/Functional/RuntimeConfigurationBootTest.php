@@ -41,6 +41,7 @@ final class RuntimeConfigurationBootTest extends TestCase
         yield 'debug in production' => [['APP_ENV' => 'prod', 'APP_DEBUG' => 'true'], 'APP_DEBUG', 'true'];
         yield 'unknown APP_DEBUG' => [['APP_ENV' => 'dev', 'APP_DEBUG' => 'maybe'], 'APP_DEBUG', 'maybe'];
         yield 'unknown LOG_LEVEL' => [['APP_ENV' => 'prod', 'LOG_LEVEL' => 'verbose'], 'LOG_LEVEL', 'verbose'];
+        yield 'invalid TRUSTED_PROXIES' => [['APP_ENV' => 'prod', 'TRUSTED_PROXIES' => '10.0.0.1, not-an-ip'], 'TRUSTED_PROXIES', 'not-an-ip'];
         yield 'APP_KEY not base64' => [['APP_ENV' => 'prod', 'APP_KEY' => 'not base64 at all!'], 'APP_KEY', 'not base64'];
         yield 'APP_KEY of 16 bytes' => [['APP_ENV' => 'prod', 'APP_KEY' => base64_encode(str_repeat('s', 16))], 'APP_KEY', base64_encode(str_repeat('s', 16))];
     }

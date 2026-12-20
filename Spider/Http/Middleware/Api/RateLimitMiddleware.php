@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Spider\Http\ClientIp;
 use Spider\Http\Exception\TooManyRequestsHttpException;
 use Spider\Http\RateLimit\RateLimiterInterface;
 use Spider\Security\Auth\Identity;
@@ -64,9 +65,8 @@ final class RateLimitMiddleware implements MiddlewareInterface
             return 'id:' . $identity->id();
         }
 
-        $serverParams = $request->getServerParams();
-        $ip = is_string($serverParams['REMOTE_ADDR'] ?? null) ? $serverParams['REMOTE_ADDR'] : 'unknown';
-
-        return "ip:{$ip}";
+        // The client address resolved through trusted proxies, so clients
+        // behind one load balancer do not share a bucket.
+        return 'ip:' . ClientIp::of($request);
     }
 }

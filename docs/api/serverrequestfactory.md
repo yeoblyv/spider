@@ -17,6 +17,15 @@ Builds a {@see ServerRequest} either explicitly or from PHP's superglobals.
 
 ## Methods
 
+### `__construct(?Spider\Http\TrustedProxies $trustedProxies): mixed` {#serverrequestfactory-__construct}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$trustedProxies` | `?Spider\Http\TrustedProxies` | Proxies whose X-Forwarded-For and X-Forwarded-Proto headers are believed; none by default, so those headers are ignored unless the direct peer is listed. |
+
+**Returns** `mixed`
+**Since** 1.0.0
+
 ### `createServerRequest(string $method, mixed $uri, array $serverParams): Psr\Http\Message\ServerRequestInterface` {#serverrequestfactory-createserverrequest}
 
 | Parameter | Type | Description |

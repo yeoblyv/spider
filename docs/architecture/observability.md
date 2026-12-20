@@ -79,7 +79,7 @@ A deployment that needs real cross-request aggregation implements `MetricsInterf
 | **Liveness** (`/health`) | Nothing external | "Is the process up and running the pipeline at all." A database outage must never fail this — killing an otherwise-healthy process over a dependency it can't restart just makes the outage worse. |
 | **Readiness** (`/ready`) | The database (`SELECT 1`) | "Is the process up *and* able to serve real traffic." `503` when a critical dependency is unreachable, so a load balancer stops routing to this instance until it recovers. |
 
-`RateLimitMiddleware` explicitly excepts `/api/v1/health` from its own limits (mirroring how `FrameMiddleware`/`CsrfMiddleware` except certain paths) — a health check that gets rate-limited during exactly the load spike an orchestrator is trying to detect defeats its own purpose.
+`RateLimitMiddleware` explicitly excepts `/api/v1/health` and `/api/v1/ready` from its own limits (mirroring how `FrameMiddleware`/`CsrfMiddleware` except certain paths) — a health check that gets rate-limited during exactly the load spike an orchestrator is trying to detect defeats its own purpose. Readiness has a second reason: the rate limiter is database-backed, so with the database down it would fail first and turn the probe's documented `503` into a `500`.
 
 ## Alerting vs. error reporting
 

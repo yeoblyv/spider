@@ -9,16 +9,30 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Message\UriInterface;
+use Spider\Http\ClientIp;
 use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\UploadedFile;
 use Spider\Http\Message\Uri;
+use Spider\Http\TrustedProxies;
 
 /**
  * Builds a {@see ServerRequest} either explicitly or from PHP's superglobals.
  */
 final class ServerRequestFactory implements ServerRequestFactoryInterface
 {
+    private readonly TrustedProxies $trustedProxies;
+
+    /**
+     * @param TrustedProxies|null $trustedProxies Proxies whose X-Forwarded-For and X-Forwarded-Proto
+     *                                            headers are believed; none by default, so those headers
+     *                                            are ignored unless the direct peer is listed.
+     */
+    public function __construct(?TrustedProxies $trustedProxies = null)
+    {
+        $this->trustedProxies = $trustedProxies ?? TrustedProxies::none();
+    }
+
     /** @param array<string, mixed> $serverParams */
     public function createServerRequest(string $method, $uri, array $serverParams = []): ServerRequestInterface
     {
@@ -87,6 +101,7 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
         }
 
         $request = $request
+            ->withAttribute(ClientIp::ATTRIBUTE, $this->clientIp($server))
             ->withCookieParams($cookies)
             ->withQueryParams($query)
             ->withUploadedFiles($this->normalizeUploadedFiles($files));
@@ -102,16 +117,80 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
     }
 
     /**
+     * https when the server says so (HTTPS on), or when a trusted proxy
+     * forwarded the request with `X-Forwarded-Proto: https` (first value).
+     *
+     * @param array<string, mixed> $server
+     */
+    private function scheme(array $server): string
+    {
+        $https = $server['HTTPS'] ?? '';
+        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
+            return 'https';
+        }
+        if ($this->fromTrustedProxy($server)) {
+            $forwarded = is_string($server['HTTP_X_FORWARDED_PROTO'] ?? null) ? $server['HTTP_X_FORWARDED_PROTO'] : '';
+            if (strtolower(trim(explode(',', $forwarded)[0])) === 'https') {
+                return 'https';
+            }
+        }
+
+        return 'http';
+    }
+
+    /**
+     * The client address: the direct peer, or, when the peer is a trusted
+     * proxy, the right-most X-Forwarded-For entry that is not itself a
+     * trusted proxy (the left-most when all are). A header with any entry
+     * that is not an IP address is ignored.
+     *
+     * @param array<string, mixed> $server
+     */
+    private function clientIp(array $server): string
+    {
+        $peer = is_string($server['REMOTE_ADDR'] ?? null) ? $server['REMOTE_ADDR'] : '';
+        $peer = TrustedProxies::normalize($peer) ?? ($peer !== '' ? $peer : 'unknown');
+        if (!$this->fromTrustedProxy($server)) {
+            return $peer;
+        }
+
+        $header = is_string($server['HTTP_X_FORWARDED_FOR'] ?? null) ? $server['HTTP_X_FORWARDED_FOR'] : '';
+        if (trim($header) === '') {
+            return $peer;
+        }
+        $chain = [];
+        foreach (explode(',', $header) as $entry) {
+            $address = TrustedProxies::normalize($entry);
+            if ($address === null) {
+                return $peer;
+            }
+            $chain[] = $address;
+        }
+        for ($i = count($chain) - 1; $i >= 0; $i--) {
+            if (!$this->trustedProxies->contains($chain[$i])) {
+                return $chain[$i];
+            }
+        }
+
+        return $chain[0];
+    }
+
+    /** @param array<string, mixed> $server */
+    private function fromTrustedProxy(array $server): bool
+    {
+        $peer = $server['REMOTE_ADDR'] ?? null;
+
+        return is_string($peer) && $this->trustedProxies->contains($peer);
+    }
+
+    /**
      * @param array<string, mixed> $server
      *
      * @throws BadRequestHttpException
      */
     private function uriFromServerParams(array $server): UriInterface
     {
-        $https = $server['HTTPS'] ?? '';
-        $scheme = ($https !== '' && $https !== 'off') || ($server['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'
-            ? 'https'
-            : 'http';
+        $scheme = $this->scheme($server);
 
         $target = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
         $queryInTarget = '';

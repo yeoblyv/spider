@@ -140,4 +140,17 @@ final class RuntimeEnvironmentTest extends TestCase
             }
         }
     }
+
+    public function test_trusted_proxies_are_read_and_empty_means_none(): void
+    {
+        $runtime = RuntimeEnvironment::fromArray(['APP_ENV' => 'prod', 'TRUSTED_PROXIES' => '10.0.0.0/8, 2001:db8::/32']);
+
+        self::assertTrue($runtime->trustedProxies()->contains('10.1.2.3'));
+        self::assertTrue(RuntimeEnvironment::fromArray(['APP_ENV' => 'prod'])->trustedProxies()->isEmpty());
+    }
+
+    public function test_an_invalid_trusted_proxy_refuses_to_boot(): void
+    {
+        $this->assertRejected(['APP_ENV' => 'prod', 'TRUSTED_PROXIES' => '10.0.0.1, not-an-ip'], 'TRUSTED_PROXIES entry 2', 'not-an-ip');
+    }
 }

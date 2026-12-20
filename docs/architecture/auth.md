@@ -56,6 +56,8 @@ if ($credential === null || !$verified) {
 }
 ```
 
+Construct it with the client address from `ClientIp::of($request)`, not `REMOTE_ADDR`: behind a load balancer every request has the balancer's `REMOTE_ADDR`, and the per-IP login throttle would then lock out everyone at once. `ClientIp` reads the address `ServerRequestFactory` resolved through `TRUSTED_PROXIES`.
+
 An unknown identifier still runs a full `password_verify()`-shaped check against a fixed dummy hash, and the exception message is identical either way — so neither response timing nor content tells an attacker whether an account exists (anti-enumeration, auth-toolkit-spec.md §4). `user()` separately enforces idle and absolute session timeouts, logging out and returning `null` once either elapses; both login and logout rotate the session ID (fixation prevention).
 
 **`BearerGuard`** and **`ApiKeyGuard`** — both extend `AbstractTokenGuard`, which resolves an `Authorization: Bearer <token>` or `X-Api-Key: <token>` header (respectively) through `TokenServiceInterface::resolve()`. Neither has a meaningful `attempt(string $id, string $secret)` — a token guard authenticates from a presented token, not an id/secret pair — so that method throws `\BadMethodCallException`.

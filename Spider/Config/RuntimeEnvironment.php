@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spider\Config;
 
 use Psr\Log\LogLevel;
+use Spider\Http\TrustedProxies;
 
 /**
  * The validated runtime settings every entry point needs before it does
@@ -16,6 +17,9 @@ use Psr\Log\LogLevel;
  * - LOG_LEVEL accepts the eight PSR-3 level names and the aliases warn, err,
  *   crit and emerg (any case); unset or empty means warning in prod and
  *   debug in dev.
+ * - TRUSTED_PROXIES is a comma-separated list of proxy addresses and CIDR
+ *   ranges whose X-Forwarded-For and X-Forwarded-Proto headers are believed;
+ *   unset or empty trusts no proxy (see {@see TrustedProxies}).
  *
  * Every failure is an {@see InvalidConfigurationException} whose message
  * names the variable and the accepted values, never the received value.
@@ -45,6 +49,7 @@ final readonly class RuntimeEnvironment
         private string $name,
         private bool $debug,
         private string $logLevel,
+        private TrustedProxies $trustedProxies,
     ) {
     }
 
@@ -80,7 +85,13 @@ final readonly class RuntimeEnvironment
             );
         }
 
-        return new self($name, $debug, $level);
+        try {
+            $proxies = TrustedProxies::fromString($read('TRUSTED_PROXIES'));
+        } catch (\InvalidArgumentException $e) {
+            throw new InvalidConfigurationException($e->getMessage(), 0, $e);
+        }
+
+        return new self($name, $debug, $level, $proxies);
     }
 
     /**
@@ -94,6 +105,7 @@ final readonly class RuntimeEnvironment
             'APP_ENV' => getenv('APP_ENV'),
             'APP_DEBUG' => getenv('APP_DEBUG'),
             'LOG_LEVEL' => getenv('LOG_LEVEL'),
+            'TRUSTED_PROXIES' => getenv('TRUSTED_PROXIES'),
         ]);
     }
 
@@ -136,5 +148,11 @@ final readonly class RuntimeEnvironment
     public function logLevel(): string
     {
         return $this->logLevel;
+    }
+
+    /** The proxies whose forwarding headers are believed; none when TRUSTED_PROXIES is unset. */
+    public function trustedProxies(): TrustedProxies
+    {
+        return $this->trustedProxies;
     }
 }
