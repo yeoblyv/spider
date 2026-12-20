@@ -54,7 +54,7 @@ try {
     set_exception_handler([$lastResort, 'handle']);
 
     try {
-        $request = (new ServerRequestFactory())->fromGlobals();
+        $request = (new ServerRequestFactory($runtime->trustedProxies()))->fromGlobals();
     } catch (BadRequestHttpException $e) {
         // Raised before any middleware runs, so the pipeline's error handlers
         // cannot answer it. Only the fixed message is logged, never request data.
@@ -94,7 +94,7 @@ try {
             new CorsMiddleware($corsOrigins),
             new ApiErrorMiddleware($di->get(LoggerInterface::class), $di->get(ErrorReporterInterface::class)),
             new JsonBodyMiddleware(),
-            new RateLimitMiddleware($di->get(RateLimiterInterface::class), except: ['/api/v1/health']),
+            new RateLimitMiddleware($di->get(RateLimiterInterface::class), except: ['/api/v1/health', '/api/v1/ready']),
             new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
         ];
     } else {

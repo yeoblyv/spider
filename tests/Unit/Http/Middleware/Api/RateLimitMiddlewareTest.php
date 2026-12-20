@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Spider\Http\ClientIp;
 use Spider\Http\Exception\TooManyRequestsHttpException;
 use Spider\Http\Message\Response;
 use Spider\Http\Message\ServerRequest;
@@ -105,5 +106,19 @@ final class RateLimitMiddlewareTest extends TestCase
         $response = $middleware->process($this->request('203.0.113.1'), $this->handler());
 
         self::assertSame(200, $response->getStatusCode());
+    }
+
+    public function test_clients_behind_one_proxy_are_limited_by_their_resolved_address(): void
+    {
+        $middleware = new RateLimitMiddleware(new InMemoryRateLimiter(), limit: 1, windowSeconds: 60);
+        $first = $this->request('10.0.0.5')->withAttribute(ClientIp::ATTRIBUTE, '1.2.3.4');
+        $second = $this->request('10.0.0.5')->withAttribute(ClientIp::ATTRIBUTE, '5.6.7.8');
+
+        $middleware->process($first, $this->handler());
+        $response = $middleware->process($second, $this->handler());
+
+        self::assertSame(200, $response->getStatusCode());
+        $this->expectException(TooManyRequestsHttpException::class);
+        $middleware->process($first, $this->handler());
     }
 }

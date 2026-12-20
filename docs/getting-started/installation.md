@@ -123,6 +123,7 @@ LOG_LEVEL=debug      # PSR-3 level; defaults to warning in prod, debug in dev
 APP_KEY=             # required: base64, at least 32 bytes
 APP_PREVIOUS_KEYS=   # optional: old keys after a rotation, comma-separated
 APP_PEPPER=          # base64, at least 32 bytes; needed to hash passwords
+TRUSTED_PROXIES=     # optional: your load balancers, e.g. 10.0.0.0/8
 
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -151,11 +152,37 @@ Error`.
 - `APP_PEPPER` (base64, at least 32 bytes) is read only when passwords are
   hashed. Never change it: a new pepper invalidates every stored password hash.
 
+- `TRUSTED_PROXIES` lists the load balancers or reverse proxies in front of the
+  application, as IP addresses and CIDR ranges separated by commas. Only when
+  the direct peer is one of them are `X-Forwarded-For` (the client address used
+  by rate limits and login throttles) and `X-Forwarded-Proto` (the request
+  scheme) believed; from anyone else these headers are ignored. Empty, the
+  default, trusts no proxy. List only your own proxies and never `0.0.0.0/0`,
+  which is rejected. The RFC 7239 `Forwarded` header and `X-Forwarded-Host` are
+  not used.
+
 `.env` must be saved as UTF-8; a byte order mark is ignored.
 
 In production, also set `display_errors = Off` and `expose_php = Off` in
 `php.ini`. The front controller turns error display off at runtime, but
 `expose_php` can only be changed in `php.ini`.
+
+## Behind a load balancer
+
+A TLS-terminating load balancer or reverse proxy talks to the application over
+plain HTTP, so without `TRUSTED_PROXIES` every request looks like it comes from
+the proxy, over `http`. Set `TRUSTED_PROXIES` to the proxy addresses to restore
+the real client address and scheme.
+
+With nginx in front of PHP-FPM you can instead let nginx resolve the client
+address itself and pass it on as `REMOTE_ADDR`; then `TRUSTED_PROXIES` stays
+empty:
+
+```nginx
+set_real_ip_from 10.0.0.0/8;   # your load balancers
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+```
 
 ## Apache with PHP-FPM
 

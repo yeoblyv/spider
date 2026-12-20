@@ -62,6 +62,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `TRUSTED_PROXIES` (comma-separated addresses and CIDR ranges, validated at
+  boot by `Spider\Http\TrustedProxies`) and `Spider\Http\ClientIp`: the
+  request factory resolves the client address and scheme through trusted
+  proxies and stores the address in the `client_ip` request attribute, which
+  the API rate limiter now keys on. Pass `ClientIp::of($request)` to
+  `SessionGuard` so login throttling is per client behind a load balancer.
 - A dedicated audit log: the skeleton writes security events to
   `<env>.audit-YYYY-MM-DD.log` at INFO whatever `LOG_LEVEL` says.
   `SessionGuard` (login success and failure, logout), `TokenService` (issue,
@@ -99,6 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- `/api/v1/ready` is exempt from the database-backed rate limiter, so it
+  answers its documented 503 instead of a 500 when the database is down.
 - Forward the Authorization header through the Apache rewrite rules and
   virtual-host template when using PHP-FPM or CGI.
 - A template, server handler file, frame header or footer, or error template
@@ -162,6 +170,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- `X-Forwarded-For` and `X-Forwarded-Proto` are ignored unless the direct peer
+  is listed in `TRUSTED_PROXIES`; until now any client could make a request
+  look like HTTPS. Deployments behind a TLS-terminating proxy see `http` until
+  they set `TRUSTED_PROXIES` (or resolve the client address in nginx).
 - Alerts carry no login ids or client IP addresses, and
   `WebhookAlertNotifier` escapes `&`, `<` and `>` so alert text cannot inject
   chat mentions or links. The webhook URL is marked `#[\SensitiveParameter]`.

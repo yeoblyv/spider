@@ -21,6 +21,9 @@ or empty means false, and debug output is never allowed in prod.
 - LOG_LEVEL accepts the eight PSR-3 level names and the aliases warn, err,
 crit and emerg (any case); unset or empty means warning in prod and
 debug in dev.
+- TRUSTED_PROXIES is a comma-separated list of proxy addresses and CIDR
+ranges whose X-Forwarded-For and X-Forwarded-Proto headers are believed;
+unset or empty trusts no proxy (see {@see TrustedProxies}).
 Every failure is an {@see InvalidConfigurationException} whose message
 names the variable and the accepted values, never the received value.
 
@@ -83,5 +86,12 @@ Whether error details may be shown; never true in prod.
 A PSR-3 level name, lower case.
 
 **Returns** `string`
+**Since** 1.0.0
+
+### `trustedProxies(): Spider\Http\TrustedProxies` {#runtimeenvironment-trustedproxies}
+
+The proxies whose forwarding headers are believed; none when TRUSTED_PROXIES is unset.
+
+**Returns** `Spider\Http\TrustedProxies`
 **Since** 1.0.0
 

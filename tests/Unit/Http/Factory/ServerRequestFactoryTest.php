@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Factory;
 
+use PHPUnit\Framework\Attributes\BackupGlobals;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Spider\Http\ClientIp;
 use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Factory\ServerRequestFactory;
+use Spider\Http\TrustedProxies;
 
 final class ServerRequestFactoryTest extends TestCase
 {
@@ -223,5 +226,83 @@ final class ServerRequestFactoryTest extends TestCase
     private function request(array $server): \Psr\Http\Message\ServerRequestInterface
     {
         return $this->factory->fromArrays($server + ['REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com']);
+    }
+
+    /** @param array<string, string> $server */
+    private function behind(string $proxies, array $server): \Psr\Http\Message\ServerRequestInterface
+    {
+        return (new ServerRequestFactory(TrustedProxies::fromString($proxies)))
+            ->fromArrays($server + ['REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com']);
+    }
+
+    public function test_forwarded_headers_from_an_untrusted_peer_are_ignored(): void
+    {
+        $request = $this->factory->fromArrays([
+            'REQUEST_URI' => '/',
+            'HTTP_HOST' => 'example.com',
+            'REMOTE_ADDR' => '10.0.0.5',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_FOR' => '1.2.3.4',
+        ]);
+
+        self::assertSame('http', $request->getUri()->getScheme());
+        self::assertSame('10.0.0.5', $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    public function test_a_trusted_proxy_supplies_the_client_and_the_scheme(): void
+    {
+        $request = $this->behind('10.0.0.0/8', [
+            'REMOTE_ADDR' => '10.0.0.5',
+            'HTTP_X_FORWARDED_PROTO' => 'HTTPS, http',
+            'HTTP_X_FORWARDED_FOR' => '1.2.3.4',
+        ]);
+
+        self::assertSame('https', $request->getUri()->getScheme());
+        self::assertSame('1.2.3.4', $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function forwardedChains(): iterable
+    {
+        yield 'spoofed left-most entry' => ['6.6.6.6, 1.2.3.4', '1.2.3.4'];
+        yield 'second proxy in the chain' => ['1.2.3.4, 10.0.0.9', '1.2.3.4'];
+        yield 'only trusted proxies' => ['10.0.0.7, 10.0.0.9', '10.0.0.7'];
+        yield 'an invalid entry voids the header' => ['1.2.3.4, unknown', '10.0.0.5'];
+        yield 'IPv4-mapped IPv6 entry' => ['::ffff:1.2.3.4', '1.2.3.4'];
+        yield 'IPv6 client' => ['2001:db8::7', '2001:db8::7'];
+    }
+
+    #[DataProvider('forwardedChains')]
+    public function test_the_client_is_the_right_most_untrusted_forwarded_address(string $header, string $client): void
+    {
+        $request = $this->behind('10.0.0.0/8', ['REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => $header]);
+
+        self::assertSame($client, $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    public function test_a_dual_stack_peer_address_matches_an_ipv4_proxy_range(): void
+    {
+        $request = $this->behind('10.0.0.0/8', ['REMOTE_ADDR' => '::ffff:10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4']);
+
+        self::assertSame('1.2.3.4', $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    public function test_https_from_the_server_is_kept_without_any_proxy(): void
+    {
+        $request = $this->factory->fromArrays(['REQUEST_URI' => '/', 'HTTP_HOST' => 'example.com', 'HTTPS' => 'on', 'REMOTE_ADDR' => '203.0.113.9']);
+
+        self::assertSame('https', $request->getUri()->getScheme());
+        self::assertSame('203.0.113.9', $request->getAttribute(ClientIp::ATTRIBUTE));
+    }
+
+    #[BackupGlobals(true)]
+    public function test_from_globals_applies_the_trusted_proxies(): void
+    {
+        $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/x', 'HTTP_HOST' => 'example.com', 'REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4', 'HTTP_X_FORWARDED_PROTO' => 'https'];
+
+        $request = (new ServerRequestFactory(TrustedProxies::fromString('10.0.0.5')))->fromGlobals();
+
+        self::assertSame('https', $request->getUri()->getScheme());
+        self::assertSame('1.2.3.4', ClientIp::of($request));
     }
 }
