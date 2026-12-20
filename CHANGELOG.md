@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TokenRepositoryInterface` gains `revokeIfActive()`, which revokes a token only
   if it is still active. `DatabaseRateLimiter::hit()` rejects a window shorter
   than one second.
+- Request paths that start with `//` are kept as written instead of being
+  rewritten by URL parsing.
 - `Dispatcher` requires an explicit views directory as its first constructor
   argument and no longer falls back to a path inside the framework package.
 - The Composer package is now named `yeoblyv/spider`. Replace `spider/framework`
@@ -24,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `ServerRequestFactory::fromArrays()` builds a request from explicit server
+  parameters and request data.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
   `MigrationException` that preserves the failed migration and its original
   error.
@@ -35,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Database-backed rate limiting and login throttling count parallel requests
   exactly and no longer fail for a new client's parallel first requests. A
   refresh token can be rotated at most once, also under parallel requests.
+- Requests with unusual paths, IPv6 Host literals or malformed Host headers no
+  longer fail before the error handler runs; malformed ones get a 400 response.
+  Static files in subdirectories of `Public/` are served by the built-in server,
+  and the Authorization header is recovered from Apache rewrite variables.
 - Migrations now apply all pending versions in one MySQL run, record a version
   only after its `up()` method succeeds, preserve the original failure, and
   roll back versions in deterministic order.

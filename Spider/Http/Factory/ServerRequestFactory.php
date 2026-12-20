@@ -6,8 +6,10 @@ namespace Spider\Http\Factory;
 
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Message\UriInterface;
+use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\UploadedFile;
 use Spider\Http\Message\Uri;
@@ -24,42 +26,86 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
     }
 
     /**
-     * Build a request from $_SERVER, $_GET, $_POST, $_COOKIE, $_FILES, and
-     * the raw request body — the one place these superglobals are read.
+     * Build a request from $_SERVER, $_GET, $_POST, $_COOKIE, $_FILES and the
+     * raw request body. This is the one place these superglobals are read.
+     *
+     * @throws BadRequestHttpException When the request target, Host header or another request field is malformed.
+     *
+     * @since 1.0.0
      */
     public function fromGlobals(): ServerRequestInterface
     {
-        $server = $_SERVER;
-        $method = is_string($server['REQUEST_METHOD'] ?? null) ? $server['REQUEST_METHOD'] : 'GET';
-        $streamFactory = new StreamFactory();
-
-        $request = new ServerRequest(
-            $method,
-            $this->uriFromServerParams($server),
-            $streamFactory->createStreamFromFile('php://input', 'rb'),
-            $server
+        return $this->fromArrays(
+            $_SERVER,
+            $_GET,
+            $_POST,
+            $_COOKIE,
+            $_FILES,
+            (new StreamFactory())->createStreamFromFile('php://input', 'rb'),
         );
+    }
 
-        foreach ($this->headersFromServerParams($server) as $name => $value) {
-            $request = $request->withHeader($name, $value);
+    /**
+     * Build a request from explicit server parameters and request data, in
+     * the shape PHP exposes them through its superglobals.
+     *
+     * Paths that start with '/' are kept verbatim: no slash collapsing and no
+     * dot-segment removal, so routing sees the same path an upstream proxy saw.
+     * An absolute-form target ('http://host/path') supplies the host. Any other
+     * target, and a Host value that is not a valid host name or IP literal
+     * with an optional port in 1..65535, is rejected.
+     *
+     * @param array<string, mixed> $server     Server parameters, as in $_SERVER.
+     * @param array<array-key, mixed> $query      Query parameters, as in $_GET.
+     * @param array<array-key, mixed> $parsedBody Form fields, as in $_POST; used only for form-encoded POST requests.
+     * @param array<array-key, mixed> $cookies    Cookies, as in $_COOKIE.
+     * @param array<array-key, mixed> $files      Uploaded files, as in $_FILES.
+     * @param StreamInterface|null $body       Raw request body; empty when omitted.
+     *
+     * @throws BadRequestHttpException When the request target, Host header or another request field is malformed.
+     *
+     * @since 1.0.0
+     */
+    public function fromArrays(
+        array $server,
+        array $query = [],
+        array $parsedBody = [],
+        array $cookies = [],
+        array $files = [],
+        ?StreamInterface $body = null,
+    ): ServerRequestInterface {
+        $method = is_string($server['REQUEST_METHOD'] ?? null) ? $server['REQUEST_METHOD'] : 'GET';
+        $uri = $this->uriFromServerParams($server);
+
+        try {
+            $request = new ServerRequest($method, $uri, $body, $server);
+            foreach ($this->headersFromServerParams($server) as $name => $value) {
+                $request = $request->withHeader($name, $value);
+            }
+        } catch (\InvalidArgumentException $e) {
+            throw new BadRequestHttpException('Malformed request.', [], 0, $e);
         }
 
         $request = $request
-            ->withCookieParams($_COOKIE)
-            ->withQueryParams($_GET)
-            ->withUploadedFiles($this->normalizeUploadedFiles($_FILES));
+            ->withCookieParams($cookies)
+            ->withQueryParams($query)
+            ->withUploadedFiles($this->normalizeUploadedFiles($files));
 
         $contentType = $request->getHeaderLine('Content-Type');
         $isFormEncoded = str_contains($contentType, 'application/x-www-form-urlencoded')
             || str_contains($contentType, 'multipart/form-data');
         if ($method === 'POST' && $isFormEncoded) {
-            $request = $request->withParsedBody($_POST);
+            $request = $request->withParsedBody($parsedBody);
         }
 
         return $request;
     }
 
-    /** @param array<string, mixed> $server */
+    /**
+     * @param array<string, mixed> $server
+     *
+     * @throws BadRequestHttpException
+     */
     private function uriFromServerParams(array $server): UriInterface
     {
         $https = $server['HTTPS'] ?? '';
@@ -67,29 +113,51 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
             ? 'https'
             : 'http';
 
-        $hostHeader = (string)($server['HTTP_HOST'] ?? $server['SERVER_NAME'] ?? 'localhost');
-        $port = null;
-        if (str_contains($hostHeader, ':')) {
-            [$host, $portPart] = explode(':', $hostHeader, 2);
-            $port = (int)$portPart;
+        $target = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
+        $queryInTarget = '';
+        $questionMark = strpos($target, '?');
+        if ($questionMark !== false) {
+            $queryInTarget = substr($target, $questionMark + 1);
+            $target = substr($target, 0, $questionMark);
+        }
+
+        $hostValue = is_string($server['HTTP_HOST'] ?? null) ? $server['HTTP_HOST'] : '';
+        if (str_starts_with($target, '/')) {
+            $path = $target;
+        } elseif (preg_match('#^https?://([^/?\#]*)(.*)$#iD', $target, $m) === 1) {
+            // Absolute-form target (RFC 9112 section 3.2.2): its authority replaces Host.
+            $hostValue = $m[1] !== '' ? $m[1] : throw new BadRequestHttpException('Malformed request target.');
+            $path = $m[2] !== '' ? $m[2] : '/';
         } else {
-            $host = $hostHeader;
-            if (isset($server['SERVER_PORT'])) {
-                $port = (int)$server['SERVER_PORT'];
+            throw new BadRequestHttpException('Malformed request target.');
+        }
+
+        if ($hostValue === '') {
+            $hostValue = is_string($server['SERVER_NAME'] ?? null) && $server['SERVER_NAME'] !== ''
+                ? $server['SERVER_NAME']
+                : 'localhost';
+        }
+        [$host, $port] = $this->parseHost($hostValue);
+        if ($port === null) {
+            $serverPort = $server['SERVER_PORT'] ?? null;
+            if ((is_int($serverPort) || (is_string($serverPort) && ctype_digit($serverPort)))
+                && (int) $serverPort >= 1 && (int) $serverPort <= 65535) {
+                $port = (int) $serverPort;
             }
         }
 
-        $requestUri = (string)($server['REQUEST_URI'] ?? '/');
-        $path = parse_url($requestUri, PHP_URL_PATH) ?? '/';
-        $query = (string)($server['QUERY_STRING'] ?? (parse_url($requestUri, PHP_URL_QUERY) ?? ''));
+        $query = is_string($server['QUERY_STRING'] ?? null) ? $server['QUERY_STRING'] : $queryInTarget;
 
-        // Strip the front-controller's own base directory so routing sees a
-        // path relative to the application root, even when it is installed
-        // in a subdirectory rather than at the document root.
-        $scriptName = (string)($server['SCRIPT_NAME'] ?? '');
-        $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
-        if ($basePath !== '' && $basePath !== '/' && str_starts_with($path, $basePath)) {
-            $path = substr($path, strlen($basePath));
+        // Strip the front controller's own directory so routing sees a path
+        // relative to the application root when it lives in a subdirectory.
+        // Only a PHP script is a front controller: under the built-in server
+        // SCRIPT_NAME is the requested file for existing static files.
+        $scriptName = is_string($server['SCRIPT_NAME'] ?? null) ? $server['SCRIPT_NAME'] : '';
+        if (str_ends_with($scriptName, '.php')) {
+            $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+            if ($basePath !== '' && $basePath !== '.' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
+                $path = substr($path, strlen($basePath));
+            }
         }
         if ($path === '') {
             $path = '/';
@@ -102,6 +170,41 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
             ->withQuery($query);
 
         return $port !== null ? $uri->withPort($port) : $uri;
+    }
+
+    /**
+     * Split a Host value into host and port. IPv6 literals keep their brackets.
+     *
+     * @return array{0: string, 1: int|null}
+     *
+     * @throws BadRequestHttpException When the value is not a host name or IP literal with an optional valid port.
+     */
+    private function parseHost(string $value): array
+    {
+        if (preg_match('/^\[([^\]]+)\](?::(\d*))?$/D', $value, $m) === 1) {
+            if (filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+                throw new BadRequestHttpException('Malformed Host header.');
+            }
+            $host = '[' . $m[1] . ']';
+            $portPart = $m[2] ?? '';
+        } elseif (filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            return ['[' . $value . ']', null];
+        } elseif (preg_match('/^([A-Za-z0-9._-]+)(?::(\d*))?$/D', $value, $m) === 1) {
+            $host = $m[1];
+            $portPart = $m[2] ?? '';
+        } else {
+            throw new BadRequestHttpException('Malformed Host header.');
+        }
+
+        if ($portPart === '') {
+            return [$host, null];
+        }
+        $port = (int) $portPart;
+        if (strlen($portPart) > 5 || $port < 1 || $port > 65535) {
+            throw new BadRequestHttpException('Malformed Host header.');
+        }
+
+        return [$host, $port];
     }
 
     /**
@@ -122,6 +225,24 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
                 $headers[$this->headerNameFromServerKey($key)] = $value;
             }
         }
+
+        // Apache with PHP-FPM drops Authorization unless a rewrite rule copies
+        // it; the copy arrives as REDIRECT_HTTP_AUTHORIZATION. Basic and Digest
+        // credentials may also arrive only as PHP_AUTH_* parameters.
+        if (!isset($headers['Authorization'])) {
+            $redirected = $server['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+            $user = $server['PHP_AUTH_USER'] ?? null;
+            $digest = $server['PHP_AUTH_DIGEST'] ?? null;
+            if (is_string($redirected) && $redirected !== '') {
+                $headers['Authorization'] = $redirected;
+            } elseif (is_string($user)) {
+                $password = is_string($server['PHP_AUTH_PW'] ?? null) ? $server['PHP_AUTH_PW'] : '';
+                $headers['Authorization'] = 'Basic ' . base64_encode($user . ':' . $password);
+            } elseif (is_string($digest) && $digest !== '') {
+                $headers['Authorization'] = 'Digest ' . $digest;
+            }
+        }
+
         return $headers;
     }
 

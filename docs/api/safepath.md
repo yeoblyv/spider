@@ -19,7 +19,7 @@ Path traversal guard for user-supplied request paths.
 
 ### `resolveInside(string $baseDir, string $requestPath): ?string` {#safepath-resolveinside}
 
-Join $baseDir with $requestPath and confirm the result stays inside $baseDir. Returns the absolute path, or null if it escapes the base or contains an illegal sequence.
+Join $baseDir with $requestPath and confirm the result stays inside $baseDir. Returns the absolute path, or null if it escapes the base, contains an illegal sequence or cannot be parsed as a path.
 
 | Parameter | Type | Description |
 |---|---|---|

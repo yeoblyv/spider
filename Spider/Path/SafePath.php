@@ -11,8 +11,8 @@ final class SafePath
 {
     /**
      * Join $baseDir with $requestPath and confirm the result stays inside
-     * $baseDir. Returns the absolute path, or null if it escapes the base or
-     * contains an illegal sequence.
+     * $baseDir. Returns the absolute path, or null if it escapes the base,
+     * contains an illegal sequence or cannot be parsed as a path.
      */
     public static function resolveInside(string $baseDir, string $requestPath): ?string
     {
@@ -22,7 +22,13 @@ final class SafePath
             return null;
         }
 
-        $req = parse_url($requestPath, PHP_URL_PATH) ?? '/';
+        // parse_url() returns false for paths it cannot parse ('///x',
+        // '/time/12:30'); such a path never names a file inside the base.
+        $parsed = parse_url($requestPath, PHP_URL_PATH);
+        if ($parsed === false) {
+            return null;
+        }
+        $req = $parsed ?? '/';
         $req = str_replace('\\', '/', $req);
 
         $rel = ltrim($req, '/');

@@ -6,8 +6,11 @@ require __DIR__ . '/../bootstrap.php';
 
 use Psr\Log\LoggerInterface;
 use Spider\Config\EnvLoader;
+use Spider\Http\Exception\BadRequestHttpException;
 use Spider\Http\Factory\ServerRequestFactory;
 use Spider\Http\HttpMethod;
+use Spider\Http\Message\Response;
+use Spider\Http\Message\Stream;
 use Spider\Http\Middleware\Api\ApiErrorMiddleware;
 use Spider\Http\Middleware\Api\CorsMiddleware;
 use Spider\Http\Middleware\Api\JsonBodyMiddleware;
@@ -35,7 +38,21 @@ use Spider\Security\Csp\Nonce;
 
 $di = buildContainer();
 
-$request = (new ServerRequestFactory())->fromGlobals();
+try {
+    $request = (new ServerRequestFactory())->fromGlobals();
+} catch (BadRequestHttpException $e) {
+    // Raised before any middleware runs, so the pipeline's error handlers
+    // cannot answer it. Only the fixed message is logged, never request data.
+    $di->get(LoggerInterface::class)->warning($e->getMessage());
+    (new ResponseEmitter())->emit(
+        (new Response(400))
+            ->withHeader('Content-Type', 'text/plain; charset=utf-8')
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Cache-Control', 'no-store')
+            ->withBody(Stream::fromString('400 Bad Request'))
+    );
+    return;
+}
 $isApiRequest = str_starts_with($request->getUri()->getPath(), '/api/');
 
 // The two pipelines are built one at a time — never both — so a web
