@@ -227,6 +227,14 @@ vendor/bin/phpunit --exclude-testsuite security && vendor/bin/phpunit --testsuit
 The suite drops every table in that schema, so never point it at a database
 that holds data you need.
 
+The connection option tests in `tests/Integration/Database/MySQL/ConnectionOptionsTest.php`
+also cover TLS and Unix sockets when two more variables are set. On its first
+start the server writes a self-signed `ca.pem` into its data directory:
+
+```bash
+export SPIDER_TEST_MYSQL_SSL_CA=/tmp/spider-mysql/ca.pem SPIDER_TEST_MYSQL_SOCKET=/tmp/spider-mysql.sock
+```
+
 ### Concurrency of security counters
 
 `tests/Integration/Concurrency/SecurityCounterConcurrencyTest.php` starts 40

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Mail\Smtp;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Spider\Mail\Address;
 use Spider\Mail\Email;
@@ -25,7 +26,7 @@ final class SmtpMailerTest extends TestCase
             '250 OK: queued',
             '221 Bye',
         ]);
-        $mailer = new SmtpMailer($connection, 'mail.example.com', 25);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 25, SmtpEncryption::None);
 
         $mailer->send(new Email(
             new Address('from@example.com'),
@@ -66,7 +67,7 @@ final class SmtpMailerTest extends TestCase
             '250 OK: queued',
             '221 Bye',
         ]);
-        $mailer = new SmtpMailer($connection, 'mail.example.com', 25);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 25, SmtpEncryption::None);
 
         $mailer->send(new Email(
             new Address('from@example.com'),
@@ -96,7 +97,7 @@ final class SmtpMailerTest extends TestCase
             '250 OK: queued',
             '221 Bye',
         ]);
-        $mailer = new SmtpMailer($connection, 'mail.example.com', 25);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 25, SmtpEncryption::None);
 
         $mailer->send(new Email(
             new Address('from@example.com', 'Иван'),
@@ -124,7 +125,7 @@ final class SmtpMailerTest extends TestCase
             '250 OK: queued',
             '221 Bye',
         ]);
-        $mailer = new SmtpMailer($connection, 'mail.example.com', 25);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 25, SmtpEncryption::None);
 
         $mailer->send(new Email(
             new Address('from@example.com'),
@@ -211,7 +212,7 @@ final class SmtpMailerTest extends TestCase
             '250 OK: queued',
             '221 Bye',
         ]);
-        $mailer = new SmtpMailer($connection, 'mail.example.com', 25, username: 'user', password: 'pass');
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 465, SmtpEncryption::Tls, username: 'user', password: 'pass');
 
         $mailer->send(new Email(
             new Address('from@example.com'),
@@ -222,9 +223,155 @@ final class SmtpMailerTest extends TestCase
 
         $written = $connection->written();
 
+        self::assertTrue($connection->connectedUseTls);
         self::assertSame('AUTH LOGIN' . "\r\n", $written[1]);
         self::assertSame(base64_encode('user') . "\r\n", $written[2]);
         self::assertSame(base64_encode('pass') . "\r\n", $written[3]);
+    }
+
+    public function test_starttls_is_the_default_encryption(): void
+    {
+        $connection = new SpySmtpConnection([
+            '220 mail.example.com ESMTP',
+            '250 mail.example.com',
+            '220 Go ahead',
+            '250 mail.example.com',
+            '250 OK',
+            '250 OK',
+            '354 End data',
+            '250 OK: queued',
+            '221 Bye',
+        ]);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 587);
+
+        $mailer->send($this->email());
+
+        self::assertFalse($connection->connectedUseTls);
+        self::assertSame('STARTTLS' . "\r\n", $connection->written()[1]);
+        self::assertTrue($connection->cryptoWasEnabled());
+    }
+
+    public function test_credentials_are_sent_only_after_the_starttls_upgrade(): void
+    {
+        $connection = new SpySmtpConnection([
+            '220 mail.example.com ESMTP',
+            '250 mail.example.com',
+            '220 Go ahead',
+            '250 mail.example.com',
+            '334 VXNlcm5hbWU6',
+            '334 UGFzc3dvcmQ6',
+            '235 Authenticated',
+            '250 OK',
+            '250 OK',
+            '354 End data',
+            '250 OK: queued',
+            '221 Bye',
+        ]);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 587, username: 'user', password: 'pass');
+
+        $mailer->send($this->email());
+
+        $events = $connection->events();
+        $upgrade = array_search('enableCrypto', $events, true);
+        $auth = array_search('write AUTH LOGIN' . "\r\n", $events, true);
+        self::assertIsInt($upgrade);
+        self::assertIsInt($auth);
+        self::assertLessThan($auth, $upgrade);
+    }
+
+    public function test_a_server_that_refuses_starttls_gets_no_credentials_and_no_message(): void
+    {
+        $connection = new SpySmtpConnection([
+            '220 mail.example.com ESMTP',
+            '250 mail.example.com',
+            '454 TLS not available',
+        ]);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 587, username: 'user', password: 'pass');
+
+        try {
+            $mailer->send($this->email());
+            self::fail('Expected an SmtpException.');
+        } catch (SmtpException $e) {
+            self::assertStringContainsString('454', $e->getMessage());
+        }
+
+        self::assertFalse($connection->cryptoWasEnabled());
+        self::assertSame(['EHLO localhost' . "\r\n", 'STARTTLS' . "\r\n"], $connection->written());
+        self::assertTrue($connection->wasClosed());
+    }
+
+    public function test_credentials_are_never_sent_without_tls_to_a_remote_host(): void
+    {
+        $connection = new SpySmtpConnection([
+            '220 smtp.example.com ESMTP',
+            '250 smtp.example.com',
+            '334 VXNlcm5hbWU6',
+            '334 UGFzc3dvcmQ6',
+            '235 Authenticated',
+        ]);
+        $mailer = new SmtpMailer($connection, 'smtp.example.com', 25, SmtpEncryption::None, username: 'user', password: 'pass');
+
+        try {
+            $mailer->send($this->email());
+            self::fail('Expected an SmtpException.');
+        } catch (SmtpException $e) {
+            self::assertSame('Refusing to send SMTP credentials without TLS', $e->getMessage());
+        }
+
+        self::assertNull($connection->connectedHost);
+        self::assertSame([], $connection->written());
+    }
+
+    #[DataProvider('loopbackHosts')]
+    public function test_credentials_may_be_sent_without_tls_to_a_loopback_relay(string $host): void
+    {
+        $connection = new SpySmtpConnection([
+            '220 relay ESMTP',
+            '250 relay',
+            '334 VXNlcm5hbWU6',
+            '334 UGFzc3dvcmQ6',
+            '235 Authenticated',
+            '250 OK',
+            '250 OK',
+            '354 End data',
+            '250 OK: queued',
+            '221 Bye',
+        ]);
+        $mailer = new SmtpMailer($connection, $host, 25, SmtpEncryption::None, username: 'user', password: 'pass');
+
+        $mailer->send($this->email());
+
+        self::assertFalse($connection->connectedUseTls);
+        self::assertSame('AUTH LOGIN' . "\r\n", $connection->written()[1]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function loopbackHosts(): array
+    {
+        return [
+            'localhost' => ['localhost'],
+            'IPv4 loopback' => ['127.0.0.1'],
+            'IPv6 loopback' => ['::1'],
+            'bracketed IPv6 loopback' => ['[::1]'],
+        ];
+    }
+
+    public function test_a_plaintext_connection_without_credentials_is_allowed_to_any_host(): void
+    {
+        $connection = new SpySmtpConnection([
+            '220 smtp.example.com ESMTP',
+            '250 smtp.example.com',
+            '250 OK',
+            '250 OK',
+            '354 End data',
+            '250 OK: queued',
+            '221 Bye',
+        ]);
+        $mailer = new SmtpMailer($connection, 'smtp.example.com', 25, SmtpEncryption::None);
+
+        $mailer->send($this->email());
+
+        self::assertSame('MAIL FROM:<from@example.com>' . "\r\n", $connection->written()[1]);
     }
 
     public function test_a_rejected_command_throws_and_still_closes_the_connection(): void
@@ -235,7 +382,7 @@ final class SmtpMailerTest extends TestCase
             '250 OK',
             '550 No such user',
         ]);
-        $mailer = new SmtpMailer($connection, 'mail.example.com', 25);
+        $mailer = new SmtpMailer($connection, 'mail.example.com', 25, SmtpEncryption::None);
 
         try {
             $mailer->send(new Email(
@@ -251,5 +398,15 @@ final class SmtpMailerTest extends TestCase
         }
 
         self::assertTrue($connection->wasClosed());
+    }
+
+    private function email(): Email
+    {
+        return new Email(
+            new Address('from@example.com'),
+            [new Address('to@example.com')],
+            'Hello',
+            textBody: 'Body'
+        );
     }
 }

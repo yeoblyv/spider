@@ -53,9 +53,18 @@ final class StreamSmtpConnection implements SmtpConnectionInterface
         return rtrim($line, "\r\n");
     }
 
+    /**
+     * @throws SmtpException When the server sent more data after its STARTTLS
+     *                       reply, or the TLS handshake fails.
+     */
     public function enableCrypto(): void
     {
         $stream = $this->requireStream();
+        // Bytes already buffered were sent in plaintext before the handshake;
+        // read after it, they would pass for replies over TLS.
+        if (stream_get_meta_data($stream)['unread_bytes'] > 0) {
+            throw new SmtpException('The SMTP server sent data before the TLS handshake.');
+        }
         $result = stream_socket_enable_crypto($stream, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
         if ($result !== true) {
             throw new SmtpException('STARTTLS negotiation failed.');

@@ -21,8 +21,8 @@ use Tests\Fixtures\Security\Auth\TestIdentity;
 /**
  * Starts 40 separate PHP processes that hit the database-backed security
  * counters at the same moment and checks that the limits hold exactly.
- * Separate processes, not forks: the MySQL driver uses persistent
- * connections, which a forked child would share. Runs only against MySQL.
+ * Separate processes, not forks: a forked child would share the parent's
+ * open database connection. Runs only against MySQL.
  */
 final class SecurityCounterConcurrencyTest extends TestCase
 {

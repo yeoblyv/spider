@@ -135,6 +135,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 ## Spider\Database\MySQL
 
 - [Spider\Database\MySQL\Connection](./connection.md)
+- [Spider\Database\MySQL\ConnectionOptions](./connectionoptions.md)
 - [Spider\Database\MySQL\ErrorMessageRedactor](./errormessageredactor.md)
 
 ## Spider\Database\Seeding

@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `SmtpMailer` uses STARTTLS unless another `SmtpEncryption` is
+  passed; it used to send in plaintext. The skeleton reads `MAIL_ENCRYPTION`
+  through the new `SmtpEncryption::fromString()`: `starttls` or empty (the
+  default), `tls` or `ssl` (implicit TLS, port 465) and `none`, in any case.
+  Any other value throws `InvalidArgumentException` when the mailer is built
+  instead of silently sending in plaintext. `tls` means implicit TLS, not
+  STARTTLS on port 587.
+- **Breaking:** MySQL connections are no longer persistent. Set
+  `DB_PERSISTENT=true` (`ConnectionOptions(persistent: true)`) to keep them
+  open between requests; such a connection carries user variables,
+  temporary tables and named locks into the next request.
 - An invalid route path pattern throws `InvalidArgumentException` when the
   route is created or its group prefix is applied, naming the path and the
   reason: an unterminated or empty placeholder, a parameter name used twice,
@@ -98,6 +109,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `Spider\Database\MySQL\ConnectionOptions`, an optional last argument of
+  `MySQL\Connection`, selects TLS with a CA file and server certificate
+  verification, a Unix socket, and persistent connections. The skeleton reads
+  `DB_SSL_CA`, `DB_SSL_VERIFY` (default true), `DB_SOCKET` and
+  `DB_PERSISTENT` (default false).
 - HEAD requests are served by GET routes and by `StaticMiddleware` with the GET
   status and headers and an empty body, so monitors and load balancers that
   probe with HEAD get the GET status. A plain OPTIONS request on a routed path
@@ -269,6 +285,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- STARTTLS refuses to start when the SMTP server sent more data after its
+  STARTTLS reply. Those bytes arrive in plaintext before the handshake, and
+  read afterwards they would pass for replies over TLS, so a man in the
+  middle could inject SMTP responses.
+- SMTP credentials are never sent over an unencrypted connection:
+  `SmtpMailer` with `SmtpEncryption::None` and a username throws
+  `SmtpException` before connecting unless the host is `localhost`,
+  `127.0.0.1` or `::1`.
 - Login throttling keys on the normalized, hashed login id: case and whitespace
   variants share one budget, and no login id is stored in the throttle table.
   Three budgets apply (per account and address, per account, per address), so

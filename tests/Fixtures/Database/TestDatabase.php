@@ -8,15 +8,14 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection;
+use Spider\Database\MySQL\ConnectionOptions;
 
 /**
  * Database for integration tests: in-memory SQLite by default, the production
  * MySQL driver when SPIDER_TEST_MYSQL_HOST is set.
  *
  * MySQL runs use one schema (SPIDER_TEST_MYSQL_DATABASE, default spider_test)
- * whose tables are dropped on every create(). One schema, not one per test,
- * because the MySQL driver uses persistent connections and a schema per test
- * would exhaust max_connections.
+ * whose tables are dropped on every create().
  */
 final class TestDatabase
 {
@@ -41,6 +40,39 @@ final class TestDatabase
         self::dropAllTables($host, $port, $user, $password, $database);
 
         return new Connection($host, $database, $user, $password, $port, $logger ?? new NullLogger());
+    }
+
+    /**
+     * A MySQL connection to the configured test server with $options, leaving
+     * its tables alone. Only for tests that check mysqlConfigured() first.
+     */
+    public static function mysql(ConnectionOptions $options = new ConnectionOptions()): Connection
+    {
+        return new Connection(
+            self::env('SPIDER_TEST_MYSQL_HOST', ''),
+            self::env('SPIDER_TEST_MYSQL_DATABASE', 'spider_test'),
+            self::env('SPIDER_TEST_MYSQL_USER', 'root'),
+            self::env('SPIDER_TEST_MYSQL_PASSWORD', ''),
+            (int) self::env('SPIDER_TEST_MYSQL_PORT', '3306'),
+            new NullLogger(),
+            $options,
+        );
+    }
+
+    /** The CA file of the test server's certificate (SPIDER_TEST_MYSQL_SSL_CA), or null when TLS is not tested. */
+    public static function mysqlSslCa(): ?string
+    {
+        $path = self::env('SPIDER_TEST_MYSQL_SSL_CA', '');
+
+        return $path === '' ? null : $path;
+    }
+
+    /** The test server's Unix socket (SPIDER_TEST_MYSQL_SOCKET), or null when sockets are not tested. */
+    public static function mysqlSocket(): ?string
+    {
+        $path = self::env('SPIDER_TEST_MYSQL_SOCKET', '');
+
+        return $path === '' ? null : $path;
     }
 
     /**
