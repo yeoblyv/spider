@@ -57,6 +57,16 @@ if ($credential === null || !$verified) {
 }
 ```
 
+**Login throttling.** `attempt()` checks three budgets before it verifies a password:
+
+| Key | Default budget | Purpose |
+|---|---|---|
+| `acct:<account>\|ip:<address>` | the `Throttler`'s free attempts (3) | slows guessing at one account from one place without locking its owner out from anywhere else |
+| `acct:<account>` | `$accountFreeAttempts` (50) | caps guessing at one account spread over many addresses |
+| `ip:<address>` | `$ipFreeAttempts` (20) | caps one address spraying many accounts |
+
+`<account>` is the SHA-256 of the trimmed, lower-cased login id, so `Alice@Example.com` and ` alice@example.com` share one budget and no login id is stored in the throttle table; applications with case-sensitive identifiers normalize before calling `attempt()`. Past a budget, attempts wait an exponentially growing delay, and failures are forgotten an hour after the last one. The two account keys are counted before the password is checked (`Throttler::reserve()`), so parallel attempts cannot all slip in at once, and they are cleared by a successful login; the address key counts failures only and is never cleared by a login, so logging into one's own account does not reset the budget for spraying others. Unknown logins are verified against `PasswordHasherInterface::dummyHash()`, a hash that matches nothing but costs as much to check as a real one, so neither the message nor the response time reveals whether an account exists; building a guard hashes nothing.
+
 Construct it with the client address from `ClientIp::of($request)`, not `REMOTE_ADDR`: behind a load balancer every request has the balancer's `REMOTE_ADDR`, and the per-IP login throttle would then lock out everyone at once. `ClientIp` reads the address `ServerRequestFactory` resolved through `TRUSTED_PROXIES`.
 
 An unknown identifier still runs a full `password_verify()`-shaped check against a fixed dummy hash, and the exception message is identical either way — so neither response timing nor content tells an attacker whether an account exists (anti-enumeration, auth-toolkit-spec.md §4). `user()` separately enforces idle and absolute session timeouts, logging out and returning `null` once either elapses; both login and logout rotate the session ID (fixation prevention).

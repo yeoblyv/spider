@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `PasswordHasherInterface` adds `dummyHash()`. `Throttler` takes a
+  `decaySeconds` option (default 3600) and adds `reserve()` and
+  `withFreeAttempts()`; `SessionGuard` takes `accountFreeAttempts` (50) and
+  `ipFreeAttempts` (20).
 - **Breaking:** `Spider\Security\Csrf\TokenManager` is removed. CSRF tokens
   come from the new `CsrfTokenManager`, which stores them through
   `SessionInterface`; `CsrfMiddleware` takes it as its first argument, and
@@ -112,6 +116,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Building a `SessionGuard` no longer computes an Argon2id hash. Unknown logins
+  are verified against the new `PasswordHasherInterface::dummyHash()`, which
+  costs as much to verify as a real hash but needs no hashing to create.
 - `/api/v1/ready` is exempt from the database-backed rate limiter, so it
   answers its documented 503 instead of a 500 when the database is down.
 - Forward the Authorization header through the Apache rewrite rules and
@@ -177,6 +184,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Login throttling keys on the normalized, hashed login id: case and whitespace
+  variants share one budget, and no login id is stored in the throttle table.
+  Three budgets apply (per account and address, per account, per address), so
+  a few guesses can no longer lock an owner out from every network, while
+  changing address no longer escapes the account budget. Account attempts are
+  counted before the password check, so parallel bursts cannot slip past
+  the budget, a successful login no longer resets the address budget, and
+  failures are forgotten an hour after the last one.
 - Sessions start in strict mode with cookies only, so planted session ids are
   replaced instead of adopted (`RedisSessionHandler` implements `validateId()`
   and `updateTimestamp()` for this). The CSRF token rotates with the session
