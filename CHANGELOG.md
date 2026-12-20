@@ -232,6 +232,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- For an absolute-form request target such as `GET http://example.com/x`,
+  the target's authority is the host, as RFC 9112 requires: a conflicting
+  Host field is ignored and the request's Host header comes from the
+  target. An authority without a port uses the scheme's default instead of
+  the port the server listens on.
 - A `Query` shared through the container no longer carries one statement's
   conditions into the next, so the persistence guide's overview example
   counts every published post, and `where($column, null)` matches the rows
