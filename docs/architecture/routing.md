@@ -23,6 +23,7 @@ Routes are declared explicitly in the application's `bootstrap.php` (there is no
 - [Declaring routes](#declaring-routes)
 - [Groups and prefixes](#groups-and-prefixes)
 - [Handler types](#handler-types)
+- [HEAD and OPTIONS](#head-and-options)
 - [Route caching](#route-caching)
 - [See also](#see-also)
 - [References](#references)
@@ -31,7 +32,7 @@ Routes are declared explicitly in the application's `bootstrap.php` (there is no
 
 ## Overview
 
-`RouteCollection` holds every registered `Route`; `Router::match(string $method, string $path): ?Route` walks it and returns the first route whose path pattern and HTTP method both match, or `null`. A path segment like `/users/{id}` captures `id` as a route parameter, available from the matched `Route::getParams()`.
+`RouteCollection` holds every registered `Route`; `Router::match(string $method, string $path): ?Route` walks it and returns the first route whose path pattern and HTTP method both match, or `null`; a HEAD request falls back to the `GET` route (see [HEAD and OPTIONS](#head-and-options)). A path segment like `/users/{id}` captures `id` as a route parameter, available from the matched `Route::getParams()`.
 
 ## Declaring routes
 
@@ -64,6 +65,20 @@ A route can also carry its own middleware directly via `Route::middleware(Middle
 ## Handler types
 
 `Route::dispatch(ServerRequestInterface $request): ResponseInterface` switches on `HandlerType` to decide how to produce a response — `CONTROLLER` resolves the controller class through the container and calls the named method; `CALLBACK` invokes the stored closure; `SERVER` includes a plain PHP file; `REDIRECT` builds a redirect response directly, no handler invocation at all.
+
+## HEAD and OPTIONS
+
+Routes do not need `HttpMethod::HEAD` or `HttpMethod::OPTIONS` to answer those methods; `HttpMethod::ANY` leaves both out.
+
+- **HEAD.** `Router::match('HEAD', $path)` returns a route registered with `HttpMethod::HEAD` if there is one, otherwise the `GET` route for the path. `RoutingMiddleware` runs it with its middleware and returns its status and headers with an empty body, so uptime monitors and load balancers that probe with HEAD get the same status as a `GET`. `StaticMiddleware` serves files for HEAD the same way, `Content-Length` included. The front controller passes `false` as the second argument of `ResponseEmitter::emit()` for HEAD requests, so error pages rendered for them are not sent either.
+- **OPTIONS.** A plain OPTIONS request on a path that a route matches gets `204 No Content` with an `Allow` header, unless a route registered with `HttpMethod::OPTIONS` handles it. On a path no route matches it gets 404. In the API pipeline, `CorsMiddleware` answers CORS preflight requests (OPTIONS with `Access-Control-Request-Method`) before routing, so only plain OPTIONS requests reach `RoutingMiddleware`.
+
+`Router::getAllowedMethods($path)` builds the `Allow` header for OPTIONS and for `405 Method Not Allowed`: the methods of every route whose pattern matches the path, plus `OPTIONS`, and `HEAD` when `GET` is allowed, sorted alphabetically and joined with `, `. A path served only by a `GET` route answers:
+
+```http
+HTTP/1.1 204 No Content
+Allow: GET, HEAD, OPTIONS
+```
 
 ## Route caching
 

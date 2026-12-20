@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `Router::getAllowedMethods()` returns the methods sorted and adds `OPTIONS`
+  for every routed path and `HEAD` where `GET` is allowed, so the `Allow`
+  header of a 405 response lists them.
 - `Psr3AuditLogger` records a missing actor as `null` instead of `system`,
   writes context objects as their class name only, and timestamps entries in
   UTC from the clock. The throttle lockout alert is titled `Login throttle
@@ -62,6 +65,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- HEAD requests are served by GET routes and by `StaticMiddleware` with the GET
+  status and headers and an empty body, so monitors and load balancers that
+  probe with HEAD get the GET status. A plain OPTIONS request on a routed path
+  gets 204 with an `Allow` header. `HttpMethod` gains `HEAD` and `OPTIONS`
+  flags for routes that handle those methods themselves (`ANY` keeps its
+  value), and `fromName()` and `names()`. `ResponseEmitter::emit()` takes a
+  `withBody` flag, which the skeleton's front controller turns off for HEAD.
 - `TRUSTED_PROXIES` (comma-separated addresses and CIDR ranges, validated at
   boot by `Spider\Http\TrustedProxies`) and `Spider\Http\ClientIp`: the
   request factory resolves the client address and scheme through trusted

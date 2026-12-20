@@ -119,7 +119,7 @@ try {
     }
 
     $response = (new MiddlewareQueue($middlewares, new UnreachableRequestHandler()))->handle($request);
-    (new ResponseEmitter())->emit($response);
+    (new ResponseEmitter())->emit($response, strtoupper($request->getMethod()) !== 'HEAD');
 } catch (\Throwable $e) {
     $lastResort->handle($e);
 }
