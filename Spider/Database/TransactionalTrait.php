@@ -30,14 +30,18 @@ trait TransactionalTrait
             $result = $callback();
         } catch (\Throwable $e) {
             $this->transactionDepth--;
-            if ($this->transactionDepth === 0) {
-                $this->rollBack();
+            if ($this->transactionDepth === 0 && $this->inTransaction()) {
+                try {
+                    $this->rollBack();
+                } catch (\Throwable) {
+                    // Preserve the callback exception when rollback itself fails.
+                }
             }
             throw $e;
         }
 
         $this->transactionDepth--;
-        if ($this->transactionDepth === 0) {
+        if ($this->transactionDepth === 0 && $this->inTransaction()) {
             $this->commit();
         }
         return $result;

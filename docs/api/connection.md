@@ -70,6 +70,13 @@ the caller or an error page.
 **Returns** `bool`
 **Since** 1.0.0
 
+### `inTransaction(): bool` {#connection-intransaction}
+
+Report whether the current PDO session has an open transaction. The connection remains lazy and is not opened by this method.
+
+**Returns** `bool`
+**Since** 1.0.0
+
 ### `transaction(callable $callback): mixed` {#connection-transaction}
 
 | Parameter | Type | Description |

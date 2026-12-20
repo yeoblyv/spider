@@ -47,6 +47,10 @@ final class HealthControllerTest extends TestCase
             {
                 throw new \RuntimeException('not used by this test');
             }
+            public function inTransaction(): bool
+            {
+                return false;
+            }
         };
     }
 

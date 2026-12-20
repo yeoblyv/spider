@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**253 symbols documented.**
+**257 symbols documented.**
 
 ## Spider\Cache
 
@@ -114,10 +114,14 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Database\Migration
 
+- [Spider\Database\Migration\MigrationException](./migrationexception.md)
 - [Spider\Database\Migration\MigrationInterface](./migrationinterface.md)
+- [Spider\Database\Migration\MigrationLockInterface](./migrationlockinterface.md)
 - [Spider\Database\Migration\MigrationRegistry](./migrationregistry.md)
 - [Spider\Database\Migration\MigrationRunner](./migrationrunner.md)
 - [Spider\Database\Migration\MigrationStatus](./migrationstatus.md)
+- [Spider\Database\Migration\MySqlMigrationLock](./mysqlmigrationlock.md)
+- [Spider\Database\Migration\NullMigrationLock](./nullmigrationlock.md)
 
 ## Spider\Database\MySQL
 
