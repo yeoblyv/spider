@@ -12,6 +12,13 @@ use Spider\Path\PathProvider;
 
 final class MakeMigrationCommand implements CommandInterface
 {
+    /**
+     * Relative to the application's private base path.
+     *
+     * @since 1.0.0
+     */
+    public const DIRECTORY = 'App/Database/Migrations';
+
     public function __construct(
         private readonly PathProvider $paths,
         private readonly ClockInterface $clock,
@@ -37,7 +44,7 @@ final class MakeMigrationCommand implements CommandInterface
             return 1;
         }
 
-        $dir = $this->paths->getBasePath('private') . '/App/Database/Migrations';
+        $dir = $this->paths->getBasePath('private') . '/' . self::DIRECTORY;
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
             $output->error("Could not create directory: \"{$dir}\".");
 

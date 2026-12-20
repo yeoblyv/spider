@@ -7,9 +7,8 @@ use Spider\Database\Migration\MigrationInterface;
 
 /**
  * The `tokens` table backing {@see \Spider\Security\Token\DatabaseTokenRepository}.
- * An application registers this directory via `MigrationRegistry::addPath()`
- * to opt in (see docs/plugin-architecture.md §2.7 for the same convention
- * applied to plugins).
+ * `FrameworkMigrations` registers this directory, and `php bin/spider migrate`
+ * applies it together with the other framework migrations.
  */
 return new class () implements MigrationInterface {
     public function up(DatabaseInterface $db): void
