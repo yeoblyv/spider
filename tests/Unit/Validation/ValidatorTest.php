@@ -104,4 +104,42 @@ final class ValidatorTest extends TestCase
             self::assertArrayHasKey('name', $e->errors);
         }
     }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function numericBounds(): iterable
+    {
+        yield 'integer max rejects a larger string' => ['1000', 'required|integer|max:120', false];
+        yield 'integer max accepts the bound' => ['120', 'required|integer|max:120', true];
+        yield 'integer min rejects a negative string' => ['-5', 'integer|min:1', false];
+        yield 'integer min accepts a larger value with fewer digits' => ['15', 'integer|min:10', true];
+        yield 'numeric max rejects a large string' => ['99999999999', 'numeric|max:100', false];
+        yield 'numeric max accepts a decimal string' => ['99.5', 'numeric|max:100', true];
+        yield 'string max still compares length' => ['abcd', 'string|max:3', false];
+        yield 'string max accepts a short string' => ['abc', 'string|max:3', true];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('numericBounds')]
+    public function test_numeric_bounds_compare_values_on_numeric_fields(string $value, string $rules, bool $valid): void
+    {
+        try {
+            $this->validator->validate(['field' => $value], ['field' => $rules]);
+            self::assertTrue($valid, 'Expected a validation error.');
+        } catch (ValidationException $e) {
+            self::assertFalse($valid, 'Unexpected validation error: ' . json_encode($e->errors));
+        }
+    }
+
+    public function test_numeric_strings_are_returned_unchanged(): void
+    {
+        $result = $this->validator->validate(['age' => '42'], ['age' => 'integer|min:18|max:120']);
+
+        self::assertSame(['age' => '42'], $result);
+    }
+
+    public function test_json_integers_keep_their_bounds(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        $this->validator->validate(['age' => 130], ['age' => 'integer|max:120']);
+    }
 }

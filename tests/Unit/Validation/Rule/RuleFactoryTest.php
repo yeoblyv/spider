@@ -49,4 +49,10 @@ final class RuleFactoryTest extends TestCase
 
         RuleFactory::make('not-a-real-rule');
     }
+
+    public function test_numeric_context_switches_min_and_max_to_value_comparison(): void
+    {
+        self::assertFalse(RuleFactory::make('max:120', true)->passes('1000'));
+        self::assertTrue(RuleFactory::make('max:120')->passes('1000'));
+    }
 }
