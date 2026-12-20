@@ -138,6 +138,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migration path shared by `make:migration` and `migrate`.
 - `ServerRequestFactory::fromArrays()` builds a request from explicit server
   parameters and request data.
+- `Spider\Http\Factory\UploadedFileFactory`, the PSR-17 uploaded file
+  factory.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
   `MigrationException` that preserves the failed migration and its original
   error.
