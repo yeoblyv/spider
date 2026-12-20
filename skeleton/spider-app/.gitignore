@@ -1,0 +1,5 @@
+/vendor/
+.env
+/Private/Cache/
+/Private/Logs/
+/Private/Storage/

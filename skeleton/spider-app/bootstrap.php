@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/vendor/autoload.php';
-
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -69,20 +67,24 @@ use Spider\Security\Audit\Psr3AuditLogger;
 use Spider\Security\Csp\Nonce;
 
 /**
- * Builds the container both index.php (the HTTP front controller) and
- * bin/spider (the CLI console) use, so route/config/database/logger wiring
- * is defined exactly once. HTTP-only concerns (the pipeline arrays
- * themselves, request-scoped services with no CLI equivalent) still live in
- * index.php; everything a console command might also need lives here.
+ * Builds and returns the container that Public/index.php (the HTTP front
+ * controller) and bin/spider (the console) share, so route, config, database
+ * and logger wiring is defined once. HTTP-only concerns, such as the
+ * middleware pipelines, stay in Public/index.php.
  *
- * Route/config/container caching (roadmap §1) is consulted here — the
- * "transparent in production" half of that requirement — while the
- * `route:cache`/`config:cache`/`container:cache` console commands are the
- * "off in development until warmed" half: nothing here ever writes a cache
- * entry, only reads one if already present.
+ * Entry points require Composer's autoloader first and then this file:
+ *
+ *     require __DIR__ . '/vendor/autoload.php';
+ *     $di = require __DIR__ . '/bootstrap.php';
+ *
+ * Route, config and container caches are read here when present; nothing
+ * here writes a cache entry. The route:cache, config:cache and
+ * container:cache console commands warm them.
+ *
+ * All paths are relative to this application directory, never to the
+ * framework package.
  */
-function buildContainer(): Container
-{
+return (static function (): Container {
     EnvLoader::load(__DIR__ . '/.env');
 
     // APP_ENV drives the log channel/threshold split: dev keeps full detail
@@ -100,7 +102,6 @@ function buildContainer(): Container
     $paths->setBasePath('public', __DIR__ . '/Public');
     $paths->setBasePath('private', __DIR__ . '/Private');
     $paths->setBasePath('configs', __DIR__ . '/Private/Configs');
-    $paths->setBasePath('plugins', __DIR__ . '/Private/Plugins');
     $paths->setBasePath('lang', __DIR__ . '/Private/Lang');
     $cache = new FileCache($paths->getBasePath('private') . '/Cache', $clock);
     $autowiringCache = new AutowiringCache($cache);
@@ -351,4 +352,4 @@ function buildContainer(): Container
     });
 
     return $di;
-}
+})();

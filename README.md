@@ -27,12 +27,18 @@ For an honest account of what exists, what is missing, and what it will become, 
 ## Quickstart
 
 ```bash
-git clone https://github.com/yeoblyv/spider.git
-cd spider
-cp .env.example .env      # then fill in your values
-composer install
+composer create-project yeoblyv/spider-skeleton my-app
+cd my-app                 # .env and APP_KEY are created for you
 php -S localhost:8000 -t Public Public/index.php
 ```
+
+The framework itself is the library `yeoblyv/spider`; your application starts
+from the `yeoblyv/spider-skeleton` project. Until the first release is on
+Packagist, see [Installation](docs/getting-started/installation.md#creating-a-project)
+for creating a project from a clone of this repository.
+
+To work on the framework itself, clone this repository and run
+`composer install`; the sample application lives in `skeleton/spider-app/`.
 
 ## Documentation
 

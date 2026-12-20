@@ -14,7 +14,7 @@ status: draft
 ![status](https://img.shields.io/badge/status-draft-9e9e9e)
 ![since](https://img.shields.io/badge/since-1.0.0-5b4fe0)
 
-This decision describes the target for 1.0. Implementation is pending.
+This decision is implemented: the library ships only `Spider\` and the application skeleton lives in `skeleton/spider-app/` until it moves to its own repository at release time.
 
 ## On this page
 
@@ -28,8 +28,8 @@ The current checkout registers both Spider and App classes. A consumer upgrading
 
 ## Decision
 
-Publish the library as `yeoblyv/spider`. A separate Composer create-project skeleton owns the App namespace, Private and Public directories, bootstrap and console wiring. The application supplies all runtime paths. The skeleton package name remains open.
+Publish the library as `yeoblyv/spider`. A separate Composer create-project skeleton, `yeoblyv/spider-skeleton`, owns the App namespace, the Private and Public directories, `bootstrap.php`, the console wiring in `bin/spider`, `.env.example`, the deploy templates and their setup scripts. The application supplies all runtime paths; framework code never resolves paths from its own location. `bootstrap.php` returns the container instead of declaring a global function.
 
 ## Verification
 
-Create a project in an empty directory. Run HTTP and CLI entry points with a read-only vendor directory, then update the library. Application files and runtime data must survive unchanged. Inspect the library archive for sample code and fonts.
+`.github/scripts/check-skeleton.sh` creates a project from the skeleton against the checkout, runs the HTTP and CLI entry points with a read-only `vendor/` directory, checks that nothing is written into `vendor/`, then updates the library and checks that application files are unchanged. `.github/scripts/check-consumer.sh` checks that a consumer install of the library registers no App namespace and contains no application files. `tests/Unit/PackageManifestTest.php` guards the library manifest.

@@ -69,6 +69,8 @@ tests/
 └── bootstrap.php
 ```
 
+Functional tests run the sample application in `skeleton/spider-app/` under PHP's built-in server. The library's own autoloader serves it through a temporary `vendor/autoload.php` shim, so the framework test run never needs a separate install of the skeleton. CI also creates a project from the skeleton against the checkout (`.github/scripts/check-skeleton.sh`) and checks that a consumer install of the library contains no application code (`.github/scripts/check-consumer.sh`).
+
 ## 3. Security test suite
 
 Security tests live under `tests/Security/` and run as a named suite that CI **MUST** gate on. Every category below is required.

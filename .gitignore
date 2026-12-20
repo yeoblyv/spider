@@ -7,12 +7,10 @@
 *.local
 
 # Logs
-/Private/Logs/*.log
 *.log
 
 # Caches & build artifacts
 /storage/cache/
-/Private/Cache/
 /.php-cs-fixer.cache
 /.phpunit.result.cache
 /.phpunit.cache/

@@ -1,8 +1,9 @@
+#!/usr/bin/env php
 <?php
 
 declare(strict_types=1);
 
-require __DIR__ . '/../bootstrap.php';
+require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Psr\Clock\ClockInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -27,7 +28,8 @@ use Spider\Queue\QueueInterface;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
 
-$di = buildContainer();
+/** @var \Spider\Container\Container $di */
+$di = require dirname(__DIR__) . '/bootstrap.php';
 
 $app = new Application();
 

@@ -42,12 +42,12 @@
     },
     "autoload": {
         "psr-4": {
-            "Spider\\": "Spider/",
-            "App\\": "Private/App/"
+            "Spider\\": "Spider/"
         }
     },
     "autoload-dev": {
         "psr-4": {
+            "App\\": "skeleton/spider-app/Private/App/",
             "Tests\\": "tests/"
         }
     },
