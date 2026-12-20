@@ -51,6 +51,7 @@ The sidebar below mirrors the `docs/` directory. Pages marked *planned* are part
 - Middleware — *planned*
 - [Routing](./architecture/routing.md) — route declaration, groups, caching
 - [Views](./architecture/views.md) — templates, escaping by default, raw output
+- [Stability](./architecture/stability.md) — stable and experimental APIs, how experimental integrations are switched on
 
 ### Extending
 

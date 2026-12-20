@@ -4,12 +4,14 @@ title: HttpResponse
 slug: /api/httpresponse
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **HttpResponse**
 
 # HttpResponse
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Filesystem\Http\HttpResponse`
 

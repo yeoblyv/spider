@@ -11,6 +11,8 @@ namespace Spider\Compliance\Erasure;
  * When erasure is requested, the registry executes all handlers to anonymize or delete
  * the data associated with a specific subject identifier, guaranteeing GDPR compliance.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 interface ErasureRegistryInterface

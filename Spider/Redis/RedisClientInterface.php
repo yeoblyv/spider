@@ -11,6 +11,9 @@ namespace Spider\Redis;
  * faked precisely in tests without depending on a real Redis server or a
  * specific client library's own interface (see {@see PredisClient}, the
  * concrete adapter over predis/predis).
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 interface RedisClientInterface
 {

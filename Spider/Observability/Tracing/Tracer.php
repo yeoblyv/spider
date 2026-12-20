@@ -6,6 +6,13 @@ namespace Spider\Observability\Tracing;
 
 use Psr\Clock\ClockInterface;
 
+/**
+ * Starts and ends spans, stamping them with the clock and handing each
+ * finished span to the exporter.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
+ */
 final class Tracer
 {
     public function __construct(

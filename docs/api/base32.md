@@ -4,12 +4,14 @@ title: Base32
 slug: /api/base32
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **Base32**
 
 # Base32
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Security\Auth\Mfa\Base32`
 

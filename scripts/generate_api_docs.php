@@ -14,6 +14,10 @@ declare(strict_types=1);
  * the first whitespace character breaks on any non-trivial type. This
  * script tracks bracket depth instead, splitting on the first whitespace
  * seen at depth zero — see splitTypeAndRest().
+ *
+ * A symbol whose class doc-comment carries an @experimental tag gets
+ * `status: experimental` in its front matter, a notice under its title and
+ * a marker in the index.
  */
 
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -139,6 +143,12 @@ function assignFileNames(array $symbols): array
     return $byShortName;
 }
 
+/** @param class-string $className */
+function isExperimental(string $className): bool
+{
+    return isset(parseDocBlock((new ReflectionClass($className))->getDocComment())['tags']['experimental']);
+}
+
 function renderMethod(ReflectionMethod $method, string $anchorPrefix): string
 {
     $params = [];
@@ -212,16 +222,21 @@ function renderSymbol(string $className): string
         default => 'Class',
     };
 
+    $experimental = isset($doc['tags']['experimental']);
+
     $markdown = "---\n";
     $markdown .= 'id: api.' . strtolower($shortName) . "\n";
     $markdown .= "title: {$shortName}\n";
     $markdown .= 'slug: /api/' . strtolower($shortName) . "\n";
     $markdown .= "category: API Reference\n";
     $markdown .= "since: 1.0.0\n";
-    $markdown .= "status: draft\n";
+    $markdown .= 'status: ' . ($experimental ? 'experimental' : 'draft') . "\n";
     $markdown .= "---\n\n";
     $markdown .= "[Docs](../README.md) / [API Reference](./README.md) / **{$shortName}**\n\n";
     $markdown .= "# {$shortName}\n\n";
+    if ($experimental) {
+        $markdown .= "**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).\n\n";
+    }
     $markdown .= "*{$kind}* · `{$className}`\n\n";
 
     if ($doc['description'] !== []) {
@@ -268,13 +283,15 @@ function renderIndex(array $byShortName): string
     $markdown .= "![php](https://img.shields.io/badge/php-%3E%3D8.3-777bb4)\n\n";
     $markdown .= "Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.\n\n";
     $markdown .= '**' . count($byShortName) . " symbols documented.**\n\n";
+    $markdown .= "Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).\n\n";
 
     foreach ($byNamespace as $namespace => $shortNames) {
         sort($shortNames);
         $markdown .= "## {$namespace}\n\n";
         foreach ($shortNames as $shortName) {
             $className = $byShortName[$shortName];
-            $markdown .= "- [{$className}](./" . strtolower($shortName) . ".md)\n";
+            $marker = isExperimental($className) ? ' *(experimental)*' : '';
+            $markdown .= "- [{$className}](./" . strtolower($shortName) . ".md){$marker}\n";
         }
         $markdown .= "\n";
     }

@@ -225,9 +225,9 @@ return (static function (): Container {
 
     $di->set(RateLimiterInterface::class, fn ($c) => new DatabaseRateLimiter($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 
-    // The DB-backed driver by default, same as RateLimiterInterface above —
-    // RedisQueue (Spider\Queue\RedisQueue) is a drop-in swap once a real
-    // Redis server is available to the app.
+    // The DB-backed driver by default, same as RateLimiterInterface above.
+    // The Redis drivers (Spider\Queue\RedisQueue and the other Redis
+    // adapters) are experimental and outside the framework's SemVer promise.
     $di->set(QueueInterface::class, fn ($c) => new DatabaseQueue($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 
     $di->set(Locale::class, fn () => new Locale(
@@ -366,8 +366,9 @@ return (static function (): Container {
 
     // OTEL_EXPORTER_OTLP_ENDPOINT is the standard OpenTelemetry env var name,
     // honored here without depending on the OpenTelemetry SDK itself (see
-    // Spider\Observability\Tracing\OtlpHttpSpanExporter). Unset in dev: spans
-    // go to the application log instead of nowhere.
+    // Spider\Observability\Tracing\OtlpHttpSpanExporter). Tracing is
+    // experimental: Public/index.php traces requests only when the endpoint
+    // is set. A Tracer resolved without it writes spans to the application log.
     $di->set(Tracer::class, function ($c) {
         /** @var \Psr\Log\LoggerInterface $logger */
         $logger = $c->get(LoggerInterface::class);

@@ -73,7 +73,7 @@ ResponseEmitter (writes status/headers/body to the real response)
 
 Order is load-bearing, not cosmetic — it has been the source of real bugs (see `CHANGELOG.md`'s Fixed section for two: `SecurityHeadersMiddleware` sitting below `ErrorMiddleware` shipped error responses with no security headers, and `RoutingMiddleware` never calling `next()` made everything after it in the array unreachable). The rule both pipelines follow:
 
-1. **Correlation/tracing/logging wrap everything.** `CorrelationIdMiddleware` and `TracingMiddleware` run first so every later middleware and the application code itself can read the request/trace ID; `RequestLogMiddleware` needs to see the final response, so it also has to wrap what comes after it.
+1. **Correlation/tracing/logging wrap everything.** `CorrelationIdMiddleware` and `TracingMiddleware` run first so every later middleware and the application code itself can read the request/trace ID (`TracingMiddleware` is [experimental](./stability.md) and is added only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set); `RequestLogMiddleware` needs to see the final response, so it also has to wrap what comes after it.
 2. **Anything that post-processes the response sits above error handling.** `SecurityHeadersMiddleware` and `FrameMiddleware` (web) or `SecurityHeadersMiddleware` and `CorsMiddleware` (API) add headers/wrapping *after* calling `next()` — if they sat below the error middleware, a caught exception's response would skip them entirely.
 3. **Error handling sits above whatever it needs to catch** — CSRF checks and routing, on the web side; JSON body parsing, rate limiting, and routing, on the API side.
 

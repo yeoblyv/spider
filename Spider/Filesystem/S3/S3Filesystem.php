@@ -16,6 +16,9 @@ use Spider\Filesystem\Http\HttpResponse;
  * styles and the one every self-hosted S3-compatible store (MinIO, Ceph,
  * etc.) supports; virtual-hosted-style (`{bucket}.{endpoint}/{key}`) is not
  * implemented.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class S3Filesystem implements FilesystemInterface
 {

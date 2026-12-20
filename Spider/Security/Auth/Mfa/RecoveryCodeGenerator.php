@@ -15,6 +15,9 @@ use Spider\Security\Crypto\CryptoInterface;
  * {@see RecoveryCode::$hash} is meant to be persisted, never the plaintext.
  * The hash names the key version that made it, so stored codes keep
  * verifying after an APP_KEY rotation while the old key stays in the ring.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class RecoveryCodeGenerator
 {

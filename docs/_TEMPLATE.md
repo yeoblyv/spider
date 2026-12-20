@@ -11,7 +11,7 @@ title: Page Title
 slug: /category/page-slug
 category: Category                 # matches a left-sidebar directory under docs/
 since: 1.0.0
-status: draft                     # draft | stable | deprecated
+status: draft                     # draft | stable | experimental | deprecated
 ---
 
 <!-- Breadcrumb: mirrors the sidebar path. Link each ancestor. -->

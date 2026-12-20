@@ -4,12 +4,14 @@ title: RedisQueue
 slug: /api/redisqueue
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **RedisQueue**
 
 # RedisQueue
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Queue\RedisQueue`
 

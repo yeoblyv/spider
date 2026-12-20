@@ -4,12 +4,14 @@ title: S3Filesystem
 slug: /api/s3filesystem
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **S3Filesystem**
 
 # S3Filesystem
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Filesystem\S3\S3Filesystem`
 

@@ -10,6 +10,9 @@ namespace Spider\Filesystem\S3;
  * primitive" call made for the queue drivers and the SMTP mailer. Signs a
  * single request per call; a pure function of its arguments (no clock or I/O
  * of its own), so a caller supplies $now explicitly for deterministic tests.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class SigV4Signer
 {

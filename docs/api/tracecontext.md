@@ -4,12 +4,14 @@ title: TraceContext
 slug: /api/tracecontext
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **TraceContext**
 
 # TraceContext
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Observability\Tracing\TraceContext`
 

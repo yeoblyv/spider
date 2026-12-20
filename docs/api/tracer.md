@@ -4,14 +4,19 @@ title: Tracer
 slug: /api/tracer
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **Tracer**
 
 # Tracer
 
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
+
 *Class* · `Spider\Observability\Tracing\Tracer`
+
+Starts and ends spans, stamping them with the clock and handing each
+finished span to the exporter.
 
 ## Methods
 

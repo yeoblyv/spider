@@ -4,12 +4,14 @@ title: RedisRateLimiter
 slug: /api/redisratelimiter
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **RedisRateLimiter**
 
 # RedisRateLimiter
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Http\RateLimit\RedisRateLimiter`
 

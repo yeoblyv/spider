@@ -14,6 +14,9 @@ use Spider\Redis\RedisClientInterface;
  * failures are all counted. The last attempt time is stored separately in
  * '<prefix><key>:last' and is last-writer-wins. State written by earlier
  * versions in a single hash is ignored and removed by clear().
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class RedisThrottleStore implements ThrottleStoreInterface
 {

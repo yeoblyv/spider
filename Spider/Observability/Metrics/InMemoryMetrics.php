@@ -11,6 +11,9 @@ namespace Spider\Observability\Metrics;
  * to compute an average, not a distribution; a real histogram needs bucket
  * boundaries a specific deployment would choose, which this generic
  * implementation has no basis for guessing.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class InMemoryMetrics implements MetricsInterface
 {

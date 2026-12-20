@@ -18,6 +18,9 @@ use Spider\Database\Query;
  * resolution) by insertion order, so a grant and withdrawal recorded in the
  * same second resolve to whichever was written last — the same timestamp
  * granularity every other DB-backed table in this framework already accepts.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class DatabaseConsentLogger implements ConsentLoggerInterface
 {

@@ -26,6 +26,9 @@ use Spider\Redis\RedisClientInterface;
  * worker's pop() on the same due delayed job or expired reservation can very
  * rarely double-promote it into the ready list; the job itself still only
  * gets reserved by one pop() thereafter, since LPOP is atomic.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class RedisQueue implements QueueInterface
 {

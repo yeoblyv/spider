@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The Redis and S3 adapters, tracing and metrics, MFA and passkeys, and the
+  compliance helpers are experimental: their classes carry `@experimental`,
+  are outside the SemVer promise and may change in a 1.x minor release. The
+  API reference marks their pages, and the new stability page
+  (`docs/architecture/stability.md`) lists them and how each is switched on.
+- The skeleton's front controller adds `TracingMiddleware` to its pipelines
+  only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Without it no request is
+  traced and the application log no longer gets a span line per request.
 - `Psr3AuditLogger` records a missing actor as `null` instead of `system`,
   writes context objects as their class name only, and timestamps entries in
   UTC from the clock. The throttle lockout alert is titled `Login throttle

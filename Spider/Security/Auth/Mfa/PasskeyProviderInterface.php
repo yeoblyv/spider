@@ -12,6 +12,8 @@ use Spider\Security\Auth\Identity;
  * Prepares the framework for modern, phishing-resistant, passwordless authentication
  * flows, handling the generation of challenges and verification of cryptograms.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 interface PasskeyProviderInterface extends MfaProviderInterface

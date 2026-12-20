@@ -4,12 +4,14 @@ title: SigV4Signer
 slug: /api/sigv4signer
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **SigV4Signer**
 
 # SigV4Signer
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Filesystem\S3\SigV4Signer`
 

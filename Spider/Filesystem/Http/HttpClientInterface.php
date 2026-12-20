@@ -10,6 +10,9 @@ namespace Spider\Filesystem\Http;
  * {@see \Spider\Redis\RedisClientInterface} and {@see \Spider\Mail\Smtp\SmtpConnectionInterface})
  * rather than depending on a PSR-18 client implementation, matching this
  * project's "no heavy dependency for what a raw transport can do" pattern.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 interface HttpClientInterface
 {

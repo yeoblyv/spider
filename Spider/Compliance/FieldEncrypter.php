@@ -13,6 +13,8 @@ use Spider\Security\Crypto\CryptoInterface;
  * those properties via CryptoInterface before persistence, or decrypting them
  * after hydration. Operates in-place on the object.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 final class FieldEncrypter

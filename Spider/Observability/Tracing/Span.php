@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Spider\Observability\Tracing;
 
-/** One traced operation. Mutable during its own lifetime (attributes, end time) but never shared across requests. */
+/**
+ * One traced operation. Mutable during its own lifetime (attributes, end time) but never shared across requests.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
+ */
 final class Span
 {
     private ?\DateTimeImmutable $endedAt = null;

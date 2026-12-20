@@ -13,6 +13,8 @@ use Spider\Security\Auth\Identity;
  * or backup codes. Modern passwordless flows (WebAuthn) may use specialized
  * interfaces like PasskeyProviderInterface instead.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 interface MfaProviderInterface

@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Spider\Observability\Metrics;
 
-/** Renders a MetricsInterface snapshot as the Prometheus text exposition format, for a scrape endpoint an application wires up. */
+/**
+ * Renders a MetricsInterface snapshot as the Prometheus text exposition format, for a scrape endpoint an application wires up.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
+ */
 final class PrometheusExporter
 {
     public function export(MetricsInterface $metrics): string

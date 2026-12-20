@@ -4,12 +4,14 @@ title: PasskeyProviderInterface
 slug: /api/passkeyproviderinterface
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **PasskeyProviderInterface**
 
 # PasskeyProviderInterface
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Interface* · `Spider\Security\Auth\Mfa\PasskeyProviderInterface`
 

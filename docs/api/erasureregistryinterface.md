@@ -4,12 +4,14 @@ title: ErasureRegistryInterface
 slug: /api/erasureregistryinterface
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **ErasureRegistryInterface**
 
 # ErasureRegistryInterface
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Interface* · `Spider\Compliance\Erasure\ErasureRegistryInterface`
 

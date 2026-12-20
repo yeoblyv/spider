@@ -17,6 +17,8 @@ use Psr\Log\LoggerInterface;
  * Never throws: a collector being unreachable is a reason to log a
  * warning, not to fail the request that happened to be traced.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @see https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/protocol/otlp.md
  */
 final class OtlpHttpSpanExporter implements SpanExporterInterface
