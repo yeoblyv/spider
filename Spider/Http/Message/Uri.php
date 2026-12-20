@@ -9,9 +9,11 @@ use Psr\Http\Message\UriInterface;
 /**
  * PSR-7 URI value object (RFC 3986).
  *
- * Percent-encoding is applied to path/query/fragment on construction and on
- * every with*() call so an instance is always safe to re-emit with
- * __toString(); an already-percent-encoded sequence is never re-encoded.
+ * Percent-encoding is applied to user info, path, query and fragment on
+ * construction and on every with*() call so an instance is always safe to
+ * re-emit with __toString(); an already-percent-encoded sequence is never
+ * re-encoded. The scheme and host are validated instead: a value that is not
+ * an RFC 3986 scheme, reg-name or bracketed IPv6 literal is rejected.
  */
 final class Uri implements UriInterface
 {
@@ -20,6 +22,7 @@ final class Uri implements UriInterface
 
     private const UNRESERVED = 'A-Za-z0-9_\-\.~';
     private const SUB_DELIMS = '!\$&\'\(\)\*\+,;=';
+    private const SCHEME = '/^[a-z][a-z0-9+.\-]*$/D';
 
     private string $scheme = '';
     private string $userInfo = '';
@@ -29,6 +32,9 @@ final class Uri implements UriInterface
     private string $query = '';
     private string $fragment = '';
 
+    /**
+     * @throws \InvalidArgumentException When $uri cannot be parsed, or its scheme, host or port is invalid.
+     */
     public function __construct(string $uri = '')
     {
         if ($uri === '') {
@@ -40,15 +46,15 @@ final class Uri implements UriInterface
             throw new \InvalidArgumentException("Unable to parse URI: \"{$uri}\"");
         }
 
-        $this->scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
-        $this->host = isset($parts['host']) ? strtolower($parts['host']) : '';
+        $this->scheme = $this->filterScheme($parts['scheme'] ?? '');
+        $this->host = $this->filterHost($parts['host'] ?? '');
         $this->port = $this->filterPort($parts['port'] ?? null);
         $this->path = $this->filterPath($parts['path'] ?? '');
         $this->query = $this->filterQueryOrFragment($parts['query'] ?? '');
         $this->fragment = $this->filterQueryOrFragment($parts['fragment'] ?? '');
 
         if (isset($parts['user'])) {
-            $this->userInfo = $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '');
+            $this->userInfo = $this->filterUserInfo($parts['user'], $parts['pass'] ?? null);
         }
     }
 
@@ -88,8 +94,18 @@ final class Uri implements UriInterface
         return $this->port;
     }
 
+    /**
+     * The path, with leading slashes reduced to one: a path such as
+     * '//evil.example/x' used on its own (in a redirect, for example) would
+     * otherwise read as a network-path reference to another host. The string
+     * form keeps the path as given when the URI has an authority.
+     */
     public function getPath(): string
     {
+        if (str_starts_with($this->path, '//')) {
+            return '/' . ltrim($this->path, '/');
+        }
+
         return $this->path;
     }
 
@@ -103,30 +119,39 @@ final class Uri implements UriInterface
         return $this->fragment;
     }
 
+    /**
+     * @throws \InvalidArgumentException When $scheme is neither empty nor an RFC 3986 scheme
+     *                                   (a letter followed by letters, digits, '+', '-' or '.').
+     */
     public function withScheme(string $scheme): UriInterface
     {
-        $scheme = strtolower($scheme);
+        $scheme = $this->filterScheme($scheme);
         $clone = clone $this;
         $clone->scheme = $scheme;
         $clone->port = $clone->filterPort($clone->port);
         return $clone;
     }
 
+    /**
+     * Characters outside unreserved and sub-delims (and ':' in the password)
+     * are percent-encoded; existing percent-encoded sequences are kept.
+     */
     public function withUserInfo(string $user, ?string $password = null): UriInterface
     {
-        $userInfo = $user;
-        if ($password !== null && $password !== '') {
-            $userInfo .= ':' . $password;
-        }
         $clone = clone $this;
-        $clone->userInfo = $userInfo;
+        $clone->userInfo = $clone->filterUserInfo($user, $password);
         return $clone;
     }
 
+    /**
+     * @throws \InvalidArgumentException When $host is neither empty, a bracketed IPv6 literal, nor a
+     *                                   reg-name of unreserved, sub-delims and percent-encoded characters.
+     */
     public function withHost(string $host): UriInterface
     {
+        $host = $this->filterHost($host);
         $clone = clone $this;
-        $clone->host = strtolower($host);
+        $clone->host = $host;
         return $clone;
     }
 
@@ -189,6 +214,47 @@ final class Uri implements UriInterface
         }
 
         return $uri;
+    }
+
+    /** @throws \InvalidArgumentException */
+    private function filterScheme(string $scheme): string
+    {
+        $scheme = strtolower($scheme);
+        if ($scheme !== '' && preg_match(self::SCHEME, $scheme) !== 1) {
+            throw new \InvalidArgumentException('Invalid URI scheme: it must start with a letter followed by letters, digits, "+", "-" or ".".');
+        }
+
+        return $scheme;
+    }
+
+    /** @throws \InvalidArgumentException */
+    private function filterHost(string $host): string
+    {
+        if ($host === '') {
+            return '';
+        }
+
+        if (str_starts_with($host, '[')) {
+            $valid = str_ends_with($host, ']')
+                && filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+        } else {
+            $valid = preg_match('/^(?:[' . self::UNRESERVED . self::SUB_DELIMS . ']|%[A-Fa-f0-9]{2})+$/D', $host) === 1;
+        }
+        if (!$valid) {
+            throw new \InvalidArgumentException('Invalid URI host: expected a host name, an IPv4 address or a bracketed IPv6 address.');
+        }
+
+        return strtolower($host);
+    }
+
+    private function filterUserInfo(string $user, ?string $password): string
+    {
+        $userInfo = $this->encode($user, self::UNRESERVED . self::SUB_DELIMS);
+        if ($password !== null && $password !== '') {
+            $userInfo .= ':' . $this->encode($password, self::UNRESERVED . self::SUB_DELIMS . ':');
+        }
+
+        return $userInfo;
     }
 
     private function filterPort(?int $port): ?int

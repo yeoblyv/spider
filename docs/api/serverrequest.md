@@ -17,6 +17,8 @@ status: draft
 
 ### `__construct(string $method, Psr\Http\Message\UriInterface $uri, ?Psr\Http\Message\StreamInterface $body, array $serverParams): mixed` {#serverrequest-__construct}
 
+When $uri has a host, the request starts with a Host header built from it (host, plus ':port' for a non-standard port).
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
@@ -25,6 +27,7 @@ status: draft
 | `$serverParams` | `array` |  |
 
 **Returns** `mixed`
+**Throws** `\InvalidArgumentException` — When $method is not an RFC 9110 token, or the URI's host cannot be used as a Host header value.
 **Since** 1.0.0
 
 ### `getRequestTarget(): string` {#serverrequest-getrequesttarget}
@@ -53,6 +56,7 @@ status: draft
 | `$method` | `string` |  |
 
 **Returns** `Psr\Http\Message\RequestInterface`
+**Throws** `\InvalidArgumentException` — When $method is not an RFC 9110 token.
 **Since** 1.0.0
 
 ### `getUri(): Psr\Http\Message\UriInterface` {#serverrequest-geturi}
@@ -62,12 +66,15 @@ status: draft
 
 ### `withUri(Psr\Http\Message\UriInterface $uri, bool $preserveHost): Psr\Http\Message\RequestInterface` {#serverrequest-withuri}
 
+Unless the host is preserved, a URI with a host replaces the Host header and moves it to the front.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$uri` | `Psr\Http\Message\UriInterface` |  |
 | `$preserveHost` | `bool` |  |
 
 **Returns** `Psr\Http\Message\RequestInterface`
+**Throws** `\InvalidArgumentException` — When the URI's host cannot be used as a Host header value.
 **Since** 1.0.0
 
 ### `getServerParams(): array` {#serverrequest-getserverparams}
@@ -137,6 +144,8 @@ status: draft
 **Since** 1.0.0
 
 ### `getAttribute(string $name, mixed $default): mixed` {#serverrequest-getattribute}
+
+An attribute set to null is returned as null, not replaced by $default.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -219,6 +228,7 @@ status: draft
 | `$value` | `string|string[]` |  |
 
 **Returns** `static`
+**Throws** `\InvalidArgumentException` — When $name is not a valid header name, or a value is not a string or contains a control character other than HTAB.
 **Since** 1.0.0
 
 ### `withAddedHeader(string $name, mixed $value): static` {#serverrequest-withaddedheader}
@@ -229,6 +239,7 @@ status: draft
 | `$value` | `string|string[]` |  |
 
 **Returns** `static`
+**Throws** `\InvalidArgumentException` — When $name is not a valid header name, or a value is not a string or contains a control character other than HTAB.
 **Since** 1.0.0
 
 ### `withoutHeader(string $name): static` {#serverrequest-withoutheader}

@@ -18,6 +18,8 @@ body), used by both {@see Response} and {@see ServerRequest}.
 Header names and values are validated on every write: a header that could
 carry a CR/LF is a request/response-splitting primitive, not a formatting
 detail (the header-injection control from docs/security-and-api-spec.md).
+Names must be RFC 9110 tokens; values may hold only HTAB, SP, visible ASCII
+and obs-text bytes, and lose leading and trailing SP and HTAB.
 
 ## Methods
 
@@ -75,6 +77,7 @@ detail (the header-injection control from docs/security-and-api-spec.md).
 | `$value` | `string|string[]` |  |
 
 **Returns** `static`
+**Throws** `\InvalidArgumentException` — When $name is not a valid header name, or a value is not a string or contains a control character other than HTAB.
 **Since** 1.0.0
 
 ### `withAddedHeader(string $name, mixed $value): static` {#messagetrait-withaddedheader}
@@ -85,6 +88,7 @@ detail (the header-injection control from docs/security-and-api-spec.md).
 | `$value` | `string|string[]` |  |
 
 **Returns** `static`
+**Throws** `\InvalidArgumentException` — When $name is not a valid header name, or a value is not a string or contains a control character other than HTAB.
 **Since** 1.0.0
 
 ### `withoutHeader(string $name): static` {#messagetrait-withoutheader}
