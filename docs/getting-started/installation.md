@@ -75,6 +75,7 @@ my-app/
 │   ├── Cache/        # Route/config/container cache, created on demand, git-ignored
 │   └── Logs/         # Application logs, created on demand, git-ignored
 ├── Public/           # Web root: point your server here
+│   ├── assets/       # Stylesheets and other static files
 │   └── index.php     # HTTP front controller
 ├── deploy/           # Portable nginx/Apache config templates (see scripts/)
 ├── scripts/          # setup-nginx.sh / setup-apache.sh render deploy/ templates
