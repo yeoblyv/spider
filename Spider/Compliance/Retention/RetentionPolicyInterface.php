@@ -10,6 +10,8 @@ namespace Spider\Compliance\Retention;
  * GDPR requires that data is kept no longer than necessary. Classes implementing
  * this interface define the TTL (Time To Live) for specific data records.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 interface RetentionPolicyInterface

@@ -25,6 +25,7 @@ How Spider's own core is put together: the request pipeline, the container, rout
 - [Security & Auth](./auth.md) — guards, tokens, key rotation, the authorization gate
 - [Persistence](./persistence.md) — the query builder, transactions, migrations
 - [Observability](./observability.md) — tracing, metrics, health checks, alerting
+- [Stability](./stability.md) — stable and experimental APIs, how experimental integrations are switched on
 
 ## See also
 

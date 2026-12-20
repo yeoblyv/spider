@@ -8,6 +8,9 @@ namespace Spider\Security\Auth\Mfa;
  * RFC 4648 base32 — encodes a raw TOTP secret into the alphanumeric form
  * authenticator apps expect for manual entry/QR provisioning, hand-rolled
  * since PHP has no built-in base32 codec (base64/hex only).
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class Base32
 {

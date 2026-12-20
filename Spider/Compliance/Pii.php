@@ -13,6 +13,8 @@ use Attribute;
  * to automatically identify and secure data that is subject to GDPR/CCPA before it reaches
  * standard persistence layers or logs.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 #[Attribute(Attribute::TARGET_PROPERTY)]

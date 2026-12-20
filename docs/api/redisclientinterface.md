@@ -4,12 +4,14 @@ title: RedisClientInterface
 slug: /api/redisclientinterface
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **RedisClientInterface**
 
 # RedisClientInterface
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Interface* · `Spider\Redis\RedisClientInterface`
 

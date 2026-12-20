@@ -14,6 +14,8 @@ use Spider\Security\Auth\Identity;
  * redirecting to an MFA challenge page or returning a 401 with a specific challenge code)
  * instead of treating the login as a complete failure.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 final class MfaRequiredException extends \RuntimeException

@@ -11,6 +11,9 @@ use Spider\Redis\RedisClientInterface;
  * registered via {@see NativeSession}'s constructor — replaces the default
  * per-server file handler so sessions survive load-balanced requests across
  * multiple web servers (roadmap §5's swappable session backend).
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class RedisSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface
 {

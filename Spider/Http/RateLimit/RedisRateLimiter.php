@@ -6,7 +6,12 @@ namespace Spider\Http\RateLimit;
 
 use Spider\Redis\RedisClientInterface;
 
-/** A shared rate limiter across servers — the Redis counterpart to {@see DatabaseRateLimiter} (roadmap §5's swappable backend requirement). */
+/**
+ * A shared rate limiter across servers — the Redis counterpart to {@see DatabaseRateLimiter} (roadmap §5's swappable backend requirement).
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
+ */
 final class RedisRateLimiter implements RateLimiterInterface
 {
     public function __construct(

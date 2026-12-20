@@ -4,12 +4,14 @@ title: QueueEnvelope
 slug: /api/queueenvelope
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **QueueEnvelope**
 
 # QueueEnvelope
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Queue\QueueEnvelope`
 

@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Spider\Filesystem\Http;
 
-/** {@see HttpClientInterface} over PHP's built-in `http`/`https` stream wrapper — no curl extension or Guzzle/PSR-18 client dependency, the same "no heavy dependency" call made for {@see \Spider\Mail\Smtp\StreamSmtpConnection}. */
+/**
+ * {@see HttpClientInterface} over PHP's built-in `http`/`https` stream wrapper — no curl extension or Guzzle/PSR-18 client dependency, the same "no heavy dependency" call made for {@see \Spider\Mail\Smtp\StreamSmtpConnection}.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
+ */
 final class StreamHttpClient implements HttpClientInterface
 {
     public function request(string $method, string $url, array $headers, string $body): HttpResponse

@@ -12,6 +12,9 @@ use Psr\Clock\ClockInterface;
  * generic case covering most retention rules (e.g. "delete audit log
  * entries after 90 days"). A record-type-specific rule (variable TTL by
  * category, legal-hold exceptions) implements the interface directly instead.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class FixedTtlRetentionPolicy implements RetentionPolicyInterface
 {

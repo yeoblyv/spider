@@ -10,6 +10,9 @@ namespace Spider\Filesystem\S3;
  * primitive" call made for the queue drivers and the SMTP mailer. Signs a
  * single request per call; a pure function of its arguments (no clock or I/O
  * of its own), so a caller supplies $now explicitly for deterministic tests.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class SigV4Signer
 {
@@ -24,6 +27,7 @@ final class SigV4Signer
 
     /**
      * @param array<string, string> $additionalHeaders Extra headers to sign, lower-cased names (host/x-amz-date/x-amz-content-sha256 are added automatically).
+     * @param \DateTimeImmutable $now The signing time in any timezone; it is signed as UTC.
      * @return array<string, string> Every header to send, including the computed Authorization header.
      */
     public function sign(
@@ -35,6 +39,9 @@ final class SigV4Signer
         string $payload,
         \DateTimeImmutable $now,
     ): array {
+        // SigV4 dates are UTC; a clock in the server's local zone would
+        // produce a date and credential scope the service rejects.
+        $now = $now->setTimezone(new \DateTimeZone('UTC'));
         $amzDate = $now->format('Ymd\THis\Z');
         $dateStamp = $now->format('Ymd');
         $payloadHash = hash('sha256', $payload);

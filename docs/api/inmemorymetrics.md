@@ -4,12 +4,14 @@ title: InMemoryMetrics
 slug: /api/inmemorymetrics
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **InMemoryMetrics**
 
 # InMemoryMetrics
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Observability\Metrics\InMemoryMetrics`
 

@@ -18,6 +18,9 @@ use Spider\Observability\Tracing\Tracer;
  * for a failed request is at least as valuable as one for a successful one.
  * Positioned after {@see CorrelationIdMiddleware} so the span can carry the
  * same correlation ID other logs use.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class TracingMiddleware implements MiddlewareInterface
 {

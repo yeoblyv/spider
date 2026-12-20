@@ -6,7 +6,12 @@ namespace Spider\Cache;
 
 use Spider\Redis\RedisClientInterface;
 
-/** A PSR-16 backend shared across servers — the missing piece ArrayCache (per-process) and FileCache (per-server) can't be for a multi-server deployment (roadmap §5). */
+/**
+ * A PSR-16 backend shared across servers — the missing piece ArrayCache (per-process) and FileCache (per-server) can't be for a multi-server deployment (roadmap §5).
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
+ */
 final class RedisCache extends AbstractCache
 {
     public function __construct(

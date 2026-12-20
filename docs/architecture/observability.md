@@ -44,6 +44,8 @@ request ──> CorrelationIdMiddleware ──> TracingMiddleware ──> ... �
                                          └─ OtlpHttpSpanExporter (real collector)
 ```
 
+Tracing and metrics are [experimental](./stability.md). The front controller adds `TracingMiddleware` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so by default no request is traced.
+
 `TracingMiddleware` and `CorrelationIdMiddleware` both run early in the pipeline (see [Kernel][R1]) so every later middleware and the application code itself can read the request's trace/correlation ID; `RequestLogMiddleware` and the root span carry the same ID, so one request is traceable across logs and traces by that one value. Audit entries do not include it automatically; a caller that wants it there puts it in the event's context.
 
 ## Tracing without the OTel SDK

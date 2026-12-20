@@ -11,6 +11,8 @@ namespace Spider\Compliance\Consent;
  * exact moment consent was granted or withdrawn, the specific policy version agreed to,
  * and the mechanism of consent.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @since 1.0.0
  */
 interface ConsentLoggerInterface

@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The Redis and S3 adapters, tracing and metrics, MFA and passkeys, and the
+  compliance helpers are experimental: their classes carry `@experimental`,
+  are outside the SemVer promise and may change in a 1.x minor release. The
+  API reference marks their pages, and the new stability page
+  (`docs/architecture/stability.md`) lists them and how each is switched on.
+- The skeleton's front controller adds `TracingMiddleware` to its pipelines
+  only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Without it no request is
+  traced and the application log no longer gets a span line per request.
 - `Router::getAllowedMethods()` returns the methods sorted and adds `OPTIONS`
   for every routed path and `HEAD` where `GET` is allowed, so the `Allow`
   header of a 405 response lists them.
@@ -126,6 +134,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- S3 requests are signed in UTC whatever the server's default timezone.
+  `SigV4Signer` formatted the request date and credential scope in the
+  clock's own zone, which S3 rejects.
+- `S3Filesystem::exists()` returns false only for a 404 and throws a
+  `RuntimeException` for any other error status, such as 403 or 500, instead
+  of reporting the object as missing.
 - Building a `SessionGuard` no longer computes an Argon2id hash. Unknown logins
   are verified against the new `PasswordHasherInterface::dummyHash()`, which
   costs as much to verify as a real hash but needs no hashing to create.

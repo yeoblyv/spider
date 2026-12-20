@@ -4,12 +4,14 @@ title: ConsentLoggerInterface
 slug: /api/consentloggerinterface
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **ConsentLoggerInterface**
 
 # ConsentLoggerInterface
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Interface* · `Spider\Compliance\Consent\ConsentLoggerInterface`
 

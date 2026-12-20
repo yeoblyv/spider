@@ -4,12 +4,14 @@ title: MfaRequiredException
 slug: /api/mfarequiredexception
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **MfaRequiredException**
 
 # MfaRequiredException
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Security\Auth\Mfa\MfaRequiredException`
 

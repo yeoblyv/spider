@@ -56,6 +56,7 @@ Paths are relative to the repository root.
 | `architecture.auth` | Security & Auth | `docs/architecture/auth.md` | Architecture | draft |
 | `architecture.persistence` | Persistence | `docs/architecture/persistence.md` | Architecture | draft |
 | `architecture.observability` | Observability | `docs/architecture/observability.md` | Architecture | draft |
+| `architecture.stability` | Stability | `docs/architecture/stability.md` | Architecture | draft |
 | `extending.index` | Extending | `docs/extending/README.md` | Extending | draft |
 | `extending.plugin-tutorial` | Authoring a Plugin | `docs/extending/plugin-tutorial.md` | Extending | draft |
 | `api.index` | API Reference | `docs/api/README.md` | API Reference | draft |
@@ -66,7 +67,7 @@ Paths are relative to the repository root.
 - **One row per page.** Every Markdown page under `docs/` has exactly one row — with one carve-out: the individual pages under `docs/api/` (everything but `docs/api/README.md`, already listed as `api.index`). Their `id`/`slug` is generated deterministically from the class name by `scripts/generate_api_docs.php` on every run, and `docs/api/README.md` is itself their authoritative, always-current index — a per-page row here would only duplicate that and drift the moment a class is added, renamed, or removed.
 - **Update on move.** Moving or renaming a file changes only its `Path` cell here; all `[Rn]` citations elsewhere continue to resolve because they point at paths that this index keeps authoritative.
 - **New page checklist.** Create from [`_TEMPLATE.md`](./_TEMPLATE.md) → assign a unique `id` in front matter → add a row here → link it from the [documentation home](./README.md) sidebar.
-- **Status values.** `draft` · `stable` · `deprecated` · `normative` (for standards) · `n/a` (for the template).
+- **Status values.** `draft` · `stable` · `experimental` (generated API pages of experimental symbols) · `deprecated` · `normative` (for standards) · `n/a` (for the template).
 
 ## References
 

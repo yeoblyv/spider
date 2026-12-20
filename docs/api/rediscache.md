@@ -4,12 +4,14 @@ title: RedisCache
 slug: /api/rediscache
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **RedisCache**
 
 # RedisCache
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Cache\RedisCache`
 

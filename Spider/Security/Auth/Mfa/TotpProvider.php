@@ -17,6 +17,9 @@ use Spider\Security\Auth\Identity;
  * verify() checks a window of steps around "now" (±$window, one step each
  * side by default) to tolerate clock drift between the server and the
  * user's authenticator app — RFC 6238 §5.2 recommends allowing this.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class TotpProvider implements MfaProviderInterface
 {

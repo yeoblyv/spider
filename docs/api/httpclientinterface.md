@@ -4,12 +4,14 @@ title: HttpClientInterface
 slug: /api/httpclientinterface
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **HttpClientInterface**
 
 # HttpClientInterface
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Interface* · `Spider\Filesystem\Http\HttpClientInterface`
 

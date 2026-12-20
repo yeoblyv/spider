@@ -74,6 +74,12 @@ try {
     }
     $isApiRequest = str_starts_with($request->getUri()->getPath(), '/api/');
 
+    // Request tracing is experimental and runs only when spans have a
+    // collector to go to; otherwise it would write a span line per request.
+    $tracing = EnvLoader::get('OTEL_EXPORTER_OTLP_ENDPOINT', '') !== ''
+        ? [new TracingMiddleware($di->get(Tracer::class))]
+        : [];
+
     // The two pipelines are built one at a time — never both — so a web
     // request never resolves API-only services (e.g. the database-backed rate
     // limiter) and vice versa.
@@ -92,7 +98,7 @@ try {
         // MiddlewarePipelineTest).
         $middlewares = [
             new CorrelationIdMiddleware(),
-            new TracingMiddleware($di->get(Tracer::class)),
+            ...$tracing,
             new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
             new SecurityHeadersMiddleware($di->get(Nonce::class), false),
             new CorsMiddleware($corsOrigins),
@@ -111,7 +117,7 @@ try {
         // they throw.
         $middlewares = [
             new CorrelationIdMiddleware(),
-            new TracingMiddleware($di->get(Tracer::class)),
+            ...$tracing,
             new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
             $di->get(SecurityHeadersMiddleware::class),
             new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),

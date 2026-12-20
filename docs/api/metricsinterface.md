@@ -4,12 +4,14 @@ title: MetricsInterface
 slug: /api/metricsinterface
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **MetricsInterface**
 
 # MetricsInterface
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Interface* · `Spider\Observability\Metrics\MetricsInterface`
 

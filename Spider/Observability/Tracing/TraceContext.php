@@ -11,6 +11,8 @@ namespace Spider\Observability\Tracing;
  * service (or Spider itself, called from one) interoperates with any real
  * OTel-instrumented system without that dependency.
  *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  * @see https://www.w3.org/TR/trace-context/
  */
 final readonly class TraceContext

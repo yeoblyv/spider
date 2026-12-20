@@ -19,13 +19,15 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 **279 symbols documented.**
 
+Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
+
 ## Spider\Cache
 
 - [Spider\Cache\AbstractCache](./abstractcache.md)
 - [Spider\Cache\ArrayCache](./arraycache.md)
 - [Spider\Cache\FileCache](./filecache.md)
 - [Spider\Cache\InvalidArgumentException](./invalidargumentexception.md)
-- [Spider\Cache\RedisCache](./rediscache.md)
+- [Spider\Cache\RedisCache](./rediscache.md) *(experimental)*
 
 ## Spider\Clock
 
@@ -33,23 +35,23 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Compliance
 
-- [Spider\Compliance\FieldEncrypter](./fieldencrypter.md)
-- [Spider\Compliance\Pii](./pii.md)
+- [Spider\Compliance\FieldEncrypter](./fieldencrypter.md) *(experimental)*
+- [Spider\Compliance\Pii](./pii.md) *(experimental)*
 
 ## Spider\Compliance\Consent
 
-- [Spider\Compliance\Consent\ConsentLoggerInterface](./consentloggerinterface.md)
-- [Spider\Compliance\Consent\DatabaseConsentLogger](./databaseconsentlogger.md)
+- [Spider\Compliance\Consent\ConsentLoggerInterface](./consentloggerinterface.md) *(experimental)*
+- [Spider\Compliance\Consent\DatabaseConsentLogger](./databaseconsentlogger.md) *(experimental)*
 
 ## Spider\Compliance\Erasure
 
-- [Spider\Compliance\Erasure\ErasureRegistry](./erasureregistry.md)
-- [Spider\Compliance\Erasure\ErasureRegistryInterface](./erasureregistryinterface.md)
+- [Spider\Compliance\Erasure\ErasureRegistry](./erasureregistry.md) *(experimental)*
+- [Spider\Compliance\Erasure\ErasureRegistryInterface](./erasureregistryinterface.md) *(experimental)*
 
 ## Spider\Compliance\Retention
 
-- [Spider\Compliance\Retention\FixedTtlRetentionPolicy](./fixedttlretentionpolicy.md)
-- [Spider\Compliance\Retention\RetentionPolicyInterface](./retentionpolicyinterface.md)
+- [Spider\Compliance\Retention\FixedTtlRetentionPolicy](./fixedttlretentionpolicy.md) *(experimental)*
+- [Spider\Compliance\Retention\RetentionPolicyInterface](./retentionpolicyinterface.md) *(experimental)*
 
 ## Spider\Config
 
@@ -148,14 +150,14 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Filesystem\Http
 
-- [Spider\Filesystem\Http\HttpClientInterface](./httpclientinterface.md)
-- [Spider\Filesystem\Http\HttpResponse](./httpresponse.md)
-- [Spider\Filesystem\Http\StreamHttpClient](./streamhttpclient.md)
+- [Spider\Filesystem\Http\HttpClientInterface](./httpclientinterface.md) *(experimental)*
+- [Spider\Filesystem\Http\HttpResponse](./httpresponse.md) *(experimental)*
+- [Spider\Filesystem\Http\StreamHttpClient](./streamhttpclient.md) *(experimental)*
 
 ## Spider\Filesystem\S3
 
-- [Spider\Filesystem\S3\S3Filesystem](./s3filesystem.md)
-- [Spider\Filesystem\S3\SigV4Signer](./sigv4signer.md)
+- [Spider\Filesystem\S3\S3Filesystem](./s3filesystem.md) *(experimental)*
+- [Spider\Filesystem\S3\SigV4Signer](./sigv4signer.md) *(experimental)*
 
 ## Spider\Http
 
@@ -212,7 +214,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Http\Middleware\RoutingMiddleware](./routingmiddleware.md)
 - [Spider\Http\Middleware\SecurityHeadersMiddleware](./securityheadersmiddleware.md)
 - [Spider\Http\Middleware\StaticMiddleware](./staticmiddleware.md)
-- [Spider\Http\Middleware\TracingMiddleware](./tracingmiddleware.md)
+- [Spider\Http\Middleware\TracingMiddleware](./tracingmiddleware.md) *(experimental)*
 - [Spider\Http\Middleware\UnreachableRequestHandler](./unreachablerequesthandler.md)
 
 ## Spider\Http\Middleware\Api
@@ -229,12 +231,12 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Http\RateLimit\DatabaseRateLimiter](./databaseratelimiter.md)
 - [Spider\Http\RateLimit\Decision](./decision.md)
 - [Spider\Http\RateLimit\RateLimiterInterface](./ratelimiterinterface.md)
-- [Spider\Http\RateLimit\RedisRateLimiter](./redisratelimiter.md)
+- [Spider\Http\RateLimit\RedisRateLimiter](./redisratelimiter.md) *(experimental)*
 
 ## Spider\Http\Session
 
 - [Spider\Http\Session\NativeSession](./nativesession.md)
-- [Spider\Http\Session\RedisSessionHandler](./redissessionhandler.md)
+- [Spider\Http\Session\RedisSessionHandler](./redissessionhandler.md) *(experimental)*
 - [Spider\Http\Session\SessionInterface](./sessioninterface.md)
 
 ## Spider\I18n
@@ -308,20 +310,20 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Observability\Metrics
 
-- [Spider\Observability\Metrics\InMemoryMetrics](./inmemorymetrics.md)
-- [Spider\Observability\Metrics\MetricSample](./metricsample.md)
-- [Spider\Observability\Metrics\MetricsInterface](./metricsinterface.md)
-- [Spider\Observability\Metrics\MetricType](./metrictype.md)
-- [Spider\Observability\Metrics\PrometheusExporter](./prometheusexporter.md)
+- [Spider\Observability\Metrics\InMemoryMetrics](./inmemorymetrics.md) *(experimental)*
+- [Spider\Observability\Metrics\MetricSample](./metricsample.md) *(experimental)*
+- [Spider\Observability\Metrics\MetricsInterface](./metricsinterface.md) *(experimental)*
+- [Spider\Observability\Metrics\MetricType](./metrictype.md) *(experimental)*
+- [Spider\Observability\Metrics\PrometheusExporter](./prometheusexporter.md) *(experimental)*
 
 ## Spider\Observability\Tracing
 
-- [Spider\Observability\Tracing\LogSpanExporter](./logspanexporter.md)
-- [Spider\Observability\Tracing\OtlpHttpSpanExporter](./otlphttpspanexporter.md)
-- [Spider\Observability\Tracing\Span](./span.md)
-- [Spider\Observability\Tracing\SpanExporterInterface](./spanexporterinterface.md)
-- [Spider\Observability\Tracing\TraceContext](./tracecontext.md)
-- [Spider\Observability\Tracing\Tracer](./tracer.md)
+- [Spider\Observability\Tracing\LogSpanExporter](./logspanexporter.md) *(experimental)*
+- [Spider\Observability\Tracing\OtlpHttpSpanExporter](./otlphttpspanexporter.md) *(experimental)*
+- [Spider\Observability\Tracing\Span](./span.md) *(experimental)*
+- [Spider\Observability\Tracing\SpanExporterInterface](./spanexporterinterface.md) *(experimental)*
+- [Spider\Observability\Tracing\TraceContext](./tracecontext.md) *(experimental)*
+- [Spider\Observability\Tracing\Tracer](./tracer.md) *(experimental)*
 
 ## Spider\Path
 
@@ -332,20 +334,20 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Queue
 
 - [Spider\Queue\DatabaseQueue](./databasequeue.md)
-- [Spider\Queue\DeadLetterEntry](./deadletterentry.md)
+- [Spider\Queue\DeadLetterEntry](./deadletterentry.md) *(experimental)*
 - [Spider\Queue\JobInterface](./jobinterface.md)
 - [Spider\Queue\JobPayload](./jobpayload.md)
 - [Spider\Queue\QueuedJob](./queuedjob.md)
-- [Spider\Queue\QueueEnvelope](./queueenvelope.md)
+- [Spider\Queue\QueueEnvelope](./queueenvelope.md) *(experimental)*
 - [Spider\Queue\QueueInterface](./queueinterface.md)
-- [Spider\Queue\RedisQueue](./redisqueue.md)
+- [Spider\Queue\RedisQueue](./redisqueue.md) *(experimental)*
 - [Spider\Queue\RetryPolicy](./retrypolicy.md)
 - [Spider\Queue\UndecodableJobException](./undecodablejobexception.md)
 
 ## Spider\Redis
 
-- [Spider\Redis\PredisClient](./predisclient.md)
-- [Spider\Redis\RedisClientInterface](./redisclientinterface.md)
+- [Spider\Redis\PredisClient](./predisclient.md) *(experimental)*
+- [Spider\Redis\RedisClientInterface](./redisclientinterface.md) *(experimental)*
 
 ## Spider\Routing
 
@@ -382,19 +384,19 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 ## Spider\Security\Auth\Mfa
 
-- [Spider\Security\Auth\Mfa\Base32](./base32.md)
-- [Spider\Security\Auth\Mfa\MfaProviderInterface](./mfaproviderinterface.md)
-- [Spider\Security\Auth\Mfa\MfaRequiredException](./mfarequiredexception.md)
-- [Spider\Security\Auth\Mfa\PasskeyProviderInterface](./passkeyproviderinterface.md)
-- [Spider\Security\Auth\Mfa\RecoveryCode](./recoverycode.md)
-- [Spider\Security\Auth\Mfa\RecoveryCodeGenerator](./recoverycodegenerator.md)
-- [Spider\Security\Auth\Mfa\TotpProvider](./totpprovider.md)
-- [Spider\Security\Auth\Mfa\TotpSecretRepositoryInterface](./totpsecretrepositoryinterface.md)
+- [Spider\Security\Auth\Mfa\Base32](./base32.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\MfaProviderInterface](./mfaproviderinterface.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\MfaRequiredException](./mfarequiredexception.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\PasskeyProviderInterface](./passkeyproviderinterface.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\RecoveryCode](./recoverycode.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\RecoveryCodeGenerator](./recoverycodegenerator.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\TotpProvider](./totpprovider.md) *(experimental)*
+- [Spider\Security\Auth\Mfa\TotpSecretRepositoryInterface](./totpsecretrepositoryinterface.md) *(experimental)*
 
 ## Spider\Security\Auth\Throttle
 
 - [Spider\Security\Auth\Throttle\DatabaseThrottleStore](./databasethrottlestore.md)
-- [Spider\Security\Auth\Throttle\RedisThrottleStore](./redisthrottlestore.md)
+- [Spider\Security\Auth\Throttle\RedisThrottleStore](./redisthrottlestore.md) *(experimental)*
 - [Spider\Security\Auth\Throttle\Throttler](./throttler.md)
 - [Spider\Security\Auth\Throttle\ThrottleState](./throttlestate.md)
 - [Spider\Security\Auth\Throttle\ThrottleStoreInterface](./throttlestoreinterface.md)

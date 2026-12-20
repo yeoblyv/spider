@@ -12,6 +12,9 @@ use Predis\ClientInterface;
  * rather than declaring them on its own interface, so this class exists as
  * the one place that indirection is resolved into explicit, typed methods
  * the rest of Spider depends on instead of Predis directly.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class PredisClient implements RedisClientInterface
 {

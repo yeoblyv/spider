@@ -12,6 +12,9 @@ namespace Spider\Observability\Metrics;
  * interface against a shared store (APCu on one host, Redis across many);
  * neither ships here, since neither extension is a guaranteed-available
  * dependency of this framework.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 interface MetricsInterface
 {

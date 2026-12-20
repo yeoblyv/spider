@@ -4,12 +4,14 @@ title: S3Filesystem
 slug: /api/s3filesystem
 category: API Reference
 since: 1.0.0
-status: draft
+status: experimental
 ---
 
 [Docs](../README.md) / [API Reference](./README.md) / **S3Filesystem**
 
 # S3Filesystem
+
+**Experimental.** Outside the SemVer promise. See [Stability](../architecture/stability.md).
 
 *Class* · `Spider\Filesystem\S3\S3Filesystem`
 
@@ -57,11 +59,14 @@ implemented.
 
 ### `exists(string $path): bool` {#s3filesystem-exists}
 
+True for a 2xx answer and false for 404. Any other status (403 for missing permissions, 5xx) says nothing about the object, so it is reported instead of being read as "missing".
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$path` | `string` |  |
 
 **Returns** `bool`
+**Throws** `\RuntimeException` — When the endpoint answers with a status other than 2xx or 404.
 **Since** 1.0.0
 
 ### `delete(string $path): void` {#s3filesystem-delete}

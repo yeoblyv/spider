@@ -16,6 +16,9 @@ use Spider\Filesystem\Http\HttpResponse;
  * styles and the one every self-hosted S3-compatible store (MinIO, Ceph,
  * etc.) supports; virtual-hosted-style (`{bucket}.{endpoint}/{key}`) is not
  * implemented.
+ *
+ * @experimental Outside the SemVer promise; may change in a 1.x minor
+ *     release. See docs/architecture/stability.md.
  */
 final class S3Filesystem implements FilesystemInterface
 {
@@ -43,11 +46,23 @@ final class S3Filesystem implements FilesystemInterface
         return $response->body;
     }
 
+    /**
+     * True for a 2xx answer and false for 404. Any other status (403 for
+     * missing permissions, 5xx) says nothing about the object, so it is
+     * reported instead of being read as "missing".
+     *
+     * @throws \RuntimeException When the endpoint answers with a status other than 2xx or 404.
+     */
     public function exists(string $path): bool
     {
         $response = $this->send('HEAD', $path, '');
 
-        return $response->statusCode >= 200 && $response->statusCode < 300;
+        if ($response->statusCode === 404) {
+            return false;
+        }
+        $this->assertSuccess($response, "check \"{$path}\"");
+
+        return true;
     }
 
     public function delete(string $path): void
