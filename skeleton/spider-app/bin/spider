@@ -14,8 +14,12 @@ use Spider\Console\Command\ConfigCacheCommand;
 use Spider\Console\Command\ConfigClearCommand;
 use Spider\Console\Command\ContainerCacheCommand;
 use Spider\Console\Command\ContainerClearCommand;
+use Spider\Console\Command\DbSeedCommand;
 use Spider\Console\Command\MakeControllerCommand;
 use Spider\Console\Command\MakeMigrationCommand;
+use Spider\Console\Command\MigrateCommand;
+use Spider\Console\Command\MigrateRollbackCommand;
+use Spider\Console\Command\MigrateStatusCommand;
 use Spider\Console\Command\QueueWorkCommand;
 use Spider\Console\Command\RouteCacheCommand;
 use Spider\Console\Command\RouteClearCommand;
@@ -23,6 +27,8 @@ use Spider\Console\Command\ScheduleRunCommand;
 use Spider\Console\Output;
 use Spider\Console\Scheduling\ShellProcessRunner;
 use Spider\Container\AutowiringCache;
+use Spider\Database\Migration\MigrationRunner;
+use Spider\Database\Seeding\SeederRunner;
 use Spider\Path\PathProvider;
 use Spider\Queue\QueueInterface;
 use Spider\Routing\RouteCache;
@@ -54,6 +60,10 @@ $app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
 $app->register(new ScheduleRunCommand($di->get(PathProvider::class), $di->get(ClockInterface::class), new ShellProcessRunner()));
 
 $app->register(new QueueWorkCommand($di->get(QueueInterface::class)));
+$app->register(new MigrateCommand($di->get(MigrationRunner::class)));
+$app->register(new MigrateRollbackCommand($di->get(MigrationRunner::class)));
+$app->register(new MigrateStatusCommand($di->get(MigrationRunner::class)));
+$app->register(new DbSeedCommand($di->get(SeederRunner::class)));
 
 /** @var list<string> $argv */
 $argv = $_SERVER['argv'] ?? [];

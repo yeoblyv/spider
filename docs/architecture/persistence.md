@@ -22,6 +22,7 @@ status: draft
 - [Values are bound, identifiers are allow-listed](#values-are-bound-identifiers-are-allow-listed)
 - [Transactions](#transactions)
 - [Migrations](#migrations)
+- [Console commands](#console-commands)
 - [Multiple connections](#multiple-connections)
 - [API](#api)
 - [See also](#see-also)
@@ -94,6 +95,30 @@ return new class implements MigrationInterface {
 ### Recovering from a failed migration
 
 When a migration fails, its version stays Pending. On MySQL, statements before the failing statement may already be committed, so inspect the schema and either revert or finish the partial change by hand, or update the migration to tolerate an already-applied statement such as `CREATE TABLE IF NOT EXISTS`, before running the migration again. Insert a version row by hand only when the migration was fully completed by hand.
+
+## Console commands
+
+The application console registers the migration and seeding commands below.
+They return exit code `0` on success and `1` on a validation, lock or database
+failure; command boundaries catch failures so a terminal never receives a PHP
+stack trace.
+
+| Command | Purpose |
+| --- | --- |
+| `php bin/spider migrate` | Apply every pending framework and application migration. |
+| `php bin/spider migrate:status` | Show every discovered migration as `Applied` or `Pending`. |
+| `php bin/spider migrate:rollback [--step=N]` | Roll back the most recently applied migration(s). |
+| `php bin/spider db:seed` | Run application seeders in filename order. |
+
+Framework migrations are read from the package's `Security/Token/Migrations`,
+`Security/Auth/Throttle/Migrations`, `Http/RateLimit/Migrations`,
+`Queue/Migrations` and `Compliance/Consent/Migrations` directories. They are
+read-only package files; application migrations live in
+`Private/App/Database/Migrations` and must be created with `make:migration`.
+
+Each application seeder is one PHP file under
+`Private/App/Database/Seeders` returning a `SeederInterface` instance. Files run
+in lexicographic filename order, and each seeder runs in its own transaction.
 
 ## Multiple connections
 

@@ -23,7 +23,7 @@ final class MakeMigrationCommandTest extends TestCase
 
     protected function tearDown(): void
     {
-        $dir = $this->privateDir . '/App/Database/Migrations';
+        $dir = $this->privateDir . '/' . MakeMigrationCommand::DIRECTORY;
         foreach (glob($dir . '/*.php') ?: [] as $file) {
             unlink($file);
         }
