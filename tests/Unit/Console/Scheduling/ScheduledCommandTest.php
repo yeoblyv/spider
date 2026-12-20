@@ -61,4 +61,18 @@ final class ScheduledCommandTest extends TestCase
         self::assertTrue($scheduled->isDueAt(new \DateTimeImmutable('2026-03-05 09:00:00')));
         self::assertFalse($scheduled->isDueAt(new \DateTimeImmutable('2026-03-05 09:01:00')));
     }
+
+    public function test_an_invalid_expression_is_rejected_where_the_schedule_is_defined(): void
+    {
+        $command = new ScheduledCommand('report:send');
+
+        try {
+            $command->cron('0 0 * * Monday');
+            self::fail('An invalid expression must be rejected by cron().');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('day-of-week', $e->getMessage());
+        }
+
+        self::assertSame('* * * * *', $command->expression());
+    }
 }

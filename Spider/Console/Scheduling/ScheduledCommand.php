@@ -23,8 +23,16 @@ final class ScheduledCommand
         return $this->expression;
     }
 
+    /**
+     * Runs the command on a five-field cron schedule. The expression is
+     * checked here, so a mistake fails where the schedule is defined rather
+     * than when schedule:run evaluates it.
+     *
+     * @throws \InvalidArgumentException When $expression is not a valid cron expression.
+     */
     public function cron(string $expression): self
     {
+        CronExpression::parse($expression);
         $this->expression = $expression;
 
         return $this;
