@@ -14,23 +14,27 @@ status: draft
 *Class* · `Spider\Routing\Dispatcher`
 
 Invokes the handler bound to a matched route.
-Controller targets use the "FQCN@method" form. A container is optional: a
-controller factory and views path may be injected instead.
+Controller targets use the "FQCN@method" form. The application supplies the
+views directory; a controller factory may be injected to build controllers
+through a container.
 
 ## Methods
 
-### `__construct(mixed $controllerFactory, ?string $viewsPath, ?Spider\Security\Csp\Nonce $nonce): mixed` {#dispatcher-__construct}
+### `__construct(string $viewsPath, ?callable $controllerFactory, ?Spider\Security\Csp\Nonce $nonce): mixed` {#dispatcher-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$controllerFactory` | `callable|null` | function(string $fqcn): object |
-| `$viewsPath` | `?string` | Base directory for view templates. |
-| `$nonce` | `?Spider\Security\Csp\Nonce` |  |
+| `$viewsPath` | `string` | Base directory for view templates, supplied by the application. |
+| `$controllerFactory` | `?callable` | function(string $fqcn): object |
+| `$nonce` | `?Spider\Security\Csp\Nonce` | CSP nonce shared with the views; a fresh one when omitted. |
 
 **Returns** `mixed`
+**Throws** `\InvalidArgumentException` — When $viewsPath is empty.
 **Since** 1.0.0
 
 ### `dispatch(Spider\Routing\Route $route, Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface` {#dispatcher-dispatch}
+
+Runs the route's handler and returns its response.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -38,5 +42,6 @@ controller factory and views path may be injected instead.
 | `$request` | `Psr\Http\Message\ServerRequestInterface` |  |
 
 **Returns** `Psr\Http\Message\ResponseInterface`
+**Throws** `\RuntimeException` — When a controller target is malformed, its class or method does not exist, or the action does not return a response.
 **Since** 1.0.0
 
