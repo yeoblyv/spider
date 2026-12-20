@@ -46,6 +46,7 @@ status: draft
 ### `enableCrypto(): void` {#streamsmtpconnection-enablecrypto}
 
 **Returns** `void`
+**Throws** `SmtpException` — When the server sent more data after its STARTTLS reply, or the TLS handshake fails.
 **Since** 1.0.0
 
 ### `close(): void` {#streamsmtpconnection-close}

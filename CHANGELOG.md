@@ -238,6 +238,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- STARTTLS refuses to start when the SMTP server sent more data after its
+  STARTTLS reply. Those bytes arrive in plaintext before the handshake, and
+  read afterwards they would pass for replies over TLS, so a man in the
+  middle could inject SMTP responses.
 - SMTP credentials are never sent over an unencrypted connection:
   `SmtpMailer` with `SmtpEncryption::None` and a username throws
   `SmtpException` before connecting unless the host is `localhost`,
