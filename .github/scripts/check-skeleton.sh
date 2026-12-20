@@ -49,7 +49,7 @@ php bin/spider route:cache
 php bin/spider route:clear
 
 port=$(php -r '$s = stream_socket_server("tcp://127.0.0.1:0"); $n = stream_socket_get_name($s, false); fclose($s); echo substr($n, strrpos($n, ":") + 1);')
-APP_ENV=prod LOG_LEVEL=warning php -S "127.0.0.1:$port" -t Public Public/index.php >"$work_dir/server.log" 2>&1 &
+APP_ENV=prod APP_DEBUG=false LOG_LEVEL=warning php -S "127.0.0.1:$port" -t Public Public/index.php >"$work_dir/server.log" 2>&1 &
 server_pid=$!
 for _ in $(seq 1 50); do
     if curl -s -o /dev/null "http://127.0.0.1:$port/api/v1/health"; then
