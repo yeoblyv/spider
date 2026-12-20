@@ -39,7 +39,8 @@ interface TokenServiceInterface
      * token chain has been compromised.
      *
      * @throws TokenReuseException When $plaintextRefreshToken was already rotated once.
-     * @throws \RuntimeException When it is invalid, expired, or not a refresh token.
+     * @throws InvalidTokenException When it is unknown or not a refresh token.
+     * @throws ExpiredTokenException When it has expired.
      */
     public function rotate(string $plaintextRefreshToken, int $ttl = 3600): IssuedToken;
 }

@@ -14,6 +14,9 @@ use Spider\Http\Exception\NotFoundHttpException;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\Api\ApiErrorMiddleware;
+use Spider\Security\Auth\AuthenticationException;
+use Spider\Security\Authorization\AuthorizationException;
+use Spider\Security\Token\ExpiredTokenException;
 use Spider\Validation\ValidationException;
 use Tests\Fixtures\Observability\ErrorReporting\InMemoryErrorReporter;
 
@@ -135,6 +138,39 @@ final class ApiErrorMiddlewareTest extends TestCase
             new NotFoundHttpException()
         ));
 
+        self::assertSame([], $reporter->reports());
+    }
+
+    public function test_an_authentication_failure_becomes_a_401_problem(): void
+    {
+        $reporter = new InMemoryErrorReporter();
+
+        $response = $this->middleware($reporter)->process($this->request(), $this->throwing(new AuthenticationException('Invalid credentials for bob.')));
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
+        self::assertStringContainsString('Authentication required.', (string) $response->getBody());
+        self::assertStringNotContainsString('bob', (string) $response->getBody());
+        self::assertSame([], $reporter->reports());
+    }
+
+    public function test_a_token_failure_becomes_a_401_problem(): void
+    {
+        $response = $this->middleware()->process($this->request(), $this->throwing(new ExpiredTokenException('Refresh token has expired.')));
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertStringNotContainsString('expired', (string) $response->getBody());
+    }
+
+    public function test_an_authorization_failure_becomes_a_403_problem(): void
+    {
+        $reporter = new InMemoryErrorReporter();
+
+        $response = $this->middleware($reporter)->process($this->request(), $this->throwing(new AuthorizationException('Not authorized to "delete" this resource.')));
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringStartsWith('application/problem+json', $response->getHeaderLine('Content-Type'));
+        self::assertStringNotContainsString('delete', (string) $response->getBody());
         self::assertSame([], $reporter->reports());
     }
 }

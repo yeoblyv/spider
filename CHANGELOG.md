@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `logout()` on a token guard revokes the presented token. `ErrorMiddleware`
+  answers a `ValidationException` with 422 instead of 500.
 - `SeederRunner::run()` returns the number of seeders it ran. Application
   seeders are discovered from `Private/App/Database/Seeders` in filename order.
 - The Redis throttle store keeps attempts and the last attempt time in two keys
@@ -36,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `TokenGuardInterface` (`claims()` of the presented token),
+  `RequireScopeMiddleware` for per-route scope checks (403 with an
+  `insufficient_scope` challenge), the `auth.claims` request attribute set by
+  `ApiAuthMiddleware`, and typed token errors: `TokenException` with
+  `InvalidTokenException` and `ExpiredTokenException`;
+  `TokenReuseException` now extends `TokenException`.
 - Added `migrate`, `migrate:rollback`, `migrate:status` and `db:seed` console
   commands, with `FrameworkMigrations` registering the five framework migration
   directories. `MakeMigrationCommand::DIRECTORY` defines the application
@@ -104,6 +112,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Refresh tokens no longer authenticate requests: `BearerGuard` and
+  `ApiKeyGuard` accept only access tokens unless configured otherwise. Failed
+  authentication, rejected tokens and authorization denials now answer 401 or
+  403 in both pipelines instead of a 500 reported as a critical error, and
+  their messages are never shown.
 - `Spider\Markdown\MarkdownParser` bounds the cost of parsing untrusted input.
   Input longer than the new `maxInputBytes` constructor option (default
   256 KiB) is rejected with the new `MarkdownLimitException` before any

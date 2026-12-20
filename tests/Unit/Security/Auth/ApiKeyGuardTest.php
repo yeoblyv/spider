@@ -10,6 +10,7 @@ use Spider\Http\Message\Uri;
 use Spider\Security\Auth\ApiKeyGuard;
 use Spider\Security\Crypto\Crypto;
 use Spider\Security\Crypto\KeyRing;
+use Spider\Security\Token\TokenKind;
 use Spider\Security\Token\TokenService;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Security\Auth\InMemoryCredentialStore;
@@ -66,5 +67,24 @@ final class ApiKeyGuardTest extends TestCase
         $guard = new ApiKeyGuard($this->requestWithApiKey('not-a-real-key'), $this->tokens, $this->credentials);
 
         self::assertFalse($guard->check());
+    }
+
+    public function test_a_refresh_token_does_not_authenticate_by_default(): void
+    {
+        $issued = $this->tokens->issue(new TestIdentity('9'), kind: TokenKind::Refresh);
+        $guard = new ApiKeyGuard($this->requestWithApiKey($issued->plaintext), $this->tokens, $this->credentials);
+
+        self::assertNull($guard->user());
+    }
+
+    public function test_the_claims_of_the_presented_key_are_kept_and_logout_revokes_it(): void
+    {
+        $issued = $this->tokens->issue(new TestIdentity('9'), ['reports:read']);
+        $guard = new ApiKeyGuard($this->requestWithApiKey($issued->plaintext), $this->tokens, $this->credentials);
+
+        self::assertTrue($guard->claims()?->hasScope('reports:read'));
+
+        $guard->logout();
+        self::assertNull($this->tokens->resolve($issued->plaintext));
     }
 }

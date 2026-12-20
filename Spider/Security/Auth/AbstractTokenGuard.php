@@ -4,18 +4,42 @@ declare(strict_types=1);
 
 namespace Spider\Security\Auth;
 
+use Spider\Security\Token\TokenClaims;
+use Spider\Security\Token\TokenKind;
 use Spider\Security\Token\TokenServiceInterface;
 
-/** Shared resolve-from-request logic for guards that authenticate from a presented opaque token rather than id/secret credentials. */
-abstract class AbstractTokenGuard implements GuardInterface
+/**
+ * Shared resolve-from-request logic for guards that authenticate from a
+ * presented opaque token rather than id/secret credentials.
+ *
+ * Only tokens of the kinds in $acceptedKinds authenticate, access tokens by
+ * default. A refresh token is accepted only by
+ * {@see TokenServiceInterface::rotate()}, never as a credential for a
+ * request. logout() revokes the presented token.
+ */
+abstract class AbstractTokenGuard implements TokenGuardInterface
 {
     private ?Identity $resolved = null;
+    private ?TokenClaims $claims = null;
     private bool $attempted = false;
 
+    /** @var list<TokenKind> */
+    private readonly array $acceptedKinds;
+
+    /**
+     * @param list<TokenKind> $acceptedKinds Token kinds this guard authenticates.
+     *
+     * @since 1.0.0 The $acceptedKinds parameter.
+     */
     public function __construct(
         protected readonly TokenServiceInterface $tokens,
         protected readonly CredentialStoreInterface $credentials,
+        array $acceptedKinds = [TokenKind::Access],
     ) {
+        if ($acceptedKinds === []) {
+            throw new \InvalidArgumentException('A token guard must accept at least one token kind.');
+        }
+        $this->acceptedKinds = array_values($acceptedKinds);
     }
 
     final public function attempt(string $id, string $secret): Identity
@@ -41,16 +65,36 @@ abstract class AbstractTokenGuard implements GuardInterface
         }
 
         $claims = $this->tokens->resolve($token);
-        if ($claims === null) {
+        if ($claims === null || !in_array($claims->kind, $this->acceptedKinds, true)) {
             return null;
         }
 
-        return $this->resolved = $this->credentials->findById($claims->subjectId);
+        $identity = $this->credentials->findById($claims->subjectId);
+        if ($identity === null) {
+            return null;
+        }
+        $this->claims = $claims;
+
+        return $this->resolved = $identity;
     }
 
+    /** @since 1.0.0 */
+    final public function claims(): ?TokenClaims
+    {
+        $this->user();
+
+        return $this->claims;
+    }
+
+    /** Revokes the presented token, when one authenticated, and forgets the identity. */
     final public function logout(): void
     {
+        $this->user();
+        if ($this->claims !== null) {
+            $this->tokens->revoke($this->claims->id);
+        }
         $this->resolved = null;
+        $this->claims = null;
         $this->attempted = true;
     }
 

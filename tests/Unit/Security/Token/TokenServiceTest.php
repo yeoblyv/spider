@@ -9,6 +9,8 @@ use Spider\Observability\Alerting\AlertNotifierInterface;
 use Spider\Observability\Alerting\AlertSeverity;
 use Spider\Security\Crypto\Crypto;
 use Spider\Security\Crypto\KeyRing;
+use Spider\Security\Token\ExpiredTokenException;
+use Spider\Security\Token\InvalidTokenException;
 use Spider\Security\Token\TokenKind;
 use Spider\Security\Token\TokenRecord;
 use Spider\Security\Token\TokenRepositoryInterface;
@@ -147,7 +149,7 @@ final class TokenServiceTest extends TestCase
     {
         $issued = $this->service()->issue(new TestIdentity(), kind: TokenKind::Access);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(InvalidTokenException::class);
         $this->service()->rotate($issued->plaintext);
     }
 
@@ -157,13 +159,13 @@ final class TokenServiceTest extends TestCase
         $issued = $this->service($start)->issue(new TestIdentity(), ttl: 60, kind: TokenKind::Refresh);
 
         $later = $start->modify('+61 seconds');
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(ExpiredTokenException::class);
         $this->service($later)->rotate($issued->plaintext);
     }
 
     public function test_rotating_a_bogus_token_is_rejected(): void
     {
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(InvalidTokenException::class);
         $this->service()->rotate('not-a-real-token');
     }
 
