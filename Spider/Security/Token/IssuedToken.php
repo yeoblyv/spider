@@ -13,7 +13,7 @@ final readonly class IssuedToken
     /** @param list<string> $scopes */
     public function __construct(
         public string $id,
-        public string $plaintext,
+        #[\SensitiveParameter] public string $plaintext,
         public string $family,
         public TokenKind $kind,
         public array $scopes,

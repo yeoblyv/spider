@@ -136,9 +136,9 @@ Security events go to their own file, `<env>.audit-YYYY-MM-DD.log` next to the a
 | `auth.login.succeeded` | `SessionGuard::attempt()` | the identity | `client_ip` |
 | `auth.login.failed` | `SessionGuard::attempt()` | the identity when the login exists, otherwise null | `reason` (`invalid_credentials`, `throttled`), `client_ip` |
 | `auth.logout` | `SessionGuard::logout()`, session expiry | the identity | `reason` (`requested`, `expired`), `client_ip` |
-| `token.issued` | `TokenService::issue()` | the subject | `kind`, `scopes`, `family` |
+| `token.issued` | `TokenService::issue()`, once per token by `issuePair()` | the subject | `kind`, `scopes`, `family` |
 | `token.revoked`, `token.family_revoked` | `TokenService::revoke()`, `revokeFamily()` | null | none |
-| `token.rotated` | `TokenService::rotate()` | null | `replaces`, `subject_id`, `family` |
+| `token.rotated` | `TokenService::rotate()`, for the new refresh token | null | `replaces`, `access_id` (the new access token), `subject_id`, `family` |
 | `token.reuse_detected` | `TokenService::rotate()` | null | `subject_id`, `family` |
 | `authz.denied` | `Gate::authorize()` | the identity | `action` |
 

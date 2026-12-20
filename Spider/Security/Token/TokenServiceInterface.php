@@ -15,13 +15,31 @@ use Spider\Security\Auth\Identity;
 interface TokenServiceInterface
 {
     /**
-     * Issues a new token, starting a fresh family. Only `$plaintext` is
-     * returned — never persisted — and must be shown to the caller now; it
-     * cannot be recovered later.
+     * Issues a single token, starting a fresh family of its own. The
+     * plaintext is returned, never persisted, and must be shown to the
+     * caller now; it cannot be recovered later. Use it for standalone tokens
+     * such as API keys. A login that hands out a refresh token uses
+     * {@see issuePair()} instead, so its access token is revoked together
+     * with the refresh token's family.
      *
      * @param list<string> $scopes
      */
     public function issue(Identity $who, array $scopes = [], int $ttl = 3600, TokenKind $kind = TokenKind::Access): IssuedToken;
+
+    /**
+     * Issues an access token and a refresh token in one new family, as a
+     * login does. Both carry $scopes, and every {@see rotate()} of the
+     * refresh token keeps them. If the refresh token is ever presented
+     * again after it was rotated, the whole family is revoked, so the access
+     * tokens issued with it stop working too.
+     *
+     * @param list<string> $scopes
+     * @param int $accessTtl Lifetime of the access token, in seconds.
+     * @param int $refreshTtl Lifetime of the refresh token, in seconds.
+     *
+     * @since 1.0.0
+     */
+    public function issuePair(Identity $who, array $scopes = [], int $accessTtl = 900, int $refreshTtl = 1209600): TokenPair;
 
     /** Looks up by HMAC hash; null if not found, expired, or revoked. */
     public function resolve(string $plaintext): ?TokenClaims;
@@ -29,20 +47,32 @@ interface TokenServiceInterface
     /** Immediate: revokes a single token by its public id. */
     public function revoke(string $tokenId): void;
 
-    /** Immediate: revokes every token descended from the same original issuance. */
+    /**
+     * Immediate: revokes every token descended from the same original
+     * issuance, the access tokens of a {@see TokenPair} included.
+     */
     public function revokeFamily(string $family): void;
 
     /**
-     * Consumes a refresh token and issues its replacement in the same family.
+     * Consumes a refresh token and issues a new access token and a new
+     * refresh token in the same family, with the same scopes. Both lifetimes
+     * count from now. Access tokens issued earlier in the family stay valid
+     * until they expire.
+     *
      * A refresh token is single-use: presenting one that was already rotated
-     * revokes its entire family and throws, since that can only mean the
-     * token chain has been compromised.
+     * revokes its entire family, access tokens included, and throws, since
+     * that can only mean the token chain has been compromised.
+     *
+     * @param int $accessTtl Lifetime of the new access token, in seconds.
+     * @param int $refreshTtl Lifetime of the new refresh token, in seconds.
      *
      * @throws TokenReuseException When $plaintextRefreshToken was already rotated once.
      * @throws InvalidTokenException When it is unknown or not a refresh token.
      * @throws ExpiredTokenException When it has expired.
+     *
+     * @since 1.0.0 Returns a TokenPair and takes both lifetimes.
      */
-    public function rotate(string $plaintextRefreshToken, int $ttl = 3600): IssuedToken;
+    public function rotate(string $plaintextRefreshToken, int $accessTtl = 900, int $refreshTtl = 1209600): TokenPair;
 
     /**
      * Logs $who out everywhere: revokes every token of the subject, access
