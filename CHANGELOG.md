@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `Dispatcher` requires an explicit views directory as its first constructor
+  argument and no longer falls back to a path inside the framework package.
 - The Composer package is now named `yeoblyv/spider`. Replace `spider/framework`
   with `yeoblyv/spider` in `require` sections.
 - Require PHP 8.3 or later. CI now covers PHP 8.3, 8.4 and 8.5 on Linux, macOS and Windows.

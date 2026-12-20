@@ -73,7 +73,7 @@ final class RouteCacheMiddlewareTest extends TestCase
 
         $request = new ServerRequest('GET', new Uri('/outer/inner/start'));
         foreach ([$this->routes($container), $reader->load()] as $routes) {
-            $routing = new RoutingMiddleware(new Router($routes), new Dispatcher());
+            $routing = new RoutingMiddleware(new Router($routes), new Dispatcher($this->directory));
             $fallback = new UnreachableRequestHandler();
 
             $response = $routing->process($request->withAttribute('approved', true), $fallback);
