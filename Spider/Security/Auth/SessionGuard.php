@@ -42,7 +42,7 @@ final class SessionGuard implements GuardInterface
         $this->dummyHash = $this->passwords->hash(bin2hex(random_bytes(32)));
     }
 
-    public function attempt(string $id, string $secret): Identity
+    public function attempt(string $id, #[\SensitiveParameter] string $secret): Identity
     {
         $idKey = "id:{$id}";
         $ipKey = "ip:{$this->clientIp}";

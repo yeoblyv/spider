@@ -7,6 +7,7 @@ namespace Tests\Integration\Database\MySQL;
 use PHPUnit\Framework\TestCase;
 use Spider\Database\DatabaseInterface;
 use Tests\Fixtures\Database\TestDatabase;
+use Tests\Fixtures\Log\InMemoryLogger;
 
 /** Exercises the production MySQL driver; skipped unless SPIDER_TEST_MYSQL_HOST is set. */
 final class ConnectionTest extends TestCase
@@ -73,5 +74,25 @@ final class ConnectionTest extends TestCase
             self::assertSame('SQL Execution Error.', $e->getMessage());
             self::assertNull($e->getPrevious());
         }
+    }
+
+    public function test_a_failing_insert_logs_no_bound_value(): void
+    {
+        $logger = new InMemoryLogger();
+        $db = TestDatabase::create($logger);
+        $db->query('CREATE TABLE emails (address VARCHAR(255) NOT NULL PRIMARY KEY)');
+        $db->query('INSERT INTO emails (address) VALUES (?)', ['alice@example.com']);
+
+        try {
+            $db->query('INSERT INTO emails (address) VALUES (?)', ['alice@example.com']);
+            self::fail('A duplicate key must throw.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('SQL Execution Error.', $e->getMessage());
+        }
+
+        $logged = (string) json_encode($logger->records());
+        self::assertStringContainsString('"sqlstate":"23000"', $logged);
+        self::assertStringContainsString('"param_count":1', $logged);
+        self::assertStringNotContainsString('alice@example.com', $logged);
     }
 }

@@ -20,6 +20,7 @@ final class Argon2PasswordHasher implements PasswordHasherInterface
      *        parameters; unset keys fall back to PHP's PASSWORD_ARGON2ID defaults.
      */
     public function __construct(
+        #[\SensitiveParameter]
         private readonly string $pepper,
         private readonly array $options = [],
     ) {
@@ -28,7 +29,7 @@ final class Argon2PasswordHasher implements PasswordHasherInterface
         }
     }
 
-    public function hash(string $plain): string
+    public function hash(#[\SensitiveParameter] string $plain): string
     {
         $peppered = $this->peppered($plain);
         $hash = password_hash($peppered, PASSWORD_ARGON2ID, $this->options);
@@ -37,7 +38,7 @@ final class Argon2PasswordHasher implements PasswordHasherInterface
         return $hash;
     }
 
-    public function verify(string $plain, string $hash): bool
+    public function verify(#[\SensitiveParameter] string $plain, string $hash): bool
     {
         $peppered = $this->peppered($plain);
         $result = password_verify($peppered, $hash);
