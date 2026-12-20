@@ -184,7 +184,7 @@ The plugin's `composer.json`:
 {
     "name": "acme/blog",
     "type": "spider-plugin",
-    "require": { "php": ">=8.3", "spider/framework": "^1.0" },
+    "require": { "php": ">=8.3", "yeoblyv/spider": "^1.0" },
     "autoload": { "psr-4": { "Acme\\Blog\\": "src/" } },
     "extra": {
         "spider": {
@@ -372,7 +372,7 @@ With the cache enabled in production, there is no filesystem scanning or `instal
 The plan is aligned with the project roadmap's phases (Phase 3 — DevX and plugins) and broken into increments, each independently valuable.
 
 ### Step 0 — prerequisites (roadmap Phases 1–2)
-- Package the core as Composer (`spider/framework`), PSR-4 autoloading via Composer.
+- Package the core as Composer (`yeoblyv/spider`), PSR-4 autoloading via Composer.
 - The container implements PSR-11.
 - **Remove** the empty-prefix autoloader from `index.php` — it directly conflicts with the new model.
 
