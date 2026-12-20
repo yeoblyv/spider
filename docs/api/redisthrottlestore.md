@@ -13,7 +13,12 @@ status: draft
 
 *Class* · `Spider\Security\Auth\Throttle\RedisThrottleStore`
 
-A shared login-throttle store across servers — the Redis counterpart to {@see DatabaseThrottleStore} (roadmap §5's swappable backend requirement).
+A shared login-throttle store across servers, the Redis counterpart to
+{@see DatabaseThrottleStore} (roadmap section 5's swappable backend requirement).
+Attempts are counted with INCR on '<prefix><key>:attempts', so parallel
+failures are all counted. The last attempt time is stored separately in
+'<prefix><key>:last' and is last-writer-wins. State written by earlier
+versions in a single hash is ignored and removed by clear().
 
 ## Methods
 

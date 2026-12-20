@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Spider\Security\Auth\Throttle\RedisThrottleStore;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Redis\InMemoryRedisClient;
+use Tests\Fixtures\Redis\RacingRedisClient;
 
 final class RedisThrottleStoreTest extends TestCase
 {
@@ -74,5 +75,32 @@ final class RedisThrottleStoreTest extends TestCase
         $a->increment('k', new \DateTimeImmutable());
 
         self::assertNull($b->get('k'));
+    }
+
+    public function test_a_parallel_increment_is_not_lost(): void
+    {
+        $redis = new InMemoryRedisClient(new FixedClock());
+        $when = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+        $other = new RedisThrottleStore($redis);
+        $racing = new RacingRedisClient($redis, static fn () => $other->increment('k', $when));
+
+        $state = (new RedisThrottleStore($racing))->increment('k', $when);
+
+        self::assertTrue($racing->fired());
+        self::assertSame(2, $state->attempts);
+        self::assertSame(2, $other->get('k')?->attempts);
+    }
+
+    public function test_clear_removes_the_counter_the_timestamp_and_a_legacy_hash(): void
+    {
+        $redis = new InMemoryRedisClient(new FixedClock());
+        $redis->hset('throttle:k', 'attempts', '3');
+        $store = new RedisThrottleStore($redis);
+        $store->increment('k', new \DateTimeImmutable('2026-01-01T00:00:00+00:00'));
+
+        $store->clear('k');
+
+        self::assertNull($store->get('k'));
+        self::assertSame([], $redis->keys('throttle:k*'));
     }
 }

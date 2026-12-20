@@ -86,4 +86,23 @@ final class RedisRateLimiterTest extends TestCase
 
         self::assertTrue($b->hit('k', limit: 1, windowSeconds: 60)->allowed);
     }
+
+    public function test_a_counter_left_without_expiry_gets_one_on_the_next_hit(): void
+    {
+        $clock = new MutableClock($this->now);
+        $redis = new InMemoryRedisClient($clock);
+        for ($i = 0; $i < 5; $i++) {
+            $redis->incr('ratelimit:k');
+        }
+        $limiter = new RedisRateLimiter($redis);
+
+        $decision = $limiter->hit('k', limit: 5, windowSeconds: 60);
+
+        self::assertFalse($decision->allowed);
+        self::assertSame(60, $decision->retryAfterSeconds);
+        self::assertSame(60, $redis->ttl('ratelimit:k'));
+
+        $clock->set($this->now->modify('+61 seconds'));
+        self::assertTrue($limiter->hit('k', limit: 5, windowSeconds: 60)->allowed);
+    }
 }

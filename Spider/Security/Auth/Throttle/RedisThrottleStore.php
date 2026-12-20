@@ -6,7 +6,15 @@ namespace Spider\Security\Auth\Throttle;
 
 use Spider\Redis\RedisClientInterface;
 
-/** A shared login-throttle store across servers — the Redis counterpart to {@see DatabaseThrottleStore} (roadmap §5's swappable backend requirement). */
+/**
+ * A shared login-throttle store across servers, the Redis counterpart to
+ * {@see DatabaseThrottleStore} (roadmap section 5's swappable backend requirement).
+ *
+ * Attempts are counted with INCR on '<prefix><key>:attempts', so parallel
+ * failures are all counted. The last attempt time is stored separately in
+ * '<prefix><key>:last' and is last-writer-wins. State written by earlier
+ * versions in a single hash is ignored and removed by clear().
+ */
 final class RedisThrottleStore implements ThrottleStoreInterface
 {
     public function __construct(
@@ -17,9 +25,8 @@ final class RedisThrottleStore implements ThrottleStoreInterface
 
     public function get(string $key): ?ThrottleState
     {
-        $redisKey = $this->prefixed($key);
-        $attempts = $this->redis->hget($redisKey, 'attempts');
-        $lastAttemptAt = $this->redis->hget($redisKey, 'last_attempt_at');
+        $attempts = $this->redis->get($this->attemptsKey($key));
+        $lastAttemptAt = $this->redis->get($this->lastKey($key));
 
         if ($attempts === null || $lastAttemptAt === null) {
             return null;
@@ -30,23 +37,24 @@ final class RedisThrottleStore implements ThrottleStoreInterface
 
     public function increment(string $key, \DateTimeImmutable $when): ThrottleState
     {
-        $redisKey = $this->prefixed($key);
-        $current = $this->get($key);
-        $attempts = ($current === null ? 0 : $current->attempts) + 1;
-
-        $this->redis->hset($redisKey, 'attempts', (string)$attempts);
-        $this->redis->hset($redisKey, 'last_attempt_at', (string)$when->getTimestamp());
+        $attempts = $this->redis->incr($this->attemptsKey($key));
+        $this->redis->set($this->lastKey($key), (string)$when->getTimestamp());
 
         return new ThrottleState($attempts, $when);
     }
 
     public function clear(string $key): void
     {
-        $this->redis->del($this->prefixed($key));
+        $this->redis->del($this->attemptsKey($key), $this->lastKey($key), $this->prefix . $key);
     }
 
-    private function prefixed(string $key): string
+    private function attemptsKey(string $key): string
     {
-        return $this->prefix . $key;
+        return $this->prefix . $key . ':attempts';
+    }
+
+    private function lastKey(string $key): string
+    {
+        return $this->prefix . $key . ':last';
     }
 }

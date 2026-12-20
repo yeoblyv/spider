@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The Redis throttle store keeps attempts and the last attempt time in two keys
+  instead of one hash; throttle state written by earlier versions is ignored.
 - The framework package no longer contains or autoloads the sample
   application. New applications start from the `yeoblyv/spider-skeleton`
   create-project package, developed in `skeleton/spider-app/`, which holds
@@ -44,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- The Redis throttle store counts every parallel failed login, and a Redis rate
+  limit counter can no longer be left without an expiry.
 - Database-backed rate limiting and login throttling count parallel requests
   exactly and no longer fail for a new client's parallel first requests. A
   refresh token can be rotated at most once, also under parallel requests.
