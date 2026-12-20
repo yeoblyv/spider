@@ -70,6 +70,33 @@ final class ServerRequestFactoryTest extends TestCase
         self::assertSame('example.com', $uri->getHost());
     }
 
+    public function test_an_absolute_form_target_wins_over_a_conflicting_host_field(): void
+    {
+        $request = $this->request(['REQUEST_URI' => 'http://example.com/api/x', 'HTTP_HOST' => 'evil.test', 'SERVER_PORT' => '8080']);
+
+        self::assertSame('example.com', $request->getUri()->getHost());
+        self::assertNull($request->getUri()->getPort(), 'An authority without a port uses the default, not SERVER_PORT.');
+        self::assertSame(['example.com'], $request->getHeader('Host'));
+        self::assertSame('Host', array_key_first($request->getHeaders()));
+    }
+
+    public function test_an_absolute_form_port_is_kept(): void
+    {
+        $request = $this->request(['REQUEST_URI' => 'http://example.com:8443/x', 'HTTP_HOST' => 'evil.test:9999']);
+
+        self::assertSame(8443, $request->getUri()->getPort());
+        self::assertSame('example.com:8443', $request->getHeaderLine('Host'));
+    }
+
+    public function test_an_origin_form_target_keeps_the_host_field_and_server_port(): void
+    {
+        $request = $this->request(['REQUEST_URI' => '/x', 'HTTP_HOST' => 'app.test', 'SERVER_PORT' => '8080']);
+
+        self::assertSame('app.test', $request->getUri()->getHost());
+        self::assertSame(8080, $request->getUri()->getPort());
+        self::assertSame('app.test', $request->getHeaderLine('Host'));
+    }
+
     /** @return iterable<string, array{string}> */
     public static function malformedTargets(): iterable
     {

@@ -232,6 +232,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- For an absolute-form request target such as `GET http://example.com/x`,
+  the target's authority is the host, as RFC 9112 requires: a conflicting
+  Host field is ignored and the request's Host header comes from the
+  target. An authority without a port uses the scheme's default instead of
+  the port the server listens on.
 - Responses to authenticated API requests carry `Cache-Control: no-store`
   unless the handler set its own Cache-Control, so a shared cache or the
   client never keeps data meant for one caller. Only error responses
