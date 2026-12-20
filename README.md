@@ -12,9 +12,9 @@ A small, security-first PHP framework: a PSR-oriented kernel, a middleware pipel
 ## Why Spider
 
 - **Security by default.** Escaping on output, allow-listing on input, and safe defaults are part of the core, not an add-on. Design and threat model: [security specification](docs/security-and-api-spec.md).
-- **Small, PSR-aligned core.** PSR-4/7/11/14/15 contracts, a middleware pipeline, and a dependency container — without a large framework to carry.
+- **Small, PSR-aligned core.** PSR-4/7/11/15 contracts, PSR-14 event dispatching, a middleware pipeline, and a dependency container, without a large framework to carry.
 - **Runs everywhere.** First-class support for Linux, macOS, and Windows, verified in CI on all three.
-- **Extensible.** A flexible plugin system compatible with Composer/Packagist, Laravel and Symfony models, PSR components, and drop-in packages: [plugin architecture](docs/plugin-architecture.md).
+- **Extensible.** Plugins are Composer packages of type `spider-plugin`: the application discovers the installed ones through Composer and runs their `register()` and `boot()` hooks. See the [plugin tutorial](docs/extending/plugin-tutorial.md).
 
 For an honest account of what exists, what is missing, and what it will become, read the [capability register](docs/roadmap.md).
 
