@@ -30,3 +30,14 @@ Records one hit against $key and reports whether it is still within $limit for t
 **Returns** `Spider\Http\RateLimit\Decision`
 **Since** 1.0.0
 
+### `prune(DateTimeImmutable $before): int` {#ratelimiterinterface-prune}
+
+Deletes the counters of every window that ended before $before. The keys can hold client addresses, so prune them on a schedule.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int` — The number of counters deleted; 0 for a store whose counters expire on their own.
+**Since** 1.0.0
+

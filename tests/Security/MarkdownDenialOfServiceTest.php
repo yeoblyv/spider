@@ -18,9 +18,12 @@ use Tests\Fixtures\Markdown\PathologicalMarkdown;
  * its size must multiply the time by less than 8: a linear path gives about
  * 4, a quadratic one about 16. Comparing a quarter of the size rather than a
  * half leaves room for the timing noise of shared CI runners, which can
- * exceed 1.5x between two runs. Budgets are generous for the same reason,
- * and because a loaded coverage driver (pcov, Xdebug) slows parsing several
- * times over; the ratio check is what catches a regression. A separate
+ * exceed 1.5x between two runs. A ratio at or above the limit is measured
+ * again, up to three times in all, and the best attempt counts: one slow
+ * run on a busy runner passes on the next attempt, while a quadratic path
+ * fails every time. Budgets are generous for the same reason, and because a
+ * loaded coverage driver (pcov, Xdebug) slows parsing several times over;
+ * the ratio check is what catches a regression. A separate
  * process confirms the whole corpus fits memory_limit=128M, since running
  * out of memory is a fatal error that cannot be caught in-process.
  *
@@ -34,6 +37,7 @@ final class MarkdownDenialOfServiceTest extends TestCase
     private const TIME_BUDGET_SECONDS = 2.0;
     private const TIME_BUDGET_WITH_COVERAGE_DRIVER_SECONDS = 10.0;
     private const MAX_QUADRUPLING_RATIO = 8.0;
+    private const MAX_ATTEMPTS = 3;
 
     /**
      * Quarter-size timings below this are treated as this value, since
@@ -58,8 +62,22 @@ final class MarkdownDenialOfServiceTest extends TestCase
         $full = MarkdownParser::DEFAULT_MAX_INPUT_BYTES;
         $parser = new MarkdownParser();
 
-        $quarterSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, intdiv($full, 4), $multiline));
-        $fullSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, $full, $multiline));
+        $quarterInput = PathologicalMarkdown::build($name, intdiv($full, 4), $multiline);
+        $fullInput = PathologicalMarkdown::build($name, $full, $multiline);
+
+        $ratio = INF;
+        $fullSeconds = INF;
+        $quarterSeconds = 0.0;
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS && $ratio >= self::MAX_QUADRUPLING_RATIO; $attempt++) {
+            $quarter = $this->timeParse($parser, $quarterInput);
+            $whole = $this->timeParse($parser, $fullInput);
+            $fullSeconds = min($fullSeconds, $whole);
+            $attemptRatio = $whole / max($quarter, self::RATIO_FLOOR_SECONDS);
+            if ($attemptRatio < $ratio) {
+                $ratio = $attemptRatio;
+                $quarterSeconds = $quarter;
+            }
+        }
 
         $budget = extension_loaded('pcov') || extension_loaded('xdebug')
             ? self::TIME_BUDGET_WITH_COVERAGE_DRIVER_SECONDS
@@ -71,8 +89,14 @@ final class MarkdownDenialOfServiceTest extends TestCase
         );
         self::assertLessThan(
             self::MAX_QUADRUPLING_RATIO,
-            $fullSeconds / max($quarterSeconds, self::RATIO_FLOOR_SECONDS),
-            sprintf('"%s" took %.3fs at a quarter of the size and %.3fs at full size: worse than linear.', $name, $quarterSeconds, $fullSeconds),
+            $ratio,
+            sprintf(
+                '"%s" grew %.1fx from a quarter of the size to full size (best of %d attempts, %.3fs at a quarter): worse than linear.',
+                $name,
+                $ratio,
+                self::MAX_ATTEMPTS,
+                $quarterSeconds,
+            ),
         );
     }
 

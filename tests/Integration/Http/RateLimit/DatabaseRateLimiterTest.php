@@ -110,4 +110,21 @@ final class DatabaseRateLimiterTest extends TestCase
 
         $this->limiter()->hit('k', limit: 5, windowSeconds: 0);
     }
+
+    public function test_prune_deletes_only_windows_that_ended_before_the_cutoff(): void
+    {
+        $start = new \DateTimeImmutable('2026-01-15T12:00:00+00:00');
+        $this->limiter($start)->hit('ended', limit: 5, windowSeconds: 60);
+        $this->limiter($start)->hit('ends-at-cutoff', limit: 5, windowSeconds: 120);
+        $this->limiter($start)->hit('open', limit: 5, windowSeconds: 3600);
+
+        $cutoff = $start->modify('+120 seconds');
+        self::assertSame(1, $this->limiter($cutoff)->prune($cutoff->setTimezone(new \DateTimeZone('America/Adak'))));
+
+        $rows = $this->db->query('SELECT limiter_key FROM rate_limits ORDER BY limiter_key')->fetchAll();
+        self::assertSame(['ends-at-cutoff', 'open'], array_column($rows, 'limiter_key'));
+
+        // A pruned key starts a fresh window.
+        self::assertSame(4, $this->limiter($cutoff)->hit('ended', limit: 5, windowSeconds: 60)->remaining);
+    }
 }

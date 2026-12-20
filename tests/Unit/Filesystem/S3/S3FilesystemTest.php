@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Spider\Filesystem\Http\HttpResponse;
 use Spider\Filesystem\S3\S3Filesystem;
 use Spider\Filesystem\S3\SigV4Signer;
+use Spider\Filesystem\WriteOptions;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Filesystem\SpyHttpClient;
 
@@ -31,6 +32,81 @@ final class S3FilesystemTest extends TestCase
         self::assertSame('https://s3.example.com/my-bucket/photo.jpg', $request['url']);
         self::assertSame('binary-data', $request['body']);
         self::assertArrayHasKey('authorization', $request['headers']);
+    }
+
+    public function test_a_typed_write_sends_and_signs_its_content_type_and_length(): void
+    {
+        $http = new SpyHttpClient([new HttpResponse(200, [], '')]);
+        $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
+        $png = "\x89PNG\r\n\x1a\n";
+
+        $fs->write('img/photo.png', $png, new WriteOptions('image/png'));
+
+        $headers = $http->requests()[0]['headers'];
+        self::assertSame('image/png', $headers['content-type']);
+        self::assertSame((string)strlen($png), $headers['content-length']);
+        self::assertArrayNotHasKey('cache-control', $headers);
+        self::assertSame(['content-length', 'content-type', 'host', 'x-amz-content-sha256', 'x-amz-date'], self::signedHeaders($headers));
+    }
+
+    public function test_an_untyped_write_is_sent_as_octet_stream(): void
+    {
+        $http = new SpyHttpClient([new HttpResponse(200, [], '')]);
+        $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
+
+        $fs->write('blob', 'binary-data');
+
+        $headers = $http->requests()[0]['headers'];
+        self::assertSame('application/octet-stream', $headers['content-type']);
+        self::assertSame('11', $headers['content-length']);
+    }
+
+    public function test_an_empty_write_sends_a_zero_content_length(): void
+    {
+        $http = new SpyHttpClient([new HttpResponse(200, [], '')]);
+        $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
+
+        $fs->write('empty.txt', '');
+
+        $headers = $http->requests()[0]['headers'];
+        self::assertSame('0', $headers['content-length']);
+        self::assertSame('application/octet-stream', $headers['content-type']);
+        self::assertContains('content-length', self::signedHeaders($headers));
+    }
+
+    public function test_cache_control_is_sent_and_signed(): void
+    {
+        $http = new SpyHttpClient([new HttpResponse(200, [], '')]);
+        $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
+
+        $fs->write('app.css', 'body{}', new WriteOptions('text/css', 'public, max-age=31536000, immutable'));
+
+        $headers = $http->requests()[0]['headers'];
+        self::assertSame('public, max-age=31536000, immutable', $headers['cache-control']);
+        self::assertContains('cache-control', self::signedHeaders($headers));
+    }
+
+    public function test_reads_send_no_content_headers(): void
+    {
+        $http = new SpyHttpClient([new HttpResponse(200, [], 'x')]);
+        $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
+
+        $fs->read('photo.jpg');
+
+        self::assertSame(['host', 'x-amz-content-sha256', 'x-amz-date'], self::signedHeaders($http->requests()[0]['headers']));
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return list<string>
+     */
+    private static function signedHeaders(array $headers): array
+    {
+        self::assertMatchesRegularExpression('/SignedHeaders=([a-z0-9;-]+),/', $headers['authorization']);
+        preg_match('/SignedHeaders=([a-z0-9;-]+),/', $headers['authorization'], $match);
+
+        return explode(';', $match[1]);
     }
 
     public function test_requests_are_dated_in_utc_whatever_the_clock_timezone(): void

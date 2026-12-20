@@ -22,14 +22,17 @@ An implementation should return false for any action it does not
 explicitly recognize — {@see Gate} already denies unregistered resource
 types, but a policy covering only some actions of its resource type must
 keep that same deny-by-default posture for the rest.
+$who is null for a guest: a caller that is not authenticated. A policy
+decides for guests explicitly, for example to allow reading a public
+resource; a policy that does not expect guests returns false for null.
 
 ## Methods
 
-### `allows(Spider\Security\Auth\Identity $who, string $action, object|string $resource): bool` {#policyinterface-allows}
+### `allows(?Spider\Security\Auth\Identity $who, string $action, object|string $resource): bool` {#policyinterface-allows}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$who` | `Spider\Security\Auth\Identity` |  |
+| `$who` | `?Spider\Security\Auth\Identity` |  |
 | `$action` | `string` |  |
 | `$resource` | `object|string` |  |
 

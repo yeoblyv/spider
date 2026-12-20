@@ -30,11 +30,13 @@ or an Identity that isn't role-aware, is denied.
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `allows(Spider\Security\Auth\Identity $who, string $action, object|string $resource): bool` {#rolepolicy-allows}
+### `allows(?Spider\Security\Auth\Identity $who, string $action, object|string $resource): bool` {#rolepolicy-allows}
+
+A guest has no roles, so null is always denied.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$who` | `Spider\Security\Auth\Identity` |  |
+| `$who` | `?Spider\Security\Auth\Identity` |  |
 | `$action` | `string` |  |
 | `$resource` | `object|string` |  |
 

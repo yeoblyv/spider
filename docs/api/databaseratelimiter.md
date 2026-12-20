@@ -49,3 +49,12 @@ new key is created by an INSERT that has to commit on its own.
 **Throws** `\RuntimeException` — When the hit cannot be recorded.
 **Since** 1.0.0
 
+### `prune(DateTimeImmutable $before): int` {#databaseratelimiter-prune}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+

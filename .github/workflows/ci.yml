@@ -137,6 +137,9 @@ jobs:
           MYSQL_DATABASE: spider_test
         ports:
           - 3306:3306
+        # The server's Unix socket, shared with the runner for the socket tests.
+        volumes:
+          - /tmp/spider-mysqld:/var/run/mysqld
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval 5s
@@ -176,6 +179,18 @@ jobs:
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+
+      # The image generates a CA and server certificate on first start. The
+      # tests connect over TLS with that CA and over the shared socket.
+      - name: Expose the server's TLS CA and socket to the tests
+        shell: bash
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker cp "$MYSQL_CONTAINER:/var/lib/mysql/ca.pem" "$RUNNER_TEMP/mysql-ca.pem"
+          test -S /tmp/spider-mysqld/mysqld.sock
+          echo "SPIDER_TEST_MYSQL_SSL_CA=$RUNNER_TEMP/mysql-ca.pem" >> "$GITHUB_ENV"
+          echo "SPIDER_TEST_MYSQL_SOCKET=/tmp/spider-mysqld/mysqld.sock" >> "$GITHUB_ENV"
 
       - name: Tests against MySQL (unit, integration, functional, contract)
         run: vendor/bin/phpunit --exclude-testsuite security

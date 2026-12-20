@@ -21,7 +21,8 @@ class RolePolicy implements PolicyInterface
     {
     }
 
-    public function allows(Identity $who, string $action, object|string $resource): bool
+    /** A guest has no roles, so null is always denied. */
+    public function allows(?Identity $who, string $action, object|string $resource): bool
     {
         if (!$who instanceof RoleAwareIdentity) {
             return false;

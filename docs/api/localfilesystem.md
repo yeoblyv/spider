@@ -35,12 +35,15 @@ them everywhere keeps behaviour identical across platforms.
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `write(string $path, string $contents): void` {#localfilesystem-write}
+### `write(string $path, string $contents, ?Spider\Filesystem\WriteOptions $options): void` {#localfilesystem-write}
+
+Local storage keeps only the bytes: $options is accepted for the interface and not stored, since the web server decides the type of a file it serves.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$path` | `string` |  |
 | `$contents` | `string` |  |
+| `$options` | `?Spider\Filesystem\WriteOptions` |  |
 
 **Returns** `void`
 **Since** 1.0.0

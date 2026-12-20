@@ -73,3 +73,39 @@ status: draft
 **Returns** `void`
 **Since** 1.0.0
 
+### `revokeBySubject(string $subjectId): int` {#databasetokenrepository-revokebysubject}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$subjectId` | `string` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+
+### `findBySubject(string $subjectId): array` {#databasetokenrepository-findbysubject}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$subjectId` | `string` |  |
+
+**Returns** `array`
+**Since** 1.0.0
+
+### `deleteBySubject(string $subjectId): int` {#databasetokenrepository-deletebysubject}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$subjectId` | `string` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+
+### `deleteExpired(DateTimeImmutable $before): int` {#databasetokenrepository-deleteexpired}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+

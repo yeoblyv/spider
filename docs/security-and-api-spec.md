@@ -167,7 +167,7 @@ interface TokenGuard                          // authentication
 
 interface Policy                              // authorization, deny-by-default
 {
-    public function allows(Identity $who, string $action, object $resource): bool;
+    public function allows(?Identity $who, string $action, object $resource): bool;
 }
 
 interface Validator                           // input validation

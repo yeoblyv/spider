@@ -243,6 +243,11 @@ final class ThrottlerTest extends TestCase
             {
                 $this->inner->clear($key);
             }
+
+            public function prune(\DateTimeImmutable $before): int
+            {
+                return $this->inner->prune($before);
+            }
         };
 
         self::assertFalse((new Throttler($racing, new FixedClock($this->now)))->reserve('k'));

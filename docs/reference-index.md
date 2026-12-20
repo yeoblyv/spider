@@ -36,6 +36,7 @@ Paths are relative to the repository root.
 | `adr.platform` | Supported runtime | `docs/adr/0005-platform.md` | Architecture | draft |
 | `adr.extension-contract` | Extension contract | `docs/adr/0006-extension-contract.md` | Architecture | draft |
 | `adr.application-defaults` | Application defaults | `docs/adr/0007-application-defaults.md` | Architecture | draft |
+| `adr.store-lifecycle` | Store lifecycle | `docs/adr/0008-store-lifecycle.md` | Architecture | draft |
 | `spec.plugin-architecture` | Plugin System Architecture RFC | `docs/plugin-architecture.md` | Specification | draft |
 | `spec.security-and-api` | Security Hardening & Secure REST API | `docs/security-and-api-spec.md` | Specification | draft |
 | `spec.testing` | Testing Strategy & Procedure | `docs/testing.md` | Specification | draft |

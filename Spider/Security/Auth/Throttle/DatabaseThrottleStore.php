@@ -82,6 +82,11 @@ final class DatabaseThrottleStore implements ThrottleStoreInterface
         $this->query()->where('throttle_key', $key)->delete();
     }
 
+    public function prune(\DateTimeImmutable $before): int
+    {
+        return $this->query()->where('last_attempt_at', '<', $this->format($before))->delete();
+    }
+
     private function query(): Query
     {
         return (new Query($this->db))->table($this->table);

@@ -83,6 +83,42 @@ final class QueryTest extends TestCase
         self::assertNull($this->query()->where('id', '=', (int)$id)->first());
     }
 
+    public function test_the_persistence_overview_example_counts_every_published_post(): void
+    {
+        $this->db->query('CREATE TABLE users (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', email VARCHAR(100))');
+        $this->db->query(
+            'CREATE TABLE posts (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ','
+            . ' author_id INTEGER, title VARCHAR(100), published INTEGER, created_at VARCHAR(32))'
+        );
+        $entry = new Query($this->db);
+        $ada = (int)$entry->table('users')->insert(['email' => 'ada@example.com']);
+        $bob = (int)$entry->table('users')->insert(['email' => 'bob@example.com']);
+        foreach ([[$ada, 1, '2026-01-01'], [$bob, 1, '2026-01-02'], [$bob, 1, '2026-01-03'], [$ada, 0, '2026-01-04']] as $i => [$author, $published, $date]) {
+            $entry->table('posts')->insert([
+                'author_id' => $author,
+                'title' => "Post {$i}",
+                'published' => $published,
+                'created_at' => $date,
+            ]);
+        }
+        $query = new Query($this->db);
+        $email = 'ada@example.com';
+
+        // The Overview example of docs/architecture/persistence.md, verbatim.
+        $user = $query->table('users')->where('email', $email)->first();
+
+        $posts = $query->table('posts')
+            ->join('users', 'posts.author_id', '=', 'users.id')
+            ->where('posts.published', true)
+            ->orderBy('posts.created_at', 'DESC')
+            ->paginate(perPage: 20, page: 2);
+
+        self::assertSame('ada@example.com', $user['email'] ?? null);
+        self::assertSame(3, $posts->total);
+        self::assertSame(1, $posts->lastPage());
+        self::assertSame([], $posts->items);
+    }
+
     public function test_first_returns_null_when_nothing_matches(): void
     {
         self::assertNull($this->query()->where('id', '=', 999)->first());
@@ -113,10 +149,11 @@ final class QueryTest extends TestCase
         // third argument caused the operator string to be reinterpreted as
         // the shorthand's value and bound in its place.
         $this->query()->insert(['title' => '=', 'views' => 1]);
+        $this->query()->insert(['title' => null, 'views' => 2]);
 
         $rows = $this->query()->where('title', '=', null)->get();
 
-        self::assertSame([], $rows);
+        self::assertSame([2], array_map(static fn (array $row): int => (int)$row['views'], $rows));
     }
 
     public function test_it_rejects_an_unsupported_where_operator(): void

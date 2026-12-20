@@ -6,13 +6,13 @@ namespace App\Controllers;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Spider\Database\DatabaseInterface;
+use Spider\Database\Query;
 use Spider\Mvc\AbstractController;
 use Spider\Validation\Validator;
 
 class SearchController extends AbstractController
 {
-    public function __construct(private readonly DatabaseInterface $db)
+    public function __construct(private readonly Query $builder)
     {
     }
 
@@ -42,14 +42,11 @@ class SearchController extends AbstractController
     /** @return array<int, array<string, mixed>> */
     private function search(string $query): array
     {
-        // LIKE across two columns needs OR, which the query builder does
-        // not express yet, so this goes through the raw parameterized path.
-        $sql = 'SELECT * FROM articles
-                WHERE title LIKE ? OR content LIKE ?
-                ORDER BY id DESC';
-
         $term = '%' . $query . '%';
 
-        return $this->db->query($sql, [$term, $term])->fetchAll();
+        return $this->builder->table('articles')
+            ->whereGroup(static fn (Query $q) => $q->where('title', 'LIKE', $term)->orWhere('content', 'LIKE', $term))
+            ->orderBy('id', 'DESC')
+            ->get();
     }
 }

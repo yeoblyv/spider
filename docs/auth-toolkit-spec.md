@@ -176,7 +176,7 @@ interface TokenService
 
 interface Policy
 {
-    public function allows(Identity $who, string $action, object $resource): bool;  // deny by default
+    public function allows(?Identity $who, string $action, object $resource): bool;  // deny by default; null is a guest
 }
 
 interface Crypto
