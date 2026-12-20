@@ -38,6 +38,19 @@ jobs:
           coverage: ${{ matrix.php == '8.3' && matrix.os == 'ubuntu-latest' && 'pcov' || 'none' }}
           tools: composer:2.11.4
 
+      - name: Locate Composer cache
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php${{ matrix.php }}-
+
       - name: Validate composer.json
         run: composer validate --strict
 
@@ -147,6 +160,19 @@ jobs:
           extensions: pdo, pdo_mysql, pdo_sqlite, mbstring, sodium, fileinfo, opcache
           coverage: none
           tools: composer:2.11.4
+
+      - name: Locate Composer cache
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php8.3-
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
