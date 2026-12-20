@@ -138,6 +138,7 @@ Security events go to their own file, `<env>.audit-YYYY-MM-DD.log` next to the a
 | `auth.logout` | `SessionGuard::logout()`, session expiry | the identity | `reason` (`requested`, `expired`), `client_ip` |
 | `token.issued` | `TokenService::issue()`, once per token by `issuePair()` | the subject | `kind`, `scopes`, `family` |
 | `token.revoked`, `token.family_revoked` | `TokenService::revoke()`, `revokeFamily()` | null | none |
+| `token.subject_revoked` | `TokenService::revokeAllFor()` | the subject | `count` |
 | `token.rotated` | `TokenService::rotate()`, for the new refresh token | null | `replaces`, `access_id` (the new access token), `subject_id`, `family` |
 | `token.reuse_detected` | `TokenService::rotate()` | null | `subject_id`, `family` |
 | `authz.denied` | `Gate::authorize()` | the identity | `action` |
