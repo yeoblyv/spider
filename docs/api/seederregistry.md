@@ -26,6 +26,17 @@ Ordered collection of seeders to run.
 **Returns** `void`
 **Since** 1.0.0
 
+### `addPath(string $path): void` {#seederregistry-addpath}
+
+Register a directory whose `*.php` files return SeederInterface instances.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+
+**Returns** `void`
+**Since** 1.0.0
+
 ### `all(): array` {#seederregistry-all}
 
 **Returns** `SeederInterface[]`
