@@ -52,6 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- The sample application starts cleanly: `/` and `/login` are served by real
+  controllers, 404 and 500 pages render from templates kept outside the web
+  root, the layout loads only a local stylesheet (no remote fonts, no missing
+  assets), and the search example ships an `articles` migration and an
+  idempotent seeder. A functional test starts the application from an empty
+  cache and checks every page it links to.
 - The Redis throttle store counts every parallel failed login, and a Redis rate
   limit counter can no longer be left without an expiry.
 - Database-backed rate limiting and login throttling count parallel requests
