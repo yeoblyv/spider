@@ -29,6 +29,7 @@ final class BuiltInServer
             $this->port = self::freePort();
             $env = array_merge(getenv(), [
                 'APP_ENV' => 'prod',
+                'APP_DEBUG' => 'false',
                 'LOG_LEVEL' => 'warning',
                 'DB_HOST' => '127.0.0.1',
                 'DB_PORT' => (string) self::freePort(),

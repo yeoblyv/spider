@@ -6,6 +6,7 @@ namespace Tests\Unit\Config;
 
 use PHPUnit\Framework\TestCase;
 use Spider\Config\EnvLoader;
+use Spider\Config\InvalidConfigurationException;
 
 final class EnvLoaderTest extends TestCase
 {
@@ -100,6 +101,25 @@ final class EnvLoaderTest extends TestCase
         EnvLoader::load($this->file . '.does-not-exist');
 
         self::assertNull(EnvLoader::get('NEVER_SET'));
+    }
+
+    public function test_a_utf8_byte_order_mark_does_not_hide_the_first_key(): void
+    {
+        file_put_contents($this->file, "\xEF\xBB\xBFSPIDER_BOM_FIRST=prod\r\nSPIDER_BOM_SECOND=x\r\n");
+
+        self::assertSame('prod', $this->loadAndGet('SPIDER_BOM_FIRST'));
+        $this->loadedNames[] = 'SPIDER_BOM_SECOND';
+        self::assertSame('x', EnvLoader::get('SPIDER_BOM_SECOND'));
+    }
+
+    public function test_a_utf16_file_is_rejected(): void
+    {
+        file_put_contents($this->file, "\xFF\xFE" . mb_convert_encoding("SPIDER_UTF16=prod\n", 'UTF-16LE', 'UTF-8'));
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('.env must be saved as UTF-8.');
+
+        EnvLoader::load($this->file);
     }
 
     /**

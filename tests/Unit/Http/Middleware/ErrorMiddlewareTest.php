@@ -125,4 +125,21 @@ final class ErrorMiddlewareTest extends TestCase
         self::assertSame($level, ob_get_level());
         self::assertSame('', $leaked);
     }
+
+    public function test_debug_adds_the_exception_to_the_plain_500_body(): void
+    {
+        $exception = new \RuntimeException('boom');
+
+        $response = (new ErrorMiddleware(debug: true))->process($this->request(), $this->throwing($exception));
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertStringContainsString('RuntimeException: boom at ' . __FILE__ . ':' . $exception->getLine(), (string) $response->getBody());
+    }
+
+    public function test_the_plain_500_body_is_generic_by_default(): void
+    {
+        $response = (new ErrorMiddleware())->process($this->request(), $this->throwing(new \RuntimeException('boom')));
+
+        self::assertSame('500 Internal Server Error', (string) $response->getBody());
+    }
 }

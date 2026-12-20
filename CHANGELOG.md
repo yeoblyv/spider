@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The application refuses to boot with a missing or invalid `APP_ENV` (exactly
+  `dev` or `prod`), `APP_DEBUG` (boolean, never true in prod) or `LOG_LEVEL`,
+  checked by the new `Spider\Config\RuntimeEnvironment` before any service is
+  built. `APP_DEBUG` now works: it adds the exception to the plain 500 page
+  (`ErrorMiddleware`'s new `debug` option) and turns on error display. A
+  `.env` saved with a UTF-8 byte order mark is read correctly; one saved as
+  UTF-16 is rejected.
 - **Breaking:** `Spider\Mvc\View` escapes all view data before the template
   sees it (strings, `Stringable` values and arrays, keys included), so
   templates print variables directly and use `$e()` only for values they
@@ -131,6 +138,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Environment handling fails closed: configuration errors name the variable but
+  never its value, and anything thrown outside the middleware pipeline is
+  answered with a generic 500 by the new `Spider\Http\LastResortErrorHandler`
+  (CLI: one line on STDERR, exit 1) instead of PHP's fatal error output with
+  paths and traces. The front controller disables error display unless
+  debugging and removes the `X-Powered-By` header.
 - Log files no longer leak or forge data. The MySQL connection logs the number
   of bound values instead of the values, and replaces the values a driver
   error echoes with `'?'`. `FileLogger` redacts context keys that look

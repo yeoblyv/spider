@@ -19,9 +19,11 @@ final class EnvLoader
      * Parse a `.env` file and expose its variables via `getenv()`/`$_ENV`.
      *
      * Silently does nothing if the file is missing, so environments that
-     * inject variables another way (containers, CI) are unaffected.
+     * inject variables another way (containers, CI) are unaffected. A UTF-8
+     * byte order mark is ignored.
      *
      * @param string $filePath Absolute path to the `.env` file.
+     * @throws InvalidConfigurationException When the file is not UTF-8 (a UTF-16 byte order mark or a NUL byte).
      */
     public static function load(string $filePath): void
     {
@@ -29,8 +31,15 @@ final class EnvLoader
             return;
         }
 
-        $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        foreach ($lines as $line) {
+        $contents = (string)file_get_contents($filePath);
+        if (str_starts_with($contents, "\xFF\xFE") || str_starts_with($contents, "\xFE\xFF") || str_contains($contents, "\0")) {
+            throw new InvalidConfigurationException('.env must be saved as UTF-8.');
+        }
+        if (str_starts_with($contents, "\xEF\xBB\xBF")) {
+            $contents = substr($contents, 3);
+        }
+
+        foreach (preg_split('/\r\n|\n|\r/', $contents) ?: [] as $line) {
             $line = trim($line);
             if ($line === '' || $line[0] === '#') {
                 continue;

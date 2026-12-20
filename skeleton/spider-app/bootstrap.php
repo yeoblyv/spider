@@ -7,7 +7,6 @@ use App\Controllers\LoginController;
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
-use Psr\Log\LogLevel;
 use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\FileCache;
 use Spider\Clock\SystemClock;
@@ -21,6 +20,7 @@ use Spider\Config\EnvLoader;
 use Spider\Config\FileConfig;
 use Spider\Config\Parser\IniParser;
 use Spider\Config\Parser\JsonParser;
+use Spider\Config\RuntimeEnvironment;
 use Spider\Console\Command\MakeMigrationCommand;
 use Spider\Container\AutowiringCache;
 use Spider\Container\Container;
@@ -95,11 +95,12 @@ use Spider\Security\Csp\Nonce;
 return (static function (): Container {
     EnvLoader::load(__DIR__ . '/.env');
 
-    // APP_ENV drives the log channel/threshold split: dev keeps full detail
-    // (including SQL text), prod stays at WARNING+ so query parameters are
-    // never written to disk.
-    $appEnv = EnvLoader::get('APP_ENV', 'dev');
-    $logLevel = EnvLoader::get('LOG_LEVEL', $appEnv === 'prod' ? LogLevel::WARNING : LogLevel::DEBUG);
+    // The boot check shared by Public/index.php and bin/spider: a missing
+    // or invalid APP_ENV, APP_DEBUG or LOG_LEVEL stops here with an
+    // InvalidConfigurationException, before any service is built.
+    $runtime = RuntimeEnvironment::fromProcessEnvironment();
+    $appEnv = $runtime->name();
+    $logLevel = $runtime->logLevel();
 
     // The autowiring cache has to be consulted before the container itself
     // exists (its recipes are constructor arguments, not a lazy service), so
@@ -116,6 +117,7 @@ return (static function (): Container {
 
     $di = new Container($autowiringCache->has() ? $autowiringCache->load() : []);
 
+    $di->set(RuntimeEnvironment::class, fn () => $runtime);
     $di->set(ClockInterface::class, fn () => $clock);
     $di->set(PathProvider::class, fn () => $paths);
     $di->set(CacheInterface::class, fn () => $cache);

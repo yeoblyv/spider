@@ -9,6 +9,8 @@ use Psr\Clock\ClockInterface;
 use Psr\SimpleCache\CacheInterface;
 use Spider\Config\ConfigCache;
 use Spider\Config\FileConfig;
+use Spider\Config\InvalidConfigurationException;
+use Spider\Config\RuntimeEnvironment;
 use Spider\Console\Application;
 use Spider\Console\Command\ConfigCacheCommand;
 use Spider\Console\Command\ConfigClearCommand;
@@ -34,37 +36,49 @@ use Spider\Queue\QueueInterface;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
 
-/** @var \Spider\Container\Container $di */
-$di = require dirname(__DIR__) . '/bootstrap.php';
+$debug = false;
+try {
+    /** @var \Spider\Container\Container $di */
+    $di = require dirname(__DIR__) . '/bootstrap.php';
+    $debug = $di->get(RuntimeEnvironment::class)->debug();
 
-$app = new Application();
+    $app = new Application();
 
-$app->register(new MakeControllerCommand($di->get(PathProvider::class)));
-$app->register(new MakeMigrationCommand($di->get(PathProvider::class), $di->get(ClockInterface::class)));
+    $app->register(new MakeControllerCommand($di->get(PathProvider::class)));
+    $app->register(new MakeMigrationCommand($di->get(PathProvider::class), $di->get(ClockInterface::class)));
 
-// route:cache/container:cache seed from '__fresh_routes', not RouteCollection::class,
-// which reads the cache back once it exists — caching an already-cached
-// snapshot would freeze it instead of ever refreshing it.
-/** @var RouteCollection $freshRoutes */
-$freshRoutes = $di->get('__fresh_routes');
+    // route:cache/container:cache seed from '__fresh_routes', not RouteCollection::class,
+    // which reads the cache back once it exists — caching an already-cached
+    // snapshot would freeze it instead of ever refreshing it.
+    /** @var RouteCollection $freshRoutes */
+    $freshRoutes = $di->get('__fresh_routes');
 
-$app->register(new RouteCacheCommand($freshRoutes, new RouteCache($di->get(CacheInterface::class))));
-$app->register(new RouteClearCommand(new RouteCache($di->get(CacheInterface::class))));
+    $app->register(new RouteCacheCommand($freshRoutes, new RouteCache($di->get(CacheInterface::class))));
+    $app->register(new RouteClearCommand(new RouteCache($di->get(CacheInterface::class))));
 
-$app->register(new ConfigCacheCommand($di->get(FileConfig::class), new ConfigCache($di->get(CacheInterface::class))));
-$app->register(new ConfigClearCommand(new ConfigCache($di->get(CacheInterface::class))));
+    $app->register(new ConfigCacheCommand($di->get(FileConfig::class), new ConfigCache($di->get(CacheInterface::class))));
+    $app->register(new ConfigClearCommand(new ConfigCache($di->get(CacheInterface::class))));
 
-$app->register(new ContainerCacheCommand($di, $freshRoutes, $di->get(AutowiringCache::class)));
-$app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
+    $app->register(new ContainerCacheCommand($di, $freshRoutes, $di->get(AutowiringCache::class)));
+    $app->register(new ContainerClearCommand($di->get(AutowiringCache::class)));
 
-$app->register(new ScheduleRunCommand($di->get(PathProvider::class), $di->get(ClockInterface::class), new ShellProcessRunner()));
+    $app->register(new ScheduleRunCommand($di->get(PathProvider::class), $di->get(ClockInterface::class), new ShellProcessRunner()));
 
-$app->register(new QueueWorkCommand($di->get(QueueInterface::class)));
-$app->register(new MigrateCommand($di->get(MigrationRunner::class)));
-$app->register(new MigrateRollbackCommand($di->get(MigrationRunner::class)));
-$app->register(new MigrateStatusCommand($di->get(MigrationRunner::class)));
-$app->register(new DbSeedCommand($di->get(SeederRunner::class)));
+    $app->register(new QueueWorkCommand($di->get(QueueInterface::class)));
+    $app->register(new MigrateCommand($di->get(MigrationRunner::class)));
+    $app->register(new MigrateRollbackCommand($di->get(MigrationRunner::class)));
+    $app->register(new MigrateStatusCommand($di->get(MigrationRunner::class)));
+    $app->register(new DbSeedCommand($di->get(SeederRunner::class)));
 
-/** @var list<string> $argv */
-$argv = $_SERVER['argv'] ?? [];
-exit($app->run(array_slice($argv, 1), new Output()));
+    /** @var list<string> $argv */
+    $argv = $_SERVER['argv'] ?? [];
+    exit($app->run(array_slice($argv, 1), new Output()));
+} catch (InvalidConfigurationException $e) {
+    fwrite(STDERR, 'Configuration error: ' . $e->getMessage() . PHP_EOL);
+    exit(1);
+} catch (\Throwable $e) {
+    // Application::run() reports command failures itself; this catches what
+    // happens around it, such as building the container.
+    fwrite(STDERR, $e::class . ': ' . $e->getMessage() . PHP_EOL . ($debug ? $e->getTraceAsString() . PHP_EOL : ''));
+    exit(1);
+}

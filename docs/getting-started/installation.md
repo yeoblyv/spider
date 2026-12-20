@@ -117,9 +117,9 @@ new application version. Migrations are tracked in the database and a second
 run is safe when no new migration files are pending.
 
 ```ini title=".env"
-APP_ENV=dev          # dev | prod
-APP_DEBUG=true       # false in production
-LOG_LEVEL=debug      # production should use warning or above
+APP_ENV=dev          # required: dev | prod
+APP_DEBUG=true       # true | false; must be false when APP_ENV=prod
+LOG_LEVEL=debug      # PSR-3 level; defaults to warning in prod, debug in dev
 APP_KEY=
 
 DB_HOST=127.0.0.1
@@ -128,6 +128,24 @@ DB_NAME=spider
 DB_USER=root
 DB_PASS=
 ```
+
+The application refuses to start without a valid runtime environment. The
+console prints `Configuration error:` with the variable and its accepted values
+and exits 1; the web front controller answers a plain `500 Internal Server
+Error`.
+
+- `APP_ENV` is required and must be exactly `dev` or `prod`.
+- `APP_DEBUG` accepts `true`/`false`, `1`/`0`, `yes`/`no` or `on`/`off`. Unset means
+  `false`. When true, error pages show the exception; it is rejected in `prod`.
+- `LOG_LEVEL` accepts the PSR-3 names (`debug` through `emergency`) and the
+  aliases `warn`, `err`, `crit` and `emerg`, in any case. Unset means `warning`
+  in `prod` and `debug` in `dev`.
+
+`.env` must be saved as UTF-8; a byte order mark is ignored.
+
+In production, also set `display_errors = Off` and `expose_php = Off` in
+`php.ini`. The front controller turns error display off at runtime, but
+`expose_php` can only be changed in `php.ini`.
 
 ## Apache with PHP-FPM
 

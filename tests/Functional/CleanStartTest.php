@@ -163,6 +163,7 @@ final class CleanStartTest extends TestCase
         TestDatabase::create();
         $env = [
             'APP_ENV' => 'prod',
+            'APP_DEBUG' => 'false',
             'APP_KEY' => base64_encode(str_repeat('k', 32)),
             'LOG_LEVEL' => 'warning',
             'DB_HOST' => (string) getenv('SPIDER_TEST_MYSQL_HOST'),
@@ -204,6 +205,7 @@ final class CleanStartTest extends TestCase
     {
         return [
             'APP_ENV' => 'prod',
+            'APP_DEBUG' => 'false',
             'APP_KEY' => base64_encode(str_repeat('k', 32)),
             'LOG_LEVEL' => 'warning',
             'DB_HOST' => '127.0.0.1',
