@@ -40,7 +40,16 @@ php -S localhost:8000 -t Public Public/index.php
 
 Until the first release is on Packagist, follow [Installation](./installation.md#creating-a-project) to create the project from a clone.
 
-Visit `http://localhost:8000` in your browser. You should see the Spider welcome page or API response, depending on the routes configured.
+Visit `http://localhost:8000` in your browser. The welcome page links to a sign-in form, the sample search page and the API health check (`/api/v1/health`); none of them needs a database.
+
+The sample search page reads an `articles` table. To try it, set the `DB_*` values in `.env`, create the MySQL database, then load the schema and the sample rows:
+
+```bash
+php bin/spider migrate
+php bin/spider db:seed
+```
+
+Then open `http://localhost:8000/search?q=Spider`.
 
 ## See also
 
