@@ -38,6 +38,8 @@ We take backwards compatibility seriously. To remove or change a public API:
 
 This ensures that developers can safely upgrade minor versions without their code breaking, and they have at least one minor release cycle to migrate away from deprecated features.
 
+**Experimental APIs are the exception.** Classes and interfaces tagged `@experimental` (the Redis and S3 adapters, tracing and metrics, MFA and passkeys, and the compliance helpers) are outside this policy: they may change or be removed in a `1.x` minor release without first being deprecated, and such changes are listed in the changelog. Security fixes still apply to them. [Stability](docs/architecture/stability.md) lists every experimental class and the rules that apply.
+
 ## 4. Upgrade Guides
 
 *(Versioned upgrade guides will be added here as we release major versions.)*
