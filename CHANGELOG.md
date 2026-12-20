@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The skeleton loads plugins at boot: every plugin registers before the
+  application binds its own services, so an application binding replaces a
+  plugin binding for the same id, and every plugin boots after them. The
+  skeleton binds `PluginManager`, `ListenerProvider`,
+  `ListenerProviderInterface` and `EventDispatcherInterface`.
+  `RouteCollection::class` is always the live route table, application and
+  plugin routes together; `Router` reads the `route:cache` snapshot when one
+  exists. `route:cache` and `container:cache` snapshot the live table after
+  the plugins have booted, so plugin routes are cached too. The
+  `__fresh_routes` container id is removed.
 - **Breaking:** `SmtpMailer` uses STARTTLS unless another `SmtpEncryption` is
   passed; it used to send in plaintext. The skeleton reads `MAIL_ENCRYPTION`
   through the new `SmtpEncryption::fromString()`: `starttls` or empty (the
@@ -109,6 +119,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- A plugin system. `Spider\Plugin\PluginInterface` has `register()` and
+  `boot()`. `ComposerPluginDiscovery` reads `vendor/composer/installed.php`,
+  finds the installed packages of type `spider-plugin` and instantiates the
+  entry class each one names in `extra.spider.plugin` of its composer.json,
+  in package-name order. `PluginManager` runs `register()` on every plugin
+  before any `boot()`. A plugin that cannot be loaded stops boot with a
+  `PluginException` that names the package. `skeleton/spider-plugin`
+  implements the contract.
+- PSR-14 event dispatching: `Spider\Event\EventDispatcher` and
+  `Spider\Event\ListenerProvider`, which matches listeners by event class,
+  parent class or interface and orders them by priority, then registration
+  order. The framework now requires `psr/event-dispatcher` ^1.0 and
+  Composer 2.1 or later (`composer-runtime-api` ^2.1).
 - `Spider\Database\MySQL\ConnectionOptions`, an optional last argument of
   `MySQL\Connection`, selects TLS with a CA file and server certificate
   verification, a Unix socket, and persistent connections. The skeleton reads
