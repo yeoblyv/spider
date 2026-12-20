@@ -14,13 +14,15 @@ use Tests\Fixtures\Markdown\PathologicalMarkdown;
  * Bounds the cost of parsing untrusted Markdown.
  *
  * Every case in {@see PathologicalMarkdown}, built to the default maximum
- * input size, must parse within an absolute time budget, and doubling its
- * size must less than triple the time, which a quadratic path cannot
- * satisfy. Budgets are generous because shared CI runners are slower and
- * noisy, and a loaded coverage driver (pcov, Xdebug) slows parsing several
- * times over; the ratio check is what catches a regression. A separate process confirms the whole corpus fits
- * memory_limit=128M, since running out of memory is a fatal error that
- * cannot be caught in-process.
+ * input size, must parse within an absolute time budget, and quadrupling
+ * its size must multiply the time by less than 8: a linear path gives about
+ * 4, a quadratic one about 16. Comparing a quarter of the size rather than a
+ * half leaves room for the timing noise of shared CI runners, which can
+ * exceed 1.5x between two runs. Budgets are generous for the same reason,
+ * and because a loaded coverage driver (pcov, Xdebug) slows parsing several
+ * times over; the ratio check is what catches a regression. A separate
+ * process confirms the whole corpus fits memory_limit=128M, since running
+ * out of memory is a fatal error that cannot be caught in-process.
  *
  * The two emphasis tests at the end guard an earlier fix: the emphasis
  * delimiter stack once rescanned itself for every closer and was rebuilt on
@@ -31,15 +33,15 @@ final class MarkdownDenialOfServiceTest extends TestCase
 {
     private const TIME_BUDGET_SECONDS = 2.0;
     private const TIME_BUDGET_WITH_COVERAGE_DRIVER_SECONDS = 10.0;
-    private const MAX_DOUBLING_RATIO = 3.0;
+    private const MAX_QUADRUPLING_RATIO = 8.0;
 
     /**
-     * Half-size timings below this are treated as this value: shorter runs
-     * are dominated by runner noise (a 0.08 s run can take 0.25 s at double
-     * size on a busy runner). A real regression still shows: a quadratic
-     * path that takes 0.1 s at half size takes 0.4 s at full size.
+     * Quarter-size timings below this are treated as this value, since
+     * shorter runs are dominated by noise. A regression still shows: a
+     * quadratic path that takes 0.05 s at a quarter of the size takes 0.8 s
+     * at full size.
      */
-    private const RATIO_FLOOR_SECONDS = 0.1;
+    private const RATIO_FLOOR_SECONDS = 0.05;
 
     /** @return iterable<string, array{string, bool}> */
     public static function corpus(): iterable
@@ -56,7 +58,7 @@ final class MarkdownDenialOfServiceTest extends TestCase
         $full = MarkdownParser::DEFAULT_MAX_INPUT_BYTES;
         $parser = new MarkdownParser();
 
-        $halfSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, intdiv($full, 2), $multiline));
+        $quarterSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, intdiv($full, 4), $multiline));
         $fullSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, $full, $multiline));
 
         $budget = extension_loaded('pcov') || extension_loaded('xdebug')
@@ -68,9 +70,9 @@ final class MarkdownDenialOfServiceTest extends TestCase
             sprintf('"%s" took %.2fs at %d bytes.', $name, $fullSeconds, $full),
         );
         self::assertLessThan(
-            self::MAX_DOUBLING_RATIO,
-            $fullSeconds / max($halfSeconds, self::RATIO_FLOOR_SECONDS),
-            sprintf('"%s" took %.3fs at half size and %.3fs at full size: worse than linear.', $name, $halfSeconds, $fullSeconds),
+            self::MAX_QUADRUPLING_RATIO,
+            $fullSeconds / max($quarterSeconds, self::RATIO_FLOOR_SECONDS),
+            sprintf('"%s" took %.3fs at a quarter of the size and %.3fs at full size: worse than linear.', $name, $quarterSeconds, $fullSeconds),
         );
     }
 
