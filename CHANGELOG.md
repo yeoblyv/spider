@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** MySQL connections are no longer persistent. Set
+  `DB_PERSISTENT=true` (`ConnectionOptions(persistent: true)`) to keep them
+  open between requests; such a connection carries user variables,
+  temporary tables and named locks into the next request.
 - An invalid route path pattern throws `InvalidArgumentException` when the
   route is created or its group prefix is applied, naming the path and the
   reason: an unterminated or empty placeholder, a parameter name used twice,
@@ -91,6 +95,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `Spider\Database\MySQL\ConnectionOptions`, an optional last argument of
+  `MySQL\Connection`, selects TLS with a CA file and server certificate
+  verification, a Unix socket, and persistent connections. The skeleton reads
+  `DB_SSL_CA`, `DB_SSL_VERIFY` (default true), `DB_SOCKET` and
+  `DB_PERSISTENT` (default false).
 - HEAD requests are served by GET routes and by `StaticMiddleware` with the GET
   status and headers and an empty body, so monitors and load balancers that
   probe with HEAD get the GET status. A plain OPTIONS request on a routed path

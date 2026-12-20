@@ -130,6 +130,10 @@ DB_PORT=3306
 DB_NAME=spider
 DB_USER=root
 DB_PASS=
+DB_SOCKET=           # optional: Unix socket, replaces DB_HOST and DB_PORT
+DB_SSL_CA=           # optional: CA file of the server certificate; turns on TLS
+DB_SSL_VERIFY=true   # verify the server certificate against DB_SSL_CA
+DB_PERSISTENT=false  # keep connections open between requests
 ```
 
 The application refuses to start without a valid runtime environment. The
@@ -166,6 +170,27 @@ Error`.
 In production, also set `display_errors = Off` and `expose_php = Off` in
 `php.ini`. The front controller turns error display off at runtime, but
 `expose_php` can only be changed in `php.ini`.
+
+### Database connection
+
+- `DB_SOCKET` connects through the Unix socket of a server on the same
+  machine instead of TCP; `DB_HOST` and `DB_PORT` are then not used. Unix
+  sockets are available on Linux and macOS.
+- `DB_SSL_CA` is the path of the CA certificate file that signed the MySQL
+  server's certificate. Setting it turns on TLS. With `DB_SSL_VERIFY` true,
+  the default, the connection fails unless the server certificate is signed
+  by that CA and is valid for `DB_HOST`. `DB_SSL_VERIFY=false` still encrypts
+  but accepts any certificate, so use it only for testing. Without `DB_SSL_CA`
+  the connection is not encrypted and `DB_SSL_VERIFY` has no effect.
+- `DB_PERSISTENT` (default `false`) keeps a connection open for the next
+  request served by the same PHP process. With PHP-FPM every worker then
+  holds one connection, so MySQL's `max_connections` must exceed the number
+  of workers on all application servers. A persistent connection carries its
+  session state (user variables, temporary tables, named locks) into the next
+  request; see [Persistence](../architecture/persistence.md#connection-options).
+
+`DB_SSL_VERIFY` and `DB_PERSISTENT` accept `true`/`false`, `1`/`0`, `yes`/`no`
+or `on`/`off`.
 
 ## Behind a load balancer
 

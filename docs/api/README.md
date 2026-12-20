@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**279 symbols documented.**
+**280 symbols documented.**
 
 Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
 
@@ -135,6 +135,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 ## Spider\Database\MySQL
 
 - [Spider\Database\MySQL\Connection](./connection.md)
+- [Spider\Database\MySQL\ConnectionOptions](./connectionoptions.md)
 - [Spider\Database\MySQL\ErrorMessageRedactor](./errormessageredactor.md)
 
 ## Spider\Database\Seeding
