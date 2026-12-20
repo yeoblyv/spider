@@ -8,7 +8,10 @@ use PHPUnit\Framework\TestCase;
 use Spider\Observability\Alerting\AlertNotifierInterface;
 use Spider\Observability\Alerting\AlertSeverity;
 use Spider\Security\Auth\Throttle\Throttler;
+use Spider\Security\Auth\Throttle\ThrottleState;
+use Spider\Security\Auth\Throttle\ThrottleStoreInterface;
 use Tests\Fixtures\Clock\FixedClock;
+use Tests\Fixtures\Clock\MutableClock;
 use Tests\Fixtures\Observability\Alerting\SpyAlertNotifier;
 use Tests\Fixtures\Security\Auth\Throttle\InMemoryThrottleStore;
 
@@ -160,5 +163,88 @@ final class ThrottlerTest extends TestCase
         self::assertSame('Login throttle lockout', $recorded[0]['title']);
         self::assertSame(['key_type' => 'id', 'attempts' => 4], $recorded[0]['context']);
         self::assertStringNotContainsString('jane', (string) json_encode($recorded));
+    }
+
+    public function test_failures_decay_after_an_hour_without_a_new_failure(): void
+    {
+        $clock = new MutableClock($this->now);
+        $t = new Throttler($this->store, $clock);
+        for ($i = 0; $i < 14; $i++) {
+            $t->recordFailure('k');
+        }
+        self::assertSame(900, $t->retryAfter('k'));
+
+        $clock->set($this->now->modify('+2 hours'));
+
+        self::assertSame(0, $t->retryAfter('k'));
+        self::assertFalse($t->tooManyAttempts('k'));
+        $t->recordFailure('k');
+        self::assertSame(1, $this->store->get('k')?->attempts);
+    }
+
+    public function test_with_free_attempts_changes_only_the_budget(): void
+    {
+        $alerts = new SpyAlertNotifier();
+        $strict = $this->throttler(alerts: $alerts);
+        $lenient = $strict->withFreeAttempts(10);
+
+        for ($i = 0; $i < 5; $i++) {
+            $lenient->recordFailure('k');
+        }
+
+        self::assertFalse($lenient->tooManyAttempts('k'));
+        self::assertTrue($strict->tooManyAttempts('k'));
+        self::assertSame([], $alerts->alerts());
+    }
+
+    public function test_reserve_allows_the_free_budget_and_one_attempt_per_elapsed_delay(): void
+    {
+        $t = $this->throttler();
+
+        $allowed = 0;
+        for ($i = 0; $i < 6; $i++) {
+            $allowed += $t->reserve('k') ? 1 : 0;
+        }
+
+        self::assertSame(4, $allowed);
+        self::assertSame(4, $this->store->get('k')?->attempts);
+    }
+
+    public function test_reserve_refuses_an_attempt_counted_alongside_a_parallel_one(): void
+    {
+        $t = $this->throttler();
+        for ($i = 0; $i < 3; $i++) {
+            $t->reserve('k');
+        }
+        // Another process counts an attempt between this one looking and counting.
+        $racing = new class ($this->store) implements ThrottleStoreInterface {
+            private bool $raced = false;
+
+            public function __construct(private readonly ThrottleStoreInterface $inner)
+            {
+            }
+
+            public function get(string $key): ?ThrottleState
+            {
+                return $this->inner->get($key);
+            }
+
+            public function increment(string $key, \DateTimeImmutable $when): ThrottleState
+            {
+                if (!$this->raced) {
+                    $this->raced = true;
+                    $this->inner->increment($key, $when);
+                }
+
+                return $this->inner->increment($key, $when);
+            }
+
+            public function clear(string $key): void
+            {
+                $this->inner->clear($key);
+            }
+        };
+
+        self::assertFalse((new Throttler($racing, new FixedClock($this->now)))->reserve('k'));
     }
 }

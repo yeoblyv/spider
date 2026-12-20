@@ -28,4 +28,10 @@ final class InMemoryThrottleStore implements ThrottleStoreInterface
     {
         unset($this->states[$key]);
     }
+
+    /** @return list<string> Every key with stored state. */
+    public function keys(): array
+    {
+        return array_keys($this->states);
+    }
 }

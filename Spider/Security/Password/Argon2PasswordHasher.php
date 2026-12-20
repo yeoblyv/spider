@@ -52,6 +52,22 @@ final class Argon2PasswordHasher implements PasswordHasherInterface
         return password_needs_rehash($hash, PASSWORD_ARGON2ID, $this->options);
     }
 
+    public function dummyHash(): string
+    {
+        $encode = static fn (string $bytes): string => rtrim(base64_encode($bytes), '=');
+
+        // The same layout password_hash() writes; random salt and digest, so
+        // verification runs Argon2id in full and then fails.
+        return sprintf(
+            '$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s',
+            $this->options['memory_cost'] ?? PASSWORD_ARGON2_DEFAULT_MEMORY_COST,
+            $this->options['time_cost'] ?? PASSWORD_ARGON2_DEFAULT_TIME_COST,
+            $this->options['threads'] ?? PASSWORD_ARGON2_DEFAULT_THREADS,
+            $encode(random_bytes(16)),
+            $encode(random_bytes(32)),
+        );
+    }
+
     private function peppered(string $plain): string
     {
         return hash_hmac('sha256', $plain, $this->pepper);
