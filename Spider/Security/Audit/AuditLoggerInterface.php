@@ -21,6 +21,9 @@ interface AuditLoggerInterface
      *
      * @param string $action The action performed (e.g., 'user.login', 'data.export').
      * @param Identity|null $actor The identity of the user performing the action, or null if system/anonymous.
+     *                            Never put secrets, token plaintext or hashes into $resource or $context;
+     *                            a client IP address may go into $context (the audit log is the
+     *                            access-controlled place for it).
      * @param string $resource The resource being acted upon (e.g., 'User:123', 'SystemConfig').
      * @param array<string, mixed> $context Additional structured context.
      */

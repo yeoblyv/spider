@@ -11,6 +11,7 @@ use Spider\Security\Auth\Throttle\Throttler;
 use Spider\Security\Password\Argon2PasswordHasher;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Http\Session\InMemorySession;
+use Tests\Fixtures\Security\Audit\InMemoryAuditLogger;
 use Tests\Fixtures\Security\Auth\InMemoryCredentialStore;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 use Tests\Fixtures\Security\Auth\Throttle\InMemoryThrottleStore;
@@ -188,5 +189,71 @@ final class SessionGuardTest extends TestCase
 
         $upgraded = $this->credentials->findByLoginId('bob@example.com');
         self::assertFalse($strongHasher->needsRehash($upgraded->passwordHash));
+    }
+
+    private function auditedGuard(InMemoryAuditLogger $audit): SessionGuard
+    {
+        $clock = new FixedClock($this->now);
+
+        return new SessionGuard(
+            $this->session,
+            $this->credentials,
+            $this->passwords,
+            new Throttler($this->throttleStore, $clock),
+            $clock,
+            '203.0.113.1',
+            audit: $audit,
+        );
+    }
+
+    public function test_login_success_failure_and_logout_are_audited(): void
+    {
+        $audit = new InMemoryAuditLogger();
+        $guard = $this->auditedGuard($audit);
+
+        try {
+            $guard->attempt('alice@example.com', 'wrong-password');
+        } catch (AuthenticationException) {
+        }
+        try {
+            $guard->attempt('nobody@example.com', 'whatever');
+        } catch (AuthenticationException) {
+        }
+        $guard->attempt('alice@example.com', 'correct-password');
+        $guard->logout();
+
+        self::assertSame(['auth.login.failed', 'auth.login.failed', 'auth.login.succeeded', 'auth.logout'], $audit->actions());
+        [$knownFailure, $unknownFailure, $success, $logout] = $audit->events();
+        self::assertSame('1', $knownFailure['actor']?->id());
+        self::assertNull($unknownFailure['actor']);
+        self::assertSame(['reason' => 'invalid_credentials', 'client_ip' => '203.0.113.1'], $unknownFailure['context']);
+        self::assertSame('session', $success['resource']);
+        self::assertSame('1', $logout['actor']?->id());
+        foreach (['nobody@example.com', 'alice@example.com', 'wrong-password', 'correct-password', 'whatever'] as $secret) {
+            self::assertStringNotContainsString($secret, $audit->dump());
+        }
+    }
+
+    public function test_a_throttled_attempt_is_audited_without_an_actor(): void
+    {
+        $audit = new InMemoryAuditLogger();
+        $guard = $this->auditedGuard($audit);
+        for ($i = 0; $i < 4; $i++) {
+            try {
+                $guard->attempt('alice@example.com', 'wrong-password');
+            } catch (AuthenticationException) {
+            }
+        }
+
+        try {
+            $guard->attempt('alice@example.com', 'correct-password');
+            self::fail('The attempt should be throttled.');
+        } catch (AuthenticationException) {
+        }
+
+        $last = $audit->events()[array_key_last($audit->events())];
+        self::assertSame('auth.login.failed', $last['action']);
+        self::assertNull($last['actor']);
+        self::assertSame('throttled', $last['context']['reason']);
     }
 }

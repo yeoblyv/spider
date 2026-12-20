@@ -20,13 +20,13 @@ expose PII in standard logs.
 
 ## Methods
 
-### `__construct(Psr\Log\LoggerInterface $logger): mixed` {#psr3auditlogger-__construct}
-
-Constructs a new Psr3AuditLogger.
+### `__construct(Psr\Log\LoggerInterface $logger, ?Psr\Clock\ClockInterface $clock, string $level): mixed` {#psr3auditlogger-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$logger` | `Psr\Log\LoggerInterface` | The underlying PSR-3 logger instance. |
+| `$logger` | `Psr\Log\LoggerInterface` | The underlying PSR-3 logger. Give it its own channel and file, so the application's LOG_LEVEL never filters audit entries. |
+| `$clock` | `?Psr\Clock\ClockInterface` | Source of the entry timestamp (UTC). |
+| `$level` | `string` | The PSR-3 level audit entries are written at. |
 
 **Returns** `mixed`
 **Since** 1.0.0

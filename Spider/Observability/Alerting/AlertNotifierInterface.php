@@ -15,6 +15,10 @@ namespace Spider\Observability\Alerting;
 interface AlertNotifierInterface
 {
     /**
+     * Alerts leave the system (chat, paging), so neither the title nor the
+     * context may contain login ids, IP addresses, secrets or token plaintext.
+     * Use internal ids instead; the audit log holds the details.
+     *
      * @param string $title A short, human-readable summary — becomes the notification's headline.
      * @param array<string, mixed> $context Structured detail. Never a secret, token plaintext, or raw PII — the same scrubbing discipline as the audit log (§II.7).
      */

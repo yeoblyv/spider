@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `Psr3AuditLogger` records a missing actor as `null` instead of `system`,
+  writes context objects as their class name only, and timestamps entries in
+  UTC from the clock. The throttle lockout alert is titled `Login throttle
+  lockout` and carries the key type and attempt count instead of the key.
 - A missing, malformed or shorter-than-32-byte `APP_KEY` stops boot, and
   `KeyRing` rejects keys under 32 bytes. `Crypto::hmac()` returns
   `v<key version>:<hex>`, and `hmacVerify()` checks against the key version
@@ -58,6 +62,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- A dedicated audit log: the skeleton writes security events to
+  `<env>.audit-YYYY-MM-DD.log` at INFO whatever `LOG_LEVEL` says.
+  `SessionGuard` (login success and failure, logout), `TokenService` (issue,
+  revoke, rotate, reuse) and `Gate` (denials) emit audit events through an
+  optional `AuditLoggerInterface` (`NullAuditLogger` by default).
+  `Psr3AuditLogger` takes a clock and a level; `WebhookAlertNotifier` takes an
+  optional transport.
 - The skeleton builds the key ring from `APP_KEY` and the optional
   `APP_PREVIOUS_KEYS` at boot (`Spider\Security\Crypto\KeyRingFactory`; key
   versions are derived from the key bytes) and provides `KeyRing`,
@@ -151,6 +162,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Alerts carry no login ids or client IP addresses, and
+  `WebhookAlertNotifier` escapes `&`, `<` and `>` so alert text cannot inject
+  chat mentions or links. The webhook URL is marked `#[\SensitiveParameter]`.
 - Rotating `APP_KEY` no longer invalidates tokens and MFA recovery codes:
   hashes record their key version and stay valid while the old key is listed
   in `APP_PREVIOUS_KEYS`. The password pepper is separate from `APP_KEY`.

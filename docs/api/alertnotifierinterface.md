@@ -24,6 +24,8 @@ events that are working exactly as designed but still need eyes on them.
 
 ### `alert(string $title, Spider\Observability\Alerting\AlertSeverity $severity, array $context): void` {#alertnotifierinterface-alert}
 
+Alerts leave the system (chat, paging), so neither the title nor the context may contain login ids, IP addresses, secrets or token plaintext. Use internal ids instead; the audit log holds the details.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$title` | `string` | A short, human-readable summary — becomes the notification's headline. |

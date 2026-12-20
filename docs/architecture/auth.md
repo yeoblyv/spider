@@ -97,6 +97,10 @@ private function newPlaintext(): string
 
 Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(string $plaintext)` re-hashes the presented token and looks up the hash, so a full dump of the `tokens` table yields nothing usable. `rotate()` implements single-use refresh tokens: rotating a token revokes it and issues a new one sharing the same `family`. If a token already revoked by a prior rotation is presented again — a sign a copy exists somewhere it shouldn't — the *entire family* is revoked, an `AlertNotifierInterface::alert()` fires at `Critical` severity, and `TokenReuseException` is thrown, rather than silently accepting one more presentation of a token that should no longer exist. Consuming the presented token is a single conditional update (`TokenRepositoryInterface::revokeIfActive()`), so of two parallel rotations of one token exactly one succeeds; the other is handled as reuse.
 
+### Audit events and alerts
+
+`SessionGuard`, `TokenService` and `Gate` accept an optional `AuditLoggerInterface` (the skeleton passes its dedicated audit log to the services it builds) and record logins, logouts, the token lifecycle and authorization denials; see [Audit log](./observability.md#audit-log) for the event list. Alerts from `TokenService` and `Throttler` carry no login ids or IP addresses.
+
 ## Crypto and key rotation
 
 `KeyRing` holds one or more versioned root keys (sourced from the environment or a KMS — it never generates or persists key material itself) and names one as `current`. `Crypto` never uses a root key directly: every operation (`encrypt`/`decrypt`, `sign`/`verify`, `hmac`/`hmacVerify`) derives a purpose-specific subkey from the root via HKDF first, so one rotatable root key safely serves all three purposes without key reuse across them. Ciphertext and signatures embed the key *version* they were produced with, so rotating `KeyRing`'s current version doesn't break decrypting/verifying material issued under an older one — as long as that older version is still present in the ring.
@@ -132,6 +136,8 @@ Removing a key invalidates every token, recovery code, signature and ciphertext 
 $gate->register(Post::class, new OwnerPolicy());
 $gate->authorize($currentUser, 'edit', $post); // throws AuthorizationException if denied
 ```
+
+`Gate::authorize()` records every denial in the audit log as `authz.denied`; `allows()` and `denies()` record nothing, because they are also used to decide what to show.
 
 `PolicyInterface::allows()` takes either a resource *instance* — an object-level check verifying ownership/permission against that specific row (closes BOLA/IDOR: the id being checked comes from the loaded resource, never a client-supplied parameter) — or a *class-string* for a function-level check with no instance yet, e.g. "can this identity create a `Post` at all" (closes BFLA). `OwnerPolicy` grants an action only to a resource's own owner, read from the instance itself; `RolePolicy` is the RBAC baseline. ABAC needs no dedicated class — `PolicyInterface` is already general enough for an application's own attribute logic in a custom implementation.
 

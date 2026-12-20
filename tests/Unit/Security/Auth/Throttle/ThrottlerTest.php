@@ -146,4 +146,19 @@ final class ThrottlerTest extends TestCase
         self::assertTrue($t->tooManyAttempts('id:alice'));
         self::assertFalse($t->tooManyAttempts('ip:1.2.3.4'));
     }
+
+    public function test_the_lockout_alert_names_the_key_type_but_never_the_key(): void
+    {
+        $alerts = new SpyAlertNotifier();
+        $t = $this->throttler(alerts: $alerts);
+
+        for ($i = 0; $i < 4; $i++) {
+            $t->recordFailure('id:jane@example.com');
+        }
+
+        $recorded = $alerts->alerts();
+        self::assertSame('Login throttle lockout', $recorded[0]['title']);
+        self::assertSame(['key_type' => 'id', 'attempts' => 4], $recorded[0]['context']);
+        self::assertStringNotContainsString('jane', (string) json_encode($recorded));
+    }
 }

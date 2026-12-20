@@ -20,6 +20,15 @@ registered policy is denied, not merely unchecked.
 
 ## Methods
 
+### `__construct(?Spider\Security\Audit\AuditLoggerInterface $audit): mixed` {#gate-__construct}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$audit` | `?Spider\Security\Audit\AuditLoggerInterface` | Receives an 'authz.denied' event for every denied authorize(). |
+
+**Returns** `mixed`
+**Since** 1.0.0
+
 ### `register(string $resourceClass, Spider\Security\Authorization\PolicyInterface $policy): void` {#gate-register}
 
 | Parameter | Type | Description |

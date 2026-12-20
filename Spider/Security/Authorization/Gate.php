@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spider\Security\Authorization;
 
+use Spider\Security\Audit\AuditLoggerInterface;
+use Spider\Security\Audit\NullAuditLogger;
 use Spider\Security\Auth\Identity;
 
 /**
@@ -16,6 +18,14 @@ final class Gate
 {
     /** @var array<class-string, PolicyInterface> */
     private array $policies = [];
+
+    private readonly AuditLoggerInterface $audit;
+
+    /** @param AuditLoggerInterface|null $audit Receives an 'authz.denied' event for every denied authorize(). */
+    public function __construct(?AuditLoggerInterface $audit = null)
+    {
+        $this->audit = $audit ?? new NullAuditLogger();
+    }
 
     /** @param class-string $resourceClass */
     public function register(string $resourceClass, PolicyInterface $policy): void
@@ -39,6 +49,7 @@ final class Gate
     public function authorize(Identity $who, string $action, object|string $resource): void
     {
         if (!$this->allows($who, $action, $resource)) {
+            $this->audit->log('authz.denied', $who, $this->resourceClass($resource), ['action' => $action]);
             throw new AuthorizationException("Not authorized to \"{$action}\" this resource.");
         }
     }
