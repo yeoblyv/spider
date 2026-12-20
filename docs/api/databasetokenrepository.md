@@ -55,6 +55,15 @@ status: draft
 **Returns** `void`
 **Since** 1.0.0
 
+### `revokeIfActive(string $id): bool` {#databasetokenrepository-revokeifactive}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$id` | `string` |  |
+
+**Returns** `bool`
+**Since** 1.0.0
+
 ### `revokeByFamily(string $family): void` {#databasetokenrepository-revokebyfamily}
 
 | Parameter | Type | Description |

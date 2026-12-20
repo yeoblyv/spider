@@ -15,9 +15,13 @@ status: draft
 
 Fixed-window counter, database-backed rather than in-process: PHP-FPM's
 shared-nothing execution model (ADR-0001) means per-worker memory would
-not persist between requests and could not limit anything on its own —
-the same reasoning behind {@see \Spider\Security\Auth\Throttle\DatabaseThrottleStore}.
+not persist between requests and could not limit anything on its own;
+the same reasoning applies to {@see \Spider\Security\Auth\Throttle\DatabaseThrottleStore}.
 See Migrations/ for the `rate_limits` table this expects.
+Counts are exact under concurrent requests: the counter is changed by a
+single UPDATE in the database, never by writing back a value computed in
+PHP. hit() must not run inside a caller's transaction, because the row for a
+new key is created by an INSERT that has to commit on its own.
 
 ## Methods
 
@@ -41,5 +45,7 @@ See Migrations/ for the `rate_limits` table this expects.
 | `$windowSeconds` | `int` |  |
 
 **Returns** `Spider\Http\RateLimit\Decision`
+**Throws** `\InvalidArgumentException` — When $windowSeconds is shorter than one second.
+**Throws** `\RuntimeException` — When the hit cannot be recorded.
 **Since** 1.0.0
 

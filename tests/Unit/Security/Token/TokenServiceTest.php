@@ -10,6 +10,8 @@ use Spider\Observability\Alerting\AlertSeverity;
 use Spider\Security\Crypto\Crypto;
 use Spider\Security\Crypto\KeyRing;
 use Spider\Security\Token\TokenKind;
+use Spider\Security\Token\TokenRecord;
+use Spider\Security\Token\TokenRepositoryInterface;
 use Spider\Security\Token\TokenReuseException;
 use Spider\Security\Token\TokenService;
 use Tests\Fixtures\Clock\FixedClock;
@@ -163,5 +165,53 @@ final class TokenServiceTest extends TestCase
     {
         $this->expectException(\RuntimeException::class);
         $this->service()->rotate('not-a-real-token');
+    }
+
+    public function test_losing_the_consumption_race_is_handled_as_reuse(): void
+    {
+        $issued = $this->service()->issue(new TestIdentity('42'), kind: TokenKind::Refresh);
+        $inner = $this->repository;
+        $racing = new class ($inner) implements TokenRepositoryInterface {
+            public function __construct(private readonly InMemoryTokenRepository $inner)
+            {
+            }
+
+            public function insert(TokenRecord $record): void
+            {
+                $this->inner->insert($record);
+            }
+
+            public function findByHash(string $hash): ?TokenRecord
+            {
+                return $this->inner->findByHash($hash);
+            }
+
+            public function revokeById(string $id): void
+            {
+                $this->inner->revokeById($id);
+            }
+
+            public function revokeIfActive(string $id): bool
+            {
+                return false;
+            }
+
+            public function revokeByFamily(string $family): void
+            {
+                $this->inner->revokeByFamily($family);
+            }
+        };
+        $alerts = new SpyAlertNotifier();
+        $service = new TokenService($racing, $this->crypto, new FixedClock(), $alerts);
+
+        try {
+            $service->rotate($issued->plaintext);
+            self::fail('Losing the consumption race must be treated as reuse.');
+        } catch (TokenReuseException) {
+            // expected
+        }
+
+        self::assertNotNull($this->repository->findByHash($this->crypto->hmac($issued->plaintext))?->revokedAt);
+        self::assertSame(AlertSeverity::Critical, $alerts->alerts()[0]['severity']);
     }
 }

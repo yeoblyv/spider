@@ -71,7 +71,7 @@ private function newPlaintext(): string
 }
 ```
 
-Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(string $plaintext)` re-hashes the presented token and looks up the hash, so a full dump of the `tokens` table yields nothing usable. `rotate()` implements single-use refresh tokens: rotating a token revokes it and issues a new one sharing the same `family`. If a token already revoked by a prior rotation is presented again — a sign a copy exists somewhere it shouldn't — the *entire family* is revoked, an `AlertNotifierInterface::alert()` fires at `Critical` severity, and `TokenReuseException` is thrown, rather than silently accepting one more presentation of a token that should no longer exist.
+Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(string $plaintext)` re-hashes the presented token and looks up the hash, so a full dump of the `tokens` table yields nothing usable. `rotate()` implements single-use refresh tokens: rotating a token revokes it and issues a new one sharing the same `family`. If a token already revoked by a prior rotation is presented again — a sign a copy exists somewhere it shouldn't — the *entire family* is revoked, an `AlertNotifierInterface::alert()` fires at `Critical` severity, and `TokenReuseException` is thrown, rather than silently accepting one more presentation of a token that should no longer exist. Consuming the presented token is a single conditional update (`TokenRepositoryInterface::revokeIfActive()`), so of two parallel rotations of one token exactly one succeeds; the other is handled as reuse.
 
 ## Crypto and key rotation
 

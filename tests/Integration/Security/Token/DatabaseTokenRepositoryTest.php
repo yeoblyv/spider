@@ -89,4 +89,18 @@ final class DatabaseTokenRepositoryTest extends TestCase
         $this->expectException(\PDOException::class);
         $this->repository->insert($this->record('tok-2', 'same-hash'));
     }
+
+    public function test_revoke_if_active_returns_true_once_then_false(): void
+    {
+        $this->repository->insert($this->record());
+
+        self::assertTrue($this->repository->revokeIfActive('tok-1'));
+        self::assertFalse($this->repository->revokeIfActive('tok-1'));
+        self::assertNotNull($this->repository->findByHash('hash-1')?->revokedAt);
+    }
+
+    public function test_revoke_if_active_returns_false_for_an_unknown_token(): void
+    {
+        self::assertFalse($this->repository->revokeIfActive('missing'));
+    }
 }
