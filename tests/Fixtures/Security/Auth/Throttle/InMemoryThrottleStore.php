@@ -29,6 +29,14 @@ final class InMemoryThrottleStore implements ThrottleStoreInterface
         unset($this->states[$key]);
     }
 
+    public function prune(\DateTimeImmutable $before): int
+    {
+        $count = count($this->states);
+        $this->states = array_filter($this->states, static fn (ThrottleState $state): bool => $state->lastAttemptAt >= $before);
+
+        return $count - count($this->states);
+    }
+
     /** @return list<string> Every key with stored state. */
     public function keys(): array
     {

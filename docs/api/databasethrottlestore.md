@@ -61,3 +61,12 @@ row for a new key is created by an INSERT that has to commit on its own.
 **Returns** `void`
 **Since** 1.0.0
 
+### `prune(DateTimeImmutable $before): int` {#databasethrottlestore-prune}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+

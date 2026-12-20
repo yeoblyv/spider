@@ -19,4 +19,15 @@ interface ThrottleStoreInterface
     public function increment(string $key, \DateTimeImmutable $when): ThrottleState;
 
     public function clear(string $key): void;
+
+    /**
+     * Deletes the state of every key whose last failure was before $before.
+     * The stored keys hold login ids and client addresses, so prune them on a
+     * schedule; a cutoff older than the throttle's decay changes no decision.
+     *
+     * @return int The number of keys deleted; 0 for a store that cannot list its keys.
+     *
+     * @since 1.0.0
+     */
+    public function prune(\DateTimeImmutable $before): int;
 }

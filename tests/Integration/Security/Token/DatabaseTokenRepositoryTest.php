@@ -119,4 +119,86 @@ final class DatabaseTokenRepositoryTest extends TestCase
 
         self::assertSame('tok-wide', $this->repository->findByHash($hash)?->id);
     }
+
+    private function tokenFor(string $id, string $subject, string $expiresAt, ?string $revokedAt = null): TokenRecord
+    {
+        return new TokenRecord(
+            id: $id,
+            hash: 'hash-' . $id,
+            subjectId: $subject,
+            family: $id,
+            kind: TokenKind::Access,
+            scopes: [],
+            expiresAt: new \DateTimeImmutable($expiresAt),
+            revokedAt: $revokedAt === null ? null : new \DateTimeImmutable($revokedAt),
+        );
+    }
+
+    private function storedTokens(): int
+    {
+        return (int)$this->db->query('SELECT COUNT(*) AS n FROM tokens')->fetch()['n'];
+    }
+
+    public function test_revoke_by_subject_revokes_only_active_tokens_of_that_subject(): void
+    {
+        $this->repository->insert($this->tokenFor('a1', '7', '2026-01-16T00:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('a2', '7', '2026-01-16T00:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('a3', '7', '2026-01-16T00:00:00+00:00', '2026-01-10T00:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('b1', '8', '2026-01-16T00:00:00+00:00'));
+
+        self::assertSame(2, $this->repository->revokeBySubject('7'));
+        self::assertSame(0, $this->repository->revokeBySubject('7'));
+
+        self::assertNotNull($this->repository->findByHash('hash-a1')?->revokedAt);
+        self::assertSame('2026-01-10 00:00:00', $this->repository->findByHash('hash-a3')?->revokedAt?->format('Y-m-d H:i:s'));
+        self::assertNull($this->repository->findByHash('hash-b1')?->revokedAt);
+    }
+
+    public function test_find_by_subject_returns_every_token_latest_expiry_first(): void
+    {
+        $this->repository->insert($this->tokenFor('early', '7', '2026-01-15T13:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('late', '7', '2026-01-20T00:00:00+00:00', '2026-01-15T11:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('mid', '7', '2026-01-16T00:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('other', '8', '2026-01-30T00:00:00+00:00'));
+
+        $ids = array_map(static fn (TokenRecord $r): string => $r->id, $this->repository->findBySubject('7'));
+
+        self::assertSame(['late', 'mid', 'early'], $ids);
+        self::assertSame([], $this->repository->findBySubject('unknown'));
+    }
+
+    public function test_delete_by_subject_removes_only_that_subjects_rows(): void
+    {
+        $this->repository->insert($this->tokenFor('a1', '7', '2026-01-16T00:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('a2', '7', '2026-01-16T00:00:00+00:00', '2026-01-10T00:00:00+00:00'));
+        $this->repository->insert($this->tokenFor('b1', '8', '2026-01-16T00:00:00+00:00'));
+
+        self::assertSame(2, $this->repository->deleteBySubject('7'));
+
+        self::assertSame(1, $this->storedTokens());
+        self::assertNotNull($this->repository->findByHash('hash-b1'));
+    }
+
+    public function test_delete_expired_removes_expired_and_revoked_rows_before_the_cutoff(): void
+    {
+        $previous = date_default_timezone_get();
+        date_default_timezone_set('Pacific/Kiritimati');
+        try {
+            $cutoff = new \DateTimeImmutable('2026-01-15T12:00:00+00:00');
+            $this->repository->insert($this->tokenFor('expired', '7', '2026-01-15T11:59:59+00:00'));
+            $this->repository->insert($this->tokenFor('at-cutoff', '7', '2026-01-15T12:00:00+00:00'));
+            $this->repository->insert($this->tokenFor('revoked-before', '7', '2026-02-01T00:00:00+00:00', '2026-01-15T11:00:00+00:00'));
+            $this->repository->insert($this->tokenFor('revoked-after', '7', '2026-02-01T00:00:00+00:00', '2026-01-15T12:30:00+00:00'));
+            $this->repository->insert($this->tokenFor('active', '7', '2026-02-01T00:00:00+00:00'));
+
+            // The same instant written in another zone must cut at the same place.
+            self::assertSame(2, $this->repository->deleteExpired($cutoff->setTimezone(new \DateTimeZone('America/Adak'))));
+        } finally {
+            date_default_timezone_set($previous);
+        }
+
+        $ids = array_map(static fn (TokenRecord $r): string => $r->id, $this->repository->findBySubject('7'));
+        sort($ids);
+        self::assertSame(['active', 'at-cutoff', 'revoked-after'], $ids);
+    }
 }

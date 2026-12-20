@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Security\Auth\Throttle;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Redis\RedisClientInterface;
 use Spider\Security\Auth\Throttle\RedisThrottleStore;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Redis\InMemoryRedisClient;
@@ -102,5 +103,13 @@ final class RedisThrottleStoreTest extends TestCase
 
         self::assertNull($store->get('k'));
         self::assertSame([], $redis->keys('throttle:k*'));
+    }
+
+    public function test_prune_returns_zero_without_calling_redis(): void
+    {
+        $redis = $this->createMock(RedisClientInterface::class);
+        $redis->expects(self::never())->method(self::anything());
+
+        self::assertSame(0, (new RedisThrottleStore($redis))->prune(new \DateTimeImmutable('2026-01-15T12:00:00+00:00')));
     }
 }

@@ -39,4 +39,10 @@ final class RedisRateLimiter implements RateLimiterInterface
 
         return new Decision($count <= $limit, max(0, $limit - $count), $retryAfter);
     }
+
+    /** Returns 0 without touching Redis: every counter expires with its window. */
+    public function prune(\DateTimeImmutable $before): int
+    {
+        return 0;
+    }
 }

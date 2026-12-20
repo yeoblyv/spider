@@ -40,3 +40,14 @@ A shared rate limiter across servers — the Redis counterpart to {@see Database
 **Returns** `Spider\Http\RateLimit\Decision`
 **Since** 1.0.0
 
+### `prune(DateTimeImmutable $before): int` {#redisratelimiter-prune}
+
+Returns 0 without touching Redis: every counter expires with its window.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+

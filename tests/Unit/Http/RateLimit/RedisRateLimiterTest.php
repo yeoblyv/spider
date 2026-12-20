@@ -6,6 +6,7 @@ namespace Tests\Unit\Http\RateLimit;
 
 use PHPUnit\Framework\TestCase;
 use Spider\Http\RateLimit\RedisRateLimiter;
+use Spider\Redis\RedisClientInterface;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Clock\MutableClock;
 use Tests\Fixtures\Redis\InMemoryRedisClient;
@@ -104,5 +105,13 @@ final class RedisRateLimiterTest extends TestCase
 
         $clock->set($this->now->modify('+61 seconds'));
         self::assertTrue($limiter->hit('k', limit: 5, windowSeconds: 60)->allowed);
+    }
+
+    public function test_prune_returns_zero_without_calling_redis(): void
+    {
+        $redis = $this->createMock(RedisClientInterface::class);
+        $redis->expects(self::never())->method(self::anything());
+
+        self::assertSame(0, (new RedisRateLimiter($redis))->prune(new \DateTimeImmutable('2026-01-15T12:00:00+00:00')));
     }
 }

@@ -124,6 +124,21 @@ Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(
 
 `SessionGuard`, `TokenService` and `Gate` accept an optional `AuditLoggerInterface` (the skeleton passes its dedicated audit log to the services it builds) and record logins, logouts, the token lifecycle and authorization denials; see [Audit log](./observability.md#audit-log) for the event list. Alerts from `TokenService` and `Throttler` carry no login ids or IP addresses.
 
+### Logging out everywhere, listing and purging
+
+`TokenServiceInterface::revokeAllFor($who)` revokes every token of a subject, access and refresh tokens alike, and returns how many it revoked; use it after a password change or a suspected compromise. `listFor($who)` returns the subject's tokens that are still usable, as `TokenClaims` without plaintexts or hashes, for a "where am I signed in" page. Both cast the identity's id to a string, as `issue()` does.
+
+Nothing deletes tokens, throttle state or rate-limit counters on its own. Run a scheduled command, for example daily, that calls:
+
+```php
+$now = $clock->now();
+$tokens->purge($now->modify('-30 days'));   // at least one refresh-token lifetime ago
+$throttleStore->prune($now->modify('-1 day'));
+$rateLimiter->prune($now->modify('-1 hour'));
+```
+
+Keep the token cutoff at least one refresh-token lifetime in the past: a purged revoked refresh token is merely unknown, so presenting it again is refused but no longer detected as reuse. A throttle or rate-limit cutoff older than the throttle's decay and the longest window changes no decision. To erase a subject's data, call `TokenRepositoryInterface::deleteBySubject()` from the application's erasure handler. [ADR-0008](../adr/0008-store-lifecycle.md) records which stores have these operations.
+
 ## Crypto and key rotation
 
 `KeyRing` holds one or more versioned root keys (sourced from the environment or a KMS — it never generates or persists key material itself) and names one as `current`. `Crypto` never uses a root key directly: every operation (`encrypt`/`decrypt`, `sign`/`verify`, `hmac`/`hmacVerify`) derives a purpose-specific subkey from the root via HKDF first, so one rotatable root key safely serves all three purposes without key reuse across them. Ciphertext and signatures embed the key *version* they were produced with, so rotating `KeyRing`'s current version doesn't break decrypting/verifying material issued under an older one — as long as that older version is still present in the ring.
@@ -198,6 +213,7 @@ $gate->allows($guard->user(), 'view', $article); // user() is null for a guest
 
 - [Kernel](./kernel.md)
 - [Container](./container.md)
+- [ADR-0008: Store lifecycle](../adr/0008-store-lifecycle.md)
 
 ## References
 
