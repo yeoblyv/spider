@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Request paths that start with `//` are kept as written instead of being
   rewritten by URL parsing.
+- The Composer package is now named `yeoblyv/spider`. Replace `spider/framework`
+  with `yeoblyv/spider` in `require` sections.
 - Require PHP 8.3 or later. CI now covers PHP 8.3, 8.4 and 8.5 on Linux, macOS and Windows.
 - Redis adapters now require an explicit `composer require predis/predis:^3.8`
   in applications that use them. Other installations no longer pull in Predis.
