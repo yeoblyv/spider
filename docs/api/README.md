@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**287 symbols documented.**
+**288 symbols documented.**
 
 Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
 
@@ -153,6 +153,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 
 - [Spider\Filesystem\FilesystemInterface](./filesysteminterface.md)
 - [Spider\Filesystem\LocalFilesystem](./localfilesystem.md)
+- [Spider\Filesystem\WriteOptions](./writeoptions.md)
 
 ## Spider\Filesystem\Http
 
