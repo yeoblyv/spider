@@ -252,6 +252,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cron expressions accept the month names `JAN` to `DEC` and the day names
   `SUN` to `SAT` in any case, and `7` as Sunday. Names used to be read as 0,
   so `0 0 * * MON-FRI` ran only on Sundays, and `7` was rejected.
+- For an absolute-form request target such as `GET http://example.com/x`,
+  the target's authority is the host, as RFC 9112 requires: a conflicting
+  Host field is ignored and the request's Host header comes from the
+  target. An authority without a port uses the scheme's default instead of
+  the port the server listens on.
+- Responses to authenticated API requests carry `Cache-Control: no-store`
+  unless the handler set its own Cache-Control, so a shared cache or the
+  client never keeps data meant for one caller. Only error responses
+  carried it before.
 - A `Query` shared through the container no longer carries one statement's
   conditions into the next, so the persistence guide's overview example
   counts every published post, and `where($column, null)` matches the rows
@@ -377,6 +386,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- An incoming `X-Request-Id` or `traceparent` is kept only when the
+  request came through a proxy listed in `TRUSTED_PROXIES`; otherwise a
+  fresh value is generated. A client could choose the request id written
+  to the logs and join an arbitrary trace. Deployments whose load balancer
+  sets these headers must list it in `TRUSTED_PROXIES` to keep them. The
+  new `Spider\Http\TrustedUpstream` tells whether a request came
+  through a trusted proxy.
 - STARTTLS refuses to start when the SMTP server sent more data after its
   STARTTLS reply. Those bytes arrive in plaintext before the handshake, and
   read afterwards they would pass for replies over TLS, so a man in the

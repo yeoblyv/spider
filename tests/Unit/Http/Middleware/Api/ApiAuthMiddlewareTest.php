@@ -150,4 +150,27 @@ final class ApiAuthMiddlewareTest extends TestCase
 
         self::assertNull($captured()?->getAttribute(ApiAuthMiddleware::CLAIMS_ATTRIBUTE));
     }
+
+    public function test_an_authenticated_response_is_marked_no_store(): void
+    {
+        [$handler] = $this->capturingHandler();
+
+        $response = (new ApiAuthMiddleware($this->guard(new TestIdentity('7'))))->process($this->request(), $handler);
+
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+    }
+
+    public function test_a_cache_control_set_by_the_handler_is_kept(): void
+    {
+        $handler = new class () implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return (new Response(200))->withHeader('Cache-Control', 'private, max-age=60');
+            }
+        };
+
+        $response = (new ApiAuthMiddleware($this->guard(new TestIdentity('7'))))->process($this->request(), $handler);
+
+        self::assertSame('private, max-age=60', $response->getHeaderLine('Cache-Control'));
+    }
 }

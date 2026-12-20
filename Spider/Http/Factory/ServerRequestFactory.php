@@ -15,6 +15,7 @@ use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\UploadedFile;
 use Spider\Http\Message\Uri;
 use Spider\Http\TrustedProxies;
+use Spider\Http\TrustedUpstream;
 
 /**
  * Builds a {@see ServerRequest} either explicitly or from PHP's superglobals.
@@ -102,7 +103,14 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
 
         try {
             $request = new ServerRequest($method, $this->uriFromServerParams($server), $body, $server);
+            $absoluteForm = $this->isAbsoluteForm($server);
             foreach ($this->headersFromServerParams($server) as $name => $value) {
+                // An absolute-form target's authority is the host (RFC 9112
+                // section 3.2.2): the Host field is ignored, and the Host
+                // header the request took from the URI stays.
+                if ($absoluteForm && $name === 'Host') {
+                    continue;
+                }
                 $request = $request->withHeader($name, $value);
             }
             $uploadedFiles = $this->normalizeUploadedFiles($files);
@@ -117,6 +125,7 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
 
         $request = $request
             ->withAttribute(ClientIp::ATTRIBUTE, $this->clientIp($server))
+            ->withAttribute(TrustedUpstream::ATTRIBUTE, $this->fromTrustedProxy($server))
             ->withCookieParams($cookies)
             ->withQueryParams($query)
             ->withUploadedFiles($uploadedFiles);
@@ -191,6 +200,14 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
     }
 
     /** @param array<string, mixed> $server */
+    private function isAbsoluteForm(array $server): bool
+    {
+        $target = $server['REQUEST_URI'] ?? null;
+
+        return is_string($target) && preg_match('#^https?://#i', $target) === 1;
+    }
+
+    /** @param array<string, mixed> $server */
     private function fromTrustedProxy(array $server): bool
     {
         $peer = $server['REMOTE_ADDR'] ?? null;
@@ -216,12 +233,14 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
         }
 
         $hostValue = is_string($server['HTTP_HOST'] ?? null) ? $server['HTTP_HOST'] : '';
+        $absoluteForm = false;
         if (str_starts_with($target, '/')) {
             $path = $target;
         } elseif (preg_match('#^https?://([^/?\#]*)(.*)$#iD', $target, $m) === 1) {
             // Absolute-form target (RFC 9112 section 3.2.2): its authority replaces Host.
             $hostValue = $m[1] !== '' ? $m[1] : throw new BadRequestHttpException('Malformed request target.');
             $path = $m[2] !== '' ? $m[2] : '/';
+            $absoluteForm = true;
         } else {
             throw new BadRequestHttpException('Malformed request target.');
         }
@@ -232,7 +251,9 @@ final class ServerRequestFactory implements ServerRequestFactoryInterface
                 : 'localhost';
         }
         [$host, $port] = $this->parseHost($hostValue);
-        if ($port === null) {
+        // The port of an absolute-form authority is its own: without one, the
+        // scheme's default applies, not the port the server listens on.
+        if ($port === null && !$absoluteForm) {
             $serverPort = $server['SERVER_PORT'] ?? null;
             if ((is_int($serverPort) || (is_string($serverPort) && ctype_digit($serverPort)))
                 && (int) $serverPort >= 1 && (int) $serverPort <= 65535) {
