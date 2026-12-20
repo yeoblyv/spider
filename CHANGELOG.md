@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The skeleton's front controller adds `TracingMiddleware` to its pipelines
   only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Without it no request is
   traced and the application log no longer gets a span line per request.
+- `Router::getAllowedMethods()` returns the methods sorted and adds `OPTIONS`
+  for every routed path and `HEAD` where `GET` is allowed, so the `Allow`
+  header of a 405 response lists them.
+- `PasswordHasherInterface` adds `dummyHash()`. `Throttler` takes a
+  `decaySeconds` option (default 3600) and adds `reserve()` and
+  `withFreeAttempts()`; `SessionGuard` takes `accountFreeAttempts` (50) and
+  `ipFreeAttempts` (20).
+- **Breaking:** `Spider\Security\Csrf\TokenManager` is removed. CSRF tokens
+  come from the new `CsrfTokenManager`, which stores them through
+  `SessionInterface`; `CsrfMiddleware` takes it as its first argument, and
+  `View` and `Dispatcher` take it as an optional last argument for
+  `$csrf_field()`. `NativeSession` takes the secure flag, SameSite value and
+  cookie name, and is now the only code that touches PHP's native session.
+  `SessionGuard` takes an optional `CsrfTokenManager`.
 - `Psr3AuditLogger` records a missing actor as `null` instead of `system`,
   writes context objects as their class name only, and timestamps entries in
   UTC from the clock. The throttle lockout alert is titled `Login throttle
@@ -70,6 +84,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- HEAD requests are served by GET routes and by `StaticMiddleware` with the GET
+  status and headers and an empty body, so monitors and load balancers that
+  probe with HEAD get the GET status. A plain OPTIONS request on a routed path
+  gets 204 with an `Allow` header. `HttpMethod` gains `HEAD` and `OPTIONS`
+  flags for routes that handle those methods themselves (`ANY` keeps its
+  value), and `fromName()` and `names()`. `ResponseEmitter::emit()` takes a
+  `withBody` flag, which the skeleton's front controller turns off for HEAD.
 - `TRUSTED_PROXIES` (comma-separated addresses and CIDR ranges, validated at
   boot by `Spider\Http\TrustedProxies`) and `Spider\Http\ClientIp`: the
   request factory resolves the client address and scheme through trusted
@@ -119,6 +140,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `S3Filesystem::exists()` returns false only for a 404 and throws a
   `RuntimeException` for any other error status, such as 403 or 500, instead
   of reporting the object as missing.
+- Building a `SessionGuard` no longer computes an Argon2id hash. Unknown logins
+  are verified against the new `PasswordHasherInterface::dummyHash()`, which
+  costs as much to verify as a real hash but needs no hashing to create.
 - `/api/v1/ready` is exempt from the database-backed rate limiter, so it
   answers its documented 503 instead of a 500 when the database is down.
 - Forward the Authorization header through the Apache rewrite rules and
@@ -184,6 +208,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Login throttling keys on the normalized, hashed login id: case and whitespace
+  variants share one budget, and no login id is stored in the throttle table.
+  Three budgets apply (per account and address, per account, per address), so
+  a few guesses can no longer lock an owner out from every network, while
+  changing address no longer escapes the account budget. Account attempts are
+  counted before the password check, so parallel bursts cannot slip past
+  the budget, a successful login no longer resets the address budget, and
+  failures are forgotten an hour after the last one.
+- Sessions start in strict mode with cookies only, so planted session ids are
+  replaced instead of adopted (`RedisSessionHandler` implements `validateId()`
+  and `updateTimestamp()` for this). The CSRF token rotates with the session
+  id on login and logout, an empty CSRF token never validates, and the CSRF
+  token is always stored through the configured session handler. The
+  skeleton's session cookie is Secure whenever the request is HTTPS,
+  including behind a trusted proxy.
 - `X-Forwarded-For` and `X-Forwarded-Proto` are ignored unless the direct peer
   is listed in `TRUSTED_PROXIES`; until now any client could make a request
   look like HTTPS. Deployments behind a TLS-terminating proxy see `http` until

@@ -87,3 +87,26 @@ Nothing to sweep: setex() already lets Redis expire each session key on its own 
 **Returns** `int`
 **Since** 1.0.0
 
+### `validateId(string $id): bool` {#redissessionhandler-validateid}
+
+Strict session mode asks this before using an id: only ids with stored data are accepted.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$id` | `string` |  |
+
+**Returns** `bool`
+**Since** 1.0.0
+
+### `updateTimestamp(string $id, string $data): bool` {#redissessionhandler-updatetimestamp}
+
+Called instead of write() when the data did not change: keeps the session alive.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$id` | `string` |  |
+| `$data` | `string` |  |
+
+**Returns** `bool`
+**Since** 1.0.0
+

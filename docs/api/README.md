@@ -424,7 +424,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 
 ## Spider\Security\Csrf
 
-- [Spider\Security\Csrf\TokenManager](./tokenmanager.md)
+- [Spider\Security\Csrf\CsrfTokenManager](./csrftokenmanager.md)
 
 ## Spider\Security\Password
 

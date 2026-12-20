@@ -24,7 +24,7 @@ logging out and returning null once either elapses.
 
 ## Methods
 
-### `__construct(Spider\Http\Session\SessionInterface $session, Spider\Security\Auth\CredentialStoreInterface $credentials, Spider\Security\Password\PasswordHasherInterface $passwords, Spider\Security\Auth\Throttle\Throttler $throttler, Psr\Clock\ClockInterface $clock, string $clientIp, int $idleTimeoutSeconds, int $absoluteTimeoutSeconds, ?Spider\Security\Audit\AuditLoggerInterface $audit): mixed` {#sessionguard-__construct}
+### `__construct(Spider\Http\Session\SessionInterface $session, Spider\Security\Auth\CredentialStoreInterface $credentials, Spider\Security\Password\PasswordHasherInterface $passwords, Spider\Security\Auth\Throttle\Throttler $throttler, Psr\Clock\ClockInterface $clock, string $clientIp, int $idleTimeoutSeconds, int $absoluteTimeoutSeconds, ?Spider\Security\Audit\AuditLoggerInterface $audit, ?Spider\Security\Csrf\CsrfTokenManager $csrf, int $accountFreeAttempts, int $ipFreeAttempts): mixed` {#sessionguard-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -37,11 +37,16 @@ logging out and returning null once either elapses.
 | `$idleTimeoutSeconds` | `int` |  |
 | `$absoluteTimeoutSeconds` | `int` |  |
 | `$audit` | `?Spider\Security\Audit\AuditLoggerInterface` |  |
+| `$csrf` | `?Spider\Security\Csrf\CsrfTokenManager` |  |
+| `$accountFreeAttempts` | `int` |  |
+| `$ipFreeAttempts` | `int` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0
 
 ### `attempt(string $id, string $secret): Spider\Security\Auth\Identity` {#sessionguard-attempt}
+
+Throttling uses three keys. Per account and client address (the guard's throttler budget) slows guessing at one account from one place without locking its owner out elsewhere; per account across all addresses ($accountFreeAttempts) caps distributed guessing; per address ($ipFreeAttempts) caps one source spraying many accounts. The account is the SHA-256 of the trimmed, lower-cased login id, so case variants share a budget and no login id is stored in the throttle table. Account keys are counted before the password is checked, so parallel attempts cannot slip past the budget; the address key counts failures only and is never cleared by a successful login.
 
 | Parameter | Type | Description |
 |---|---|---|

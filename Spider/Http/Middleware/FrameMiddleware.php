@@ -37,14 +37,7 @@ final class FrameMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $method = strtoupper($request->getMethod());
-        $mask = [
-            'GET' => HttpMethod::GET,
-            'POST' => HttpMethod::POST,
-            'PUT' => HttpMethod::PUT,
-            'DELETE' => HttpMethod::DELETE,
-            'PATCH' => HttpMethod::PATCH,
-        ][$method] ?? 0;
+        $mask = HttpMethod::fromName(strtoupper($request->getMethod()));
 
         $path = rtrim($request->getUri()->getPath(), '/') ?: '/';
         $should = $this->enabled

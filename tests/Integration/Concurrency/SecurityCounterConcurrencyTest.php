@@ -87,6 +87,17 @@ final class SecurityCounterConcurrencyTest extends TestCase
         self::assertSame(range(1, 200), $values);
     }
 
+    public function test_reserving_login_attempts_in_parallel_admits_at_most_one_past_the_budget(): void
+    {
+        $results = $this->runWorkers('reserve', 1, 0, 'acct:pair');
+
+        self::assertSame([], $this->errors($results));
+        $admitted = array_sum(array_column($results, 'ok'));
+        // Three free attempts plus the one the elapsed delay allows.
+        self::assertLessThanOrEqual(4, $admitted);
+        self::assertGreaterThanOrEqual(3, $admitted);
+    }
+
     public function test_a_refresh_token_rotates_once_under_parallel_use(): void
     {
         $clock = new SystemClock();

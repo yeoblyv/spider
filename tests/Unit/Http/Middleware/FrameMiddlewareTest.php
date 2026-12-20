@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Spider\Http\HttpMethod;
 use Spider\Http\Message\Response;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Stream;
@@ -61,6 +62,30 @@ final class FrameMiddlewareTest extends TestCase
         $response = $this->middleware()->process(new ServerRequest('GET', new Uri('http://example.com/')), $this->html());
 
         self::assertSame('<header><main>page</main></footer>', (string) $response->getBody());
+    }
+
+    public function test_a_head_response_is_not_wrapped(): void
+    {
+        file_put_contents($this->public . '/header.php', '<header>');
+        file_put_contents($this->public . '/footer.php', '</footer>');
+
+        $response = $this->middleware()->process(new ServerRequest('HEAD', new Uri('http://example.com/')), $this->html());
+
+        self::assertSame('<main>page</main>', (string) $response->getBody());
+    }
+
+    public function test_the_options_flag_selects_options_requests_for_wrapping(): void
+    {
+        file_put_contents($this->public . '/header.php', '<header>');
+        $paths = new PathProvider();
+        $paths->setBasePath('public', $this->public);
+        $middleware = new FrameMiddleware($paths, true, HttpMethod::OPTIONS);
+
+        $options = $middleware->process(new ServerRequest('OPTIONS', new Uri('http://example.com/')), $this->html());
+        $get = $middleware->process(new ServerRequest('GET', new Uri('http://example.com/')), $this->html());
+
+        self::assertSame('<header><main>page</main>', (string) $options->getBody());
+        self::assertSame('<main>page</main>', (string) $get->getBody());
     }
 
     public function test_a_header_that_throws_leaves_no_buffer_and_no_output(): void

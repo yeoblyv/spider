@@ -76,4 +76,26 @@ final class RedisSessionHandlerTest extends TestCase
         self::assertTrue($handler->close());
         self::assertSame(0, $handler->gc(1440));
     }
+
+    public function test_only_ids_with_stored_data_are_valid(): void
+    {
+        $handler = new RedisSessionHandler(new InMemoryRedisClient(new MutableClock($this->now)));
+        $handler->write('issued', 'data');
+
+        self::assertTrue($handler->validateId('issued'));
+        self::assertFalse($handler->validateId('planted-by-attacker'));
+    }
+
+    public function test_update_timestamp_keeps_an_unchanged_session_alive(): void
+    {
+        $clock = new MutableClock($this->now);
+        $handler = new RedisSessionHandler(new InMemoryRedisClient($clock), ttlSeconds: 60);
+        $handler->write('sid', 'data');
+
+        $clock->set($this->now->modify('+50 seconds'));
+        self::assertTrue($handler->updateTimestamp('sid', 'data'));
+        $clock->set($this->now->modify('+100 seconds'));
+
+        self::assertSame('data', $handler->read('sid'));
+    }
 }

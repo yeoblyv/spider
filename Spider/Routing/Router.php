@@ -19,21 +19,26 @@ class Router
         $this->routes = $routes;
     }
 
+    /**
+     * The first route that allows the upper-case method and matches the path.
+     * A HEAD request without a HEAD route falls back to the GET route.
+     */
     public function match(string $method, string $path): ?Route
     {
-        foreach ($this->routes->all() as $route) {
-            if ($route->matches($method, $path)) {
-                return $route;
-            }
+        $route = $this->find($method, $path);
+        if ($route === null && $method === 'HEAD') {
+            $route = $this->find('GET', $path);
         }
-        return null;
+
+        return $route;
     }
 
     /**
-     * Methods allowed for a path whose pattern matches but whose method did not
-     * (used to build a 405 Allow header).
+     * Methods the path answers, sorted, for the Allow header of 405 and
+     * OPTIONS responses: those of every route whose pattern matches, plus
+     * OPTIONS, and HEAD when GET is allowed. Empty when no route matches.
      *
-     * @return string[] e.g. ['GET','POST']
+     * @return string[] e.g. ['GET','HEAD','OPTIONS','POST']
      */
     public function getAllowedMethods(string $path): array
     {
@@ -42,14 +47,37 @@ class Router
         }
 
         $allowed = [];
+        $matched = false;
         foreach ($this->routes->all() as $route) {
             if ($route->matchesPath($path)) {
+                $matched = true;
                 foreach ($route->getHttpMethods() as $m) {
                     $allowed[$m] = true;
                 }
             }
         }
-        $this->allowCache[$path] = array_keys($allowed);
-        return $this->allowCache[$path];
+        if ($matched) {
+            if (isset($allowed['GET'])) {
+                $allowed['HEAD'] = true;
+            }
+            $allowed['OPTIONS'] = true;
+        }
+
+        $methods = array_keys($allowed);
+        sort($methods, SORT_STRING);
+        $this->allowCache[$path] = $methods;
+
+        return $methods;
+    }
+
+    private function find(string $method, string $path): ?Route
+    {
+        foreach ($this->routes->all() as $route) {
+            if ($route->matches($method, $path)) {
+                return $route;
+            }
+        }
+
+        return null;
     }
 }
