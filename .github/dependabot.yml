@@ -1,7 +1,13 @@
+# Weekly dependency updates. Every pull request goes through the same
+# required checks and rulesets as any other change.
 version: 2
 updates:
+  # Composer: update the lock file only. The constraints in composer.json are
+  # the range supported for consumers and are widened deliberately, not by
+  # automation. composer.json pins config.platform.php, so the lock is
+  # resolved for the lowest supported PHP version.
   - package-ecosystem: composer
-    directory: /
+    directory: "/"
     schedule:
       interval: weekly
       day: monday
@@ -13,10 +19,14 @@ updates:
     commit-message:
       prefix: build
       include: scope
+
+  # GitHub Actions are pinned by commit SHA with the version in a comment;
+  # Dependabot updates both.
   - package-ecosystem: github-actions
-    directory: /
+    directory: "/"
     schedule:
       interval: weekly
+      day: monday
     groups:
       actions:
         patterns:
