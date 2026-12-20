@@ -24,6 +24,7 @@ Four independent seams, each answering a different question: `Tracer` (is this o
 - [Health vs. readiness](#health-vs-readiness)
 - [Alerting vs. error reporting](#alerting-vs-error-reporting)
 - [Log files](#log-files)
+- [Audit log](#audit-log)
 - [API](#api)
 - [See also](#see-also)
 - [References](#references)
@@ -43,7 +44,7 @@ request ──> CorrelationIdMiddleware ──> TracingMiddleware ──> ... �
                                          └─ OtlpHttpSpanExporter (real collector)
 ```
 
-`TracingMiddleware` and `CorrelationIdMiddleware` both run early in the pipeline (see [Kernel][R1]) so every later middleware and the application code itself can read the request's trace/correlation ID; `RequestLogMiddleware`, `Psr3AuditLogger`, and the root span all end up carrying the same ID, so one request is traceable across logs, traces, and the security audit log by that one value.
+`TracingMiddleware` and `CorrelationIdMiddleware` both run early in the pipeline (see [Kernel][R1]) so every later middleware and the application code itself can read the request's trace/correlation ID; `RequestLogMiddleware` and the root span carry the same ID, so one request is traceable across logs and traces by that one value. Audit entries do not include it automatically; a caller that wants it there puts it in the event's context.
 
 ## Tracing without the OTel SDK
 
@@ -88,9 +89,11 @@ Two interfaces exist side by side for a reason: `ErrorReporterInterface` is for 
 $this->alerts->alert(
     "Refresh token reuse detected for family \"{$family}\"",
     AlertSeverity::Critical,
-    ['subject_id' => $subjectId, 'family' => $family] // never a secret, token plaintext, or raw PII
+    ['subject_id' => $subjectId, 'family' => $family] // internal ids only
 );
 ```
+
+Alerts leave the system for chat and paging, so their titles and context carry no login ids, IP addresses, secrets or token plaintext, only internal ids such as the token family and the subject id above. The throttle lockout alert reads `Login throttle lockout` with the kind of key (`id` or `ip`) and the attempt count, never the key itself. `WebhookAlertNotifier` also escapes `&`, `<` and `>` in the text and context, so input such as `<!channel>` cannot become a chat mention or link.
 
 `NullAlertNotifier` is the default (both `TokenService` and `Throttler` accept `?AlertNotifierInterface = null` and fall back to it) — alerting is opt-in, not a hard dependency every deployment must configure. `WebhookAlertNotifier` is the one real implementation shipped: it POSTs a Slack-compatible payload over PHP's own stream wrapper, no vendor SDK.
 
@@ -112,6 +115,32 @@ $this->alerts->alert(
 - **Permissions.** New files are created `0660` and a directory the logger creates `0770`, so the web server and the CLI user can share a group without the logs being world-readable. Both modes are constructor options.
 - **When writing fails.** If the file cannot be opened or written, the entry goes to PHP's `error_log()` (the FPM log, or STDERR on the CLI) and the first failure is announced there once; `log()` never throws for an I/O problem.
 - **Levels.** The minimum level is case-insensitive and accepts `warn`, `err`, `crit` and `emerg`; an unknown level is rejected when the logger is built.
+
+## Audit log
+
+Security events go to their own file, `<env>.audit-YYYY-MM-DD.log` next to the application log, written by `Psr3AuditLogger` through a dedicated `FileLogger` at INFO. `LOG_LEVEL` does not apply to it, so a production threshold of `warning` never drops an audit entry. Each line holds one JSON object:
+
+```json
+{"action":"auth.login.failed","actor_id":null,"resource":"session","context":{"reason":"invalid_credentials","client_ip":"203.0.113.7"},"timestamp":"2026-12-20T10:00:00+00:00"}
+```
+
+- `actor_id` is the identity's id, or `null` when there is none (an unknown login, a system action).
+- `timestamp` is UTC, taken from the application clock.
+- Objects in the context are written as their class name, never their contents.
+- The audit log is the place for the client IP address; alerts never carry it.
+
+| Action | Emitted by | Actor | Context |
+|---|---|---|---|
+| `auth.login.succeeded` | `SessionGuard::attempt()` | the identity | `client_ip` |
+| `auth.login.failed` | `SessionGuard::attempt()` | the identity when the login exists, otherwise null | `reason` (`invalid_credentials`, `throttled`), `client_ip` |
+| `auth.logout` | `SessionGuard::logout()`, session expiry | the identity | `reason` (`requested`, `expired`), `client_ip` |
+| `token.issued` | `TokenService::issue()` | the subject | `kind`, `scopes`, `family` |
+| `token.revoked`, `token.family_revoked` | `TokenService::revoke()`, `revokeFamily()` | null | none |
+| `token.rotated` | `TokenService::rotate()` | null | `replaces`, `subject_id`, `family` |
+| `token.reuse_detected` | `TokenService::rotate()` | null | `subject_id`, `family` |
+| `authz.denied` | `Gate::authorize()` | the identity | `action` |
+
+The submitted login id, passwords, token plaintext and token hashes are never recorded. Retention, rotation and access control of the audit files are the operator's responsibility: keep them for as long as your policy requires and readable only by the people who investigate incidents.
 
 ## API
 

@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Spider\Security\Authorization\AuthorizationException;
 use Spider\Security\Authorization\Gate;
 use Spider\Security\Authorization\OwnerPolicy;
+use Tests\Fixtures\Security\Audit\InMemoryAuditLogger;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 use Tests\Fixtures\Security\Authorization\FakePost;
 
@@ -64,5 +65,26 @@ final class GateTest extends TestCase
 
         // Not owned by anyone yet (no instance) — OwnerPolicy denies function-level checks.
         self::assertFalse($gate->allows(new TestIdentity('1'), 'update', FakePost::class));
+    }
+
+    public function test_a_denied_authorization_is_audited_and_allowed_checks_are_not(): void
+    {
+        $audit = new InMemoryAuditLogger();
+        $gate = new Gate($audit);
+        $gate->register(FakePost::class, new OwnerPolicy(['update']));
+
+        $gate->allows(new TestIdentity('2'), 'update', new FakePost('1'));
+        $gate->authorize(new TestIdentity('1'), 'update', new FakePost('1'));
+        try {
+            $gate->authorize(new TestIdentity('2'), 'update', new FakePost('1'));
+            self::fail('The second identity does not own the post.');
+        } catch (AuthorizationException) {
+        }
+
+        self::assertSame(['authz.denied'], $audit->actions());
+        $event = $audit->events()[0];
+        self::assertSame('2', $event['actor']?->id());
+        self::assertSame(FakePost::class, $event['resource']);
+        self::assertSame(['action' => 'update'], $event['context']);
     }
 }

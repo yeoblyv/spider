@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Spider\Security\Audit;
 
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
+use Spider\Clock\SystemClock;
 use Spider\Security\Auth\Identity;
 
 /**
@@ -18,14 +21,21 @@ use Spider\Security\Auth\Identity;
  */
 final class Psr3AuditLogger implements AuditLoggerInterface
 {
+    private readonly ClockInterface $clock;
+
     /**
-     * Constructs a new Psr3AuditLogger.
-     *
-     * @param LoggerInterface $logger The underlying PSR-3 logger instance.
+     * @param LoggerInterface $logger The underlying PSR-3 logger. Give it its
+     *                                own channel and file, so the application's
+     *                                LOG_LEVEL never filters audit entries.
+     * @param ClockInterface|null $clock Source of the entry timestamp (UTC).
+     * @param string $level The PSR-3 level audit entries are written at.
      */
     public function __construct(
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        ?ClockInterface $clock = null,
+        private readonly string $level = LogLevel::NOTICE,
     ) {
+        $this->clock = $clock ?? new SystemClock();
     }
 
     /**
@@ -40,10 +50,10 @@ final class Psr3AuditLogger implements AuditLoggerInterface
     {
         $auditData = [
             'action' => $action,
-            'actor_id' => $actor !== null ? (string) $actor->id() : 'system',
+            'actor_id' => $actor !== null ? (string) $actor->id() : null,
             'resource' => $resource,
             'context' => $this->sanitizeContext($context),
-            'timestamp' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+            'timestamp' => $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
         ];
 
         // We serialize to JSON immediately to guarantee the PSR-3 logger backend
@@ -51,7 +61,7 @@ final class Psr3AuditLogger implements AuditLoggerInterface
         // JSON_THROW_ON_ERROR: an audit entry that failed to serialize must
         // never be silently dropped, so encoding failure surfaces as an
         // exception instead of json_encode()'s string|false return.
-        $this->logger->info(json_encode($auditData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        $this->logger->log($this->level, json_encode($auditData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -60,12 +70,12 @@ final class Psr3AuditLogger implements AuditLoggerInterface
      */
     private function sanitizeContext(array $context): array
     {
-        // Recursively remove objects from context or convert them to strings
-        // to prevent accidental PII leakage in the audit log.
+        // Objects are replaced by their class name, Stringable ones included:
+        // a __toString() can expose anything, so no object state reaches the log.
         $sanitized = [];
         foreach ($context as $key => $value) {
             if (is_object($value)) {
-                $sanitized[$key] = method_exists($value, '__toString') ? (string) $value : get_class($value);
+                $sanitized[$key] = $value::class;
             } elseif (is_array($value)) {
                 $sanitized[$key] = $this->sanitizeContext($value);
             } else {

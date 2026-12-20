@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**276 symbols documented.**
+**277 symbols documented.**
 
 ## Spider\Cache
 
@@ -361,6 +361,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Security\Audit
 
 - [Spider\Security\Audit\AuditLoggerInterface](./auditloggerinterface.md)
+- [Spider\Security\Audit\NullAuditLogger](./nullauditlogger.md)
 - [Spider\Security\Audit\Psr3AuditLogger](./psr3auditlogger.md)
 
 ## Spider\Security\Auth

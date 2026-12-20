@@ -18,6 +18,7 @@ use Spider\Security\Token\TokenReuseException;
 use Spider\Security\Token\TokenService;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Observability\Alerting\SpyAlertNotifier;
+use Tests\Fixtures\Security\Audit\InMemoryAuditLogger;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 use Tests\Fixtures\Security\Token\InMemoryTokenRepository;
 
@@ -226,5 +227,33 @@ final class TokenServiceTest extends TestCase
         self::assertSame('7', $this->service()->resolve($access->plaintext)?->subjectId);
         $rotated = $this->service()->rotate($refresh->plaintext);
         self::assertSame('7', $this->service()->resolve($rotated->plaintext)?->subjectId);
+    }
+
+    public function test_token_lifecycle_events_are_audited_without_secrets(): void
+    {
+        $audit = new InMemoryAuditLogger();
+        $service = new TokenService($this->repository, $this->crypto, new FixedClock(), null, $audit);
+
+        $access = $service->issue(new TestIdentity('7'), ['read']);
+        $refresh = $service->issue(new TestIdentity('7'), kind: TokenKind::Refresh);
+        $service->revoke($access->id);
+        $rotated = $service->rotate($refresh->plaintext);
+        try {
+            $service->rotate($refresh->plaintext);
+            self::fail('A replayed refresh token must be rejected.');
+        } catch (TokenReuseException) {
+        }
+        $service->revokeFamily($rotated->family);
+
+        self::assertSame(
+            ['token.issued', 'token.issued', 'token.revoked', 'token.rotated', 'token.reuse_detected', 'token.family_revoked'],
+            $audit->actions(),
+        );
+        self::assertSame('7', $audit->events()[0]['actor']?->id());
+        self::assertSame("token:{$access->id}", $audit->events()[0]['resource']);
+        self::assertSame(['kind' => 'access', 'scopes' => ['read'], 'family' => $access->id], $audit->events()[0]['context']);
+        foreach ([$access->plaintext, $refresh->plaintext, $rotated->plaintext, 'v1:'] as $secret) {
+            self::assertStringNotContainsString($secret, $audit->dump());
+        }
     }
 }

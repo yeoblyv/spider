@@ -6,6 +6,8 @@ namespace Spider\Security\Auth;
 
 use Psr\Clock\ClockInterface;
 use Spider\Http\Session\SessionInterface;
+use Spider\Security\Audit\AuditLoggerInterface;
+use Spider\Security\Audit\NullAuditLogger;
 use Spider\Security\Auth\Throttle\Throttler;
 use Spider\Security\Password\PasswordHasherInterface;
 
@@ -28,6 +30,7 @@ final class SessionGuard implements GuardInterface
     private const KEY_LAST_ACTIVITY_AT = '_auth_last_activity_at';
 
     private readonly string $dummyHash;
+    private readonly AuditLoggerInterface $audit;
 
     public function __construct(
         private readonly SessionInterface $session,
@@ -38,7 +41,9 @@ final class SessionGuard implements GuardInterface
         private readonly string $clientIp,
         private readonly int $idleTimeoutSeconds = 1800,
         private readonly int $absoluteTimeoutSeconds = 43200,
+        ?AuditLoggerInterface $audit = null,
     ) {
+        $this->audit = $audit ?? new NullAuditLogger();
         $this->dummyHash = $this->passwords->hash(bin2hex(random_bytes(32)));
     }
 
@@ -48,6 +53,7 @@ final class SessionGuard implements GuardInterface
         $ipKey = "ip:{$this->clientIp}";
 
         if ($this->throttler->tooManyAttempts($idKey) || $this->throttler->tooManyAttempts($ipKey)) {
+            $this->audit->log('auth.login.failed', null, 'session', ['reason' => 'throttled', 'client_ip' => $this->clientIp]);
             throw new AuthenticationException('Too many attempts. Try again later.');
         }
 
@@ -57,6 +63,9 @@ final class SessionGuard implements GuardInterface
         if ($credential === null || !$verified) {
             $this->throttler->recordFailure($idKey);
             $this->throttler->recordFailure($ipKey);
+            // The submitted login id is never recorded: for an unknown id it
+            // could be a mistyped password.
+            $this->audit->log('auth.login.failed', $credential?->identity, 'session', ['reason' => 'invalid_credentials', 'client_ip' => $this->clientIp]);
             throw new AuthenticationException('Invalid credentials.');
         }
 
@@ -73,6 +82,7 @@ final class SessionGuard implements GuardInterface
         $this->session->set(self::KEY_USER_ID, $credential->identity->id());
         $this->session->set(self::KEY_STARTED_AT, $now);
         $this->session->set(self::KEY_LAST_ACTIVITY_AT, $now);
+        $this->audit->log('auth.login.succeeded', $credential->identity, 'session', ['client_ip' => $this->clientIp]);
 
         return $credential->identity;
     }
@@ -95,7 +105,7 @@ final class SessionGuard implements GuardInterface
         $lastActivity = $this->session->get(self::KEY_LAST_ACTIVITY_AT, 0);
 
         if ($now - $startedAt > $this->absoluteTimeoutSeconds || $now - $lastActivity > $this->idleTimeoutSeconds) {
-            $this->logout();
+            $this->endSession('expired');
             return null;
         }
 
@@ -108,6 +118,16 @@ final class SessionGuard implements GuardInterface
 
     public function logout(): void
     {
+        $this->endSession('requested');
+    }
+
+    private function endSession(string $reason): void
+    {
+        if ($this->session->has(self::KEY_USER_ID)) {
+            /** @var int|string $id */
+            $id = $this->session->get(self::KEY_USER_ID);
+            $this->audit->log('auth.logout', $this->credentials->findById($id), 'session', ['reason' => $reason, 'client_ip' => $this->clientIp]);
+        }
         $this->session->remove(self::KEY_USER_ID);
         $this->session->remove(self::KEY_STARTED_AT);
         $this->session->remove(self::KEY_LAST_ACTIVITY_AT);

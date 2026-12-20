@@ -24,7 +24,7 @@ logging out and returning null once either elapses.
 
 ## Methods
 
-### `__construct(Spider\Http\Session\SessionInterface $session, Spider\Security\Auth\CredentialStoreInterface $credentials, Spider\Security\Password\PasswordHasherInterface $passwords, Spider\Security\Auth\Throttle\Throttler $throttler, Psr\Clock\ClockInterface $clock, string $clientIp, int $idleTimeoutSeconds, int $absoluteTimeoutSeconds): mixed` {#sessionguard-__construct}
+### `__construct(Spider\Http\Session\SessionInterface $session, Spider\Security\Auth\CredentialStoreInterface $credentials, Spider\Security\Password\PasswordHasherInterface $passwords, Spider\Security\Auth\Throttle\Throttler $throttler, Psr\Clock\ClockInterface $clock, string $clientIp, int $idleTimeoutSeconds, int $absoluteTimeoutSeconds, ?Spider\Security\Audit\AuditLoggerInterface $audit): mixed` {#sessionguard-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -36,6 +36,7 @@ logging out and returning null once either elapses.
 | `$clientIp` | `string` |  |
 | `$idleTimeoutSeconds` | `int` |  |
 | `$absoluteTimeoutSeconds` | `int` |  |
+| `$audit` | `?Spider\Security\Audit\AuditLoggerInterface` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0

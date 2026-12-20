@@ -19,15 +19,19 @@ single configured URL — no vendor SDK, over PHP's own stream wrapper,
 the same "no heavy dependency for what a raw transport can do" pattern
 used for {@see \Spider\Mail\Smtp\StreamSmtpConnection} and
 {@see \Spider\Filesystem\Http\StreamHttpClient}.
+`&`, `<` and `>` in the text and in string context values are escaped as
+HTML entities, which Slack-style chat markup requires, so an alert can
+never smuggle in a mention such as `<!channel>` or a link.
 
 ## Methods
 
-### `__construct(string $webhookUrl, float $timeoutSeconds): mixed` {#webhookalertnotifier-__construct}
+### `__construct(string $webhookUrl, float $timeoutSeconds, ?Closure $transport): mixed` {#webhookalertnotifier-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$webhookUrl` | `string` |  |
+| `$webhookUrl` | `string` | The webhook endpoint; Slack-style URLs embed a secret token. |
 | `$timeoutSeconds` | `float` |  |
+| `$transport` | `?Closure` | Sends (url, JSON payload); defaults to an HTTP POST. |
 
 **Returns** `mixed`
 **Since** 1.0.0

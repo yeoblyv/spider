@@ -7,6 +7,7 @@ use App\Controllers\LoginController;
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Psr\SimpleCache\CacheInterface;
 use Spider\Cache\FileCache;
 use Spider\Clock\SystemClock;
@@ -308,7 +309,21 @@ return (static function (): Container {
     // similar) is a drop-in replacement behind the same interface.
     $di->set(ErrorReporterInterface::class, fn ($c) => new LogErrorReporter($c->get(LoggerInterface::class)));
 
-    $di->set(AuditLoggerInterface::class, fn ($c) => new Psr3AuditLogger($c->get(LoggerInterface::class)));
+    // Security events go to their own file, <env>.audit-YYYY-MM-DD.log, at
+    // INFO and above whatever LOG_LEVEL says, so a production threshold of
+    // WARNING never drops them. Retention and access control of that file
+    // are the operator's responsibility.
+    $di->set(AuditLoggerInterface::class, function ($c) use ($appEnv) {
+        /** @var \Spider\Path\PathProvider $paths */
+        $paths = $c->get(PathProvider::class);
+        /** @var \Psr\Clock\ClockInterface $clock */
+        $clock = $c->get(ClockInterface::class);
+
+        return new Psr3AuditLogger(
+            new FileLogger($paths->getBasePath('private') . '/Logs', "{$appEnv}.audit", LogLevel::INFO, $clock),
+            $clock,
+        );
+    });
 
     // ALERT_WEBHOOK_URL unset in dev: alerts (token-reuse detection, throttle
     // lockouts, ...) are discarded, the same "off unless configured" default
@@ -333,6 +348,7 @@ return (static function (): Container {
         $c->get(CryptoInterface::class),
         $c->get(ClockInterface::class),
         $c->get(AlertNotifierInterface::class),
+        $c->get(AuditLoggerInterface::class),
     ));
     $di->set(ThrottleStoreInterface::class, fn ($c) => new DatabaseThrottleStore($c->get(DatabaseInterface::class)));
     $di->set(Throttler::class, fn ($c) => new Throttler(
@@ -340,7 +356,7 @@ return (static function (): Container {
         $c->get(ClockInterface::class),
         alerts: $c->get(AlertNotifierInterface::class),
     ));
-    $di->set(Gate::class, fn () => new Gate());
+    $di->set(Gate::class, fn ($c) => new Gate($c->get(AuditLoggerInterface::class)));
 
     $di->set(ConsentLoggerInterface::class, fn ($c) => new DatabaseConsentLogger($c->get(DatabaseInterface::class), $c->get(ClockInterface::class)));
 

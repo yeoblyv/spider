@@ -61,10 +61,12 @@ final class Throttler
         // failed attempt while still locked, so a sustained brute-force
         // run doesn't spam one alert per request.
         if ($state->attempts === $this->freeAttempts + 1) {
+            // Only the kind of key reaches the alert ("id", "ip", ...), never
+            // the key itself: it holds a login id or a client address.
             $this->alerts->alert(
-                "Throttle lockout triggered for \"{$key}\"",
+                'Login throttle lockout',
                 AlertSeverity::Warning,
-                ['attempts' => $state->attempts]
+                ['key_type' => explode(':', $key, 2)[0], 'attempts' => $state->attempts]
             );
         }
     }

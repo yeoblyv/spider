@@ -8,20 +8,25 @@ use Psr\Clock\ClockInterface;
 use Spider\Observability\Alerting\AlertNotifierInterface;
 use Spider\Observability\Alerting\AlertSeverity;
 use Spider\Observability\Alerting\NullAlertNotifier;
+use Spider\Security\Audit\AuditLoggerInterface;
+use Spider\Security\Audit\NullAuditLogger;
 use Spider\Security\Auth\Identity;
 use Spider\Security\Crypto\CryptoInterface;
 
 final class TokenService implements TokenServiceInterface
 {
     private readonly AlertNotifierInterface $alerts;
+    private readonly AuditLoggerInterface $audit;
 
     public function __construct(
         private readonly TokenRepositoryInterface $repository,
         private readonly CryptoInterface $crypto,
         private readonly ClockInterface $clock,
         ?AlertNotifierInterface $alerts = null,
+        ?AuditLoggerInterface $audit = null,
     ) {
         $this->alerts = $alerts ?? new NullAlertNotifier();
+        $this->audit = $audit ?? new NullAuditLogger();
     }
 
     public function issue(Identity $who, array $scopes = [], int $ttl = 3600, TokenKind $kind = TokenKind::Access): IssuedToken
@@ -41,6 +46,8 @@ final class TokenService implements TokenServiceInterface
             expiresAt: $expiresAt,
         ));
 
+        $this->audit->log('token.issued', $who, "token:{$id}", ['kind' => $kind->value, 'scopes' => $scopes, 'family' => $id]);
+
         return new IssuedToken($id, $plaintext, $id, $kind, $scopes, $expiresAt);
     }
 
@@ -57,11 +64,13 @@ final class TokenService implements TokenServiceInterface
     public function revoke(string $tokenId): void
     {
         $this->repository->revokeById($tokenId);
+        $this->audit->log('token.revoked', null, "token:{$tokenId}");
     }
 
     public function revokeFamily(string $family): void
     {
         $this->repository->revokeByFamily($family);
+        $this->audit->log('token.family_revoked', null, "token-family:{$family}");
     }
 
     public function rotate(#[\SensitiveParameter] string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
@@ -101,6 +110,8 @@ final class TokenService implements TokenServiceInterface
             expiresAt: $expiresAt,
         ));
 
+        $this->audit->log('token.rotated', null, "token:{$id}", ['replaces' => $record->id, 'subject_id' => $record->subjectId, 'family' => $record->family]);
+
         return new IssuedToken($id, $plaintext, $record->family, TokenKind::Refresh, $record->scopes, $expiresAt);
     }
 
@@ -114,6 +125,7 @@ final class TokenService implements TokenServiceInterface
     private function failOnReuse(TokenRecord $record): never
     {
         $this->repository->revokeByFamily($record->family);
+        $this->audit->log('token.reuse_detected', null, "token:{$record->id}", ['subject_id' => $record->subjectId, 'family' => $record->family]);
         $this->alerts->alert(
             "Refresh token reuse detected for family \"{$record->family}\"",
             AlertSeverity::Critical,
