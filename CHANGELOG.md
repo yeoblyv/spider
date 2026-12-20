@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MigrationException` that preserves the failed migration and its original
   error.
 
+### Removed
+- Unused Montserrat font files from the web root (`Public/static/`).
+
 ### Fixed
 - Requests with unusual paths, IPv6 Host literals or malformed Host headers no
   longer fail before the error handler runs; malformed ones get a 400 response.
