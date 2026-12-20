@@ -232,6 +232,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- **Breaking:** `CronExpression::parse()` accepts only standard five-field
+  cron syntax and throws `InvalidArgumentException` naming the field for
+  anything else, so a bad schedule entry makes `schedule:run` fail instead
+  of running at the wrong time. Rejected input includes words and numbers
+  with other characters (`abc`, `5x`, `1.5`), negative numbers, empty list
+  items (`1,,2`), a range or step with a missing or extra part (`/5`,
+  `1-2-3`, `1-5/2/3`), a step of 0 or above the field's maximum (`*/60` in
+  the minute field), reversed ranges, and `?`, `L`, `#` and macros such as
+  `@daily`. Words used to be read as 0 and other input as its leading digits,
+  so `abc * * * *` ran at minute 0 of every hour.
+- **Breaking:** when both the day-of-month and the day-of-week field are
+  restricted (neither contains `*`), a cron expression matches a day that
+  matches either field, as cron does: `0 0 1 * MON` runs on the 1st of every
+  month and on every Monday. Both fields used to have to match. A single
+  value with a step runs to the end of the field: `5/15` in the minute field
+  means minutes 5, 20, 35 and 50 instead of only 5.
+- Cron expressions accept the month names `JAN` to `DEC` and the day names
+  `SUN` to `SAT` in any case, and `7` as Sunday. Names used to be read as 0,
+  so `0 0 * * MON-FRI` ran only on Sundays, and `7` was rejected.
 - A `Query` shared through the container no longer carries one statement's
   conditions into the next, so the persistence guide's overview example
   counts every published post, and `where($column, null)` matches the rows
