@@ -134,6 +134,13 @@ DB_SOCKET=           # optional: Unix socket, replaces DB_HOST and DB_PORT
 DB_SSL_CA=           # optional: CA file of the server certificate; turns on TLS
 DB_SSL_VERIFY=true   # verify the server certificate against DB_SSL_CA
 DB_PERSISTENT=false  # keep connections open between requests
+
+MAIL_HOST=           # optional: without it, mail is logged instead of sent
+MAIL_PORT=587
+MAIL_ENCRYPTION=starttls  # starttls | tls | ssl | none
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_HELO_DOMAIN=localhost
 ```
 
 The application refuses to start without a valid runtime environment. The
@@ -191,6 +198,26 @@ In production, also set `display_errors = Off` and `expose_php = Off` in
 
 `DB_SSL_VERIFY` and `DB_PERSISTENT` accept `true`/`false`, `1`/`0`, `yes`/`no`
 or `on`/`off`.
+
+### Mail
+
+Without `MAIL_HOST`, sent mail is written to the application log. With it,
+mail goes to that SMTP server:
+
+- `MAIL_PORT` defaults to `587`.
+- `MAIL_ENCRYPTION` is `starttls` (the default, usually port 587), `tls` or
+  `ssl` (implicit TLS from the first byte, usually port 465), or `none`, in
+  any case; any other value is rejected. In Spider `tls` means implicit TLS on
+  port 465. Some other frameworks and mail providers use `tls` for STARTTLS on
+  port 587; for that, set `starttls`. A server that does not accept STARTTLS
+  fails the send; the mailer never falls back to plaintext.
+- `MAIL_USERNAME` and `MAIL_PASSWORD` log in with `AUTH LOGIN`. Credentials
+  are sent only over TLS. With `MAIL_ENCRYPTION=none` they are refused unless
+  `MAIL_HOST` is `localhost`, `127.0.0.1` or `::1`, a relay on the same
+  machine.
+- `MAIL_HELO_DOMAIN` (default `localhost`) is the host name announced in
+  `EHLO` and used in `Message-ID` headers. Set it to the public host name of
+  the server; some relays reject `localhost`.
 
 ## Behind a load balancer
 

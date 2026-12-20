@@ -11,13 +11,16 @@ use Spider\Container\Container;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection;
 use Spider\Database\MySQL\ConnectionOptions;
+use Spider\Mail\MailerInterface;
+use Spider\Mail\Smtp\SmtpEncryption;
+use Spider\Mail\Smtp\SmtpMailer;
 use Tests\Functional\Support\SkeletonApp;
 
 /**
- * The skeleton's bootstrap reads the MySQL transport settings from the
- * environment. Each test runs in its own process, because the bootstrap
- * reads and loads process environment variables. Nothing connects: the
- * connection is opened on first use.
+ * The skeleton's bootstrap reads the SMTP and MySQL transport settings from
+ * the environment. Each test runs in its own process, because the bootstrap
+ * reads and loads process environment variables. Nothing connects: both
+ * services open their connection on first use.
  */
 final class MailAndDatabaseContainerTest extends TestCase
 {
@@ -44,6 +47,27 @@ final class MailAndDatabaseContainerTest extends TestCase
         $container = require SkeletonApp::root() . '/bootstrap.php';
 
         return $container;
+    }
+
+    #[RunInSeparateProcess]
+    public function test_an_unknown_mail_encryption_is_rejected(): void
+    {
+        $container = $this->boot(['MAIL_HOST' => 'smtp.example.com', 'MAIL_ENCRYPTION' => 'bogus']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('MAIL_ENCRYPTION');
+        $container->get(MailerInterface::class);
+    }
+
+    #[RunInSeparateProcess]
+    public function test_the_mailer_uses_starttls_unless_configured_otherwise(): void
+    {
+        $container = $this->boot(['MAIL_HOST' => 'smtp.example.com']);
+
+        $mailer = $container->get(MailerInterface::class);
+
+        self::assertInstanceOf(SmtpMailer::class, $mailer);
+        self::assertSame(SmtpEncryption::StartTls, (new \ReflectionProperty(SmtpMailer::class, 'encryption'))->getValue($mailer));
     }
 
     #[RunInSeparateProcess]

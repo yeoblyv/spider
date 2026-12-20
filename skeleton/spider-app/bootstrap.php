@@ -271,11 +271,9 @@ return (static function (): Container {
             return new LogMailer($logger);
         }
 
-        $encryption = match (EnvLoader::get('MAIL_ENCRYPTION', 'none')) {
-            'tls' => SmtpEncryption::Tls,
-            'starttls' => SmtpEncryption::StartTls,
-            default => SmtpEncryption::None,
-        };
+        // STARTTLS unless MAIL_ENCRYPTION says otherwise; an unknown value
+        // throws instead of silently sending in plaintext.
+        $encryption = SmtpEncryption::fromString((string)EnvLoader::get('MAIL_ENCRYPTION', ''));
 
         $username = EnvLoader::get('MAIL_USERNAME', '');
         $password = EnvLoader::get('MAIL_PASSWORD', '');

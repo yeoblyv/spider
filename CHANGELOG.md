@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `SmtpMailer` uses STARTTLS unless another `SmtpEncryption` is
+  passed; it used to send in plaintext. The skeleton reads `MAIL_ENCRYPTION`
+  through the new `SmtpEncryption::fromString()`: `starttls` or empty (the
+  default), `tls` or `ssl` (implicit TLS, port 465) and `none`, in any case.
+  Any other value throws `InvalidArgumentException` when the mailer is built
+  instead of silently sending in plaintext. `tls` means implicit TLS, not
+  STARTTLS on port 587.
 - **Breaking:** MySQL connections are no longer persistent. Set
   `DB_PERSISTENT=true` (`ConnectionOptions(persistent: true)`) to keep them
   open between requests; such a connection carries user variables,
@@ -231,6 +238,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- SMTP credentials are never sent over an unencrypted connection:
+  `SmtpMailer` with `SmtpEncryption::None` and a username throws
+  `SmtpException` before connecting unless the host is `localhost`,
+  `127.0.0.1` or `::1`.
 - Login throttling keys on the normalized, hashed login id: case and whitespace
   variants share one budget, and no login id is stored in the throttle table.
   Three budgets apply (per account and address, per account, per address), so
