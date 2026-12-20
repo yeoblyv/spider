@@ -53,9 +53,18 @@ final class Response implements ResponseInterface
         return $this->statusCode;
     }
 
+    /**
+     * An empty $reasonPhrase selects the standard phrase for $code, if any.
+     *
+     * @throws \InvalidArgumentException When $code is outside 100..599, or $reasonPhrase contains a
+     *                                   byte other than HTAB, SP, VCHAR or obs-text (RFC 9112 reason-phrase).
+     */
     public function withStatus(int $code, string $reasonPhrase = ''): ResponseInterface
     {
         $this->assertValidStatusCode($code);
+        if (preg_match('/[^\x09\x20-\x7E\x80-\xFF]/', $reasonPhrase) === 1) {
+            throw new \InvalidArgumentException('Reason phrase must not contain control characters other than HTAB.');
+        }
 
         $clone = clone $this;
         $clone->statusCode = $code;

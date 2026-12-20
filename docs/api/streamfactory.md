@@ -32,6 +32,8 @@ status: draft
 | `$mode` | `string` |  |
 
 **Returns** `Psr\Http\Message\StreamInterface`
+**Throws** `\RuntimeException` — When $filename is empty or the file cannot be opened.
+**Throws** `\InvalidArgumentException` — When $mode is not an fopen() mode such as 'r', 'rb', 'w+' or 'x'.
 **Since** 1.0.0
 
 ### `createStreamFromResource(mixed $resource): Psr\Http\Message\StreamInterface` {#streamfactory-createstreamfromresource}

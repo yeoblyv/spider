@@ -32,11 +32,19 @@ final class CsrfTokenManager
         return is_string($token) && $token !== '' ? $token : $this->rotate();
     }
 
-    /** Constant-time check of a submitted token; false when either side is missing or empty. */
+    /**
+     * Constant-time check of a submitted token; false when either side is
+     * missing or empty. A missing or empty submission is refused without
+     * reading the session, so it starts none.
+     */
     public function validate(#[\SensitiveParameter] ?string $token): bool
     {
+        if ($token === null || $token === '') {
+            return false;
+        }
+
         $expected = $this->session->get(self::SESSION_KEY);
-        if (!is_string($expected) || $expected === '' || $token === null || $token === '') {
+        if (!is_string($expected) || $expected === '') {
             return false;
         }
 

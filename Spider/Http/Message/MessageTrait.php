@@ -13,6 +13,8 @@ use Psr\Http\Message\StreamInterface;
  * Header names and values are validated on every write: a header that could
  * carry a CR/LF is a request/response-splitting primitive, not a formatting
  * detail (the header-injection control from docs/security-and-api-spec.md).
+ * Names must be RFC 9110 tokens; values may hold only HTAB, SP, visible ASCII
+ * and obs-text bytes, and lose leading and trailing SP and HTAB.
  */
 trait MessageTrait
 {
@@ -61,7 +63,12 @@ trait MessageTrait
         return implode(', ', $this->getHeader($name));
     }
 
-    /** @param string|string[] $value */
+    /**
+     * @param string|string[] $value
+     *
+     * @throws \InvalidArgumentException When $name is not a valid header name, or a value is not a
+     *                                   string or contains a control character other than HTAB.
+     */
     public function withHeader(string $name, $value): static
     {
         $this->assertValidName($name);
@@ -74,7 +81,12 @@ trait MessageTrait
         return $clone;
     }
 
-    /** @param string|string[] $value */
+    /**
+     * @param string|string[] $value
+     *
+     * @throws \InvalidArgumentException When $name is not a valid header name, or a value is not a
+     *                                   string or contains a control character other than HTAB.
+     */
     public function withAddedHeader(string $name, $value): static
     {
         $this->assertValidName($name);
@@ -115,35 +127,44 @@ trait MessageTrait
         return $clone;
     }
 
-    /** @throws \InvalidArgumentException When $name is not a valid RFC 7230 header field-name. */
+    /** @throws \InvalidArgumentException When $name is not a valid RFC 9110 field name (a token). */
     private function assertValidName(string $name): void
     {
-        if (preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/', $name) !== 1) {
-            throw new \InvalidArgumentException("Invalid header name: \"{$name}\"");
+        if (preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/D', $name) !== 1) {
+            throw new \InvalidArgumentException('Invalid header name: it must be a non-empty RFC 9110 token.');
         }
     }
 
     /**
-     * @param string|string[] $value
-     * @return string[]
-     * @throws \InvalidArgumentException When a value is not a string, or contains CR/LF/NUL.
+     * Validate header values and trim optional whitespace around each one
+     * (RFC 9110 section 5.5).
+     *
+     * @return list<string>
+     *
+     * @throws \InvalidArgumentException When $value is not a string or a non-empty array of strings, or a
+     *                                   value contains a byte other than HTAB, SP, VCHAR or obs-text.
      */
-    private function normalizeHeaderValue(string|array $value): array
+    private function normalizeHeaderValue(mixed $value): array
     {
+        if (!is_string($value) && !is_array($value)) {
+            throw new \InvalidArgumentException('Header values must be strings.');
+        }
         $values = is_array($value) ? array_values($value) : [$value];
         if ($values === []) {
             throw new \InvalidArgumentException('Header value must not be an empty array.');
         }
 
+        $normalized = [];
         foreach ($values as $v) {
             if (!is_string($v)) {
                 throw new \InvalidArgumentException('Header values must be strings.');
             }
-            if (preg_match('/[\r\n\0]/', $v) === 1) {
-                throw new \InvalidArgumentException('Header value must not contain CR, LF, or NUL bytes.');
+            if (preg_match('/[^\x09\x20-\x7E\x80-\xFF]/', $v) === 1) {
+                throw new \InvalidArgumentException('Header value must not contain control characters other than HTAB.');
             }
+            $normalized[] = trim($v, " \t");
         }
 
-        return $values;
+        return $normalized;
     }
 }

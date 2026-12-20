@@ -23,14 +23,21 @@ use Spider\Mail\MailerInterface;
  * Subjects and display names containing non-ASCII text are RFC 2047
  * encoded-words (`=?UTF-8?B?...?=`) — as a single word, so this does not
  * implement RFC 2047's 75-character-per-word splitting for very long values.
+ *
+ * The connection uses STARTTLS unless another {@see SmtpEncryption} is given;
+ * a server that does not accept STARTTLS fails the send instead of falling
+ * back to plaintext. Credentials are sent only over TLS, or in plaintext to a
+ * relay on the same machine (localhost, 127.0.0.1 or ::1).
  */
 final class SmtpMailer implements MailerInterface
 {
+    private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1'];
+
     public function __construct(
         private readonly SmtpConnectionInterface $connection,
         private readonly string $host,
         private readonly int $port,
-        private readonly SmtpEncryption $encryption = SmtpEncryption::None,
+        private readonly SmtpEncryption $encryption = SmtpEncryption::StartTls,
         private readonly string $heloDomain = 'localhost',
         private readonly ?string $username = null,
         #[\SensitiveParameter]
@@ -39,8 +46,17 @@ final class SmtpMailer implements MailerInterface
     ) {
     }
 
+    /**
+     * @throws SmtpException When credentials would be sent without TLS to a
+     *                       host other than a loopback relay, the connection
+     *                       fails, or the server rejects a command.
+     */
     public function send(Email $email): void
     {
+        if ($this->username !== null && $this->encryption === SmtpEncryption::None && !$this->isLoopbackHost()) {
+            throw new SmtpException('Refusing to send SMTP credentials without TLS');
+        }
+
         $this->connection->connect($this->host, $this->port, $this->timeoutSeconds, $this->encryption === SmtpEncryption::Tls);
 
         try {
@@ -70,6 +86,12 @@ final class SmtpMailer implements MailerInterface
         } finally {
             $this->connection->close();
         }
+    }
+
+    private function isLoopbackHost(): bool
+    {
+        // A stream URL needs an IPv6 literal in brackets, so MAIL_HOST may hold [::1].
+        return in_array(strtolower(trim($this->host, '[]')), self::LOOPBACK_HOSTS, true);
     }
 
     private function ehlo(): void
