@@ -1,5 +1,5 @@
 {
-    "name": "spider/framework",
+    "name": "yeoblyv/spider",
     "description": "A small, security-first PHP framework: a PSR-oriented kernel, a middleware pipeline, a dependency container, and a native security toolkit.",
     "type": "library",
     "license": "MIT",
