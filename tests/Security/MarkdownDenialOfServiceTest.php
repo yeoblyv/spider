@@ -16,9 +16,9 @@ use Tests\Fixtures\Markdown\PathologicalMarkdown;
  * Every case in {@see PathologicalMarkdown}, built to the default maximum
  * input size, must parse within an absolute time budget, and doubling its
  * size must less than triple the time, which a quadratic path cannot
- * satisfy. Budgets are generous because shared CI runners (Windows and
- * macOS especially) are slower and noisy; the ratio check is what catches a
- * regression. A separate process confirms the whole corpus fits
+ * satisfy. Budgets are generous because shared CI runners are slower and
+ * noisy, and a loaded coverage driver (pcov, Xdebug) slows parsing several
+ * times over; the ratio check is what catches a regression. A separate process confirms the whole corpus fits
  * memory_limit=128M, since running out of memory is a fatal error that
  * cannot be caught in-process.
  *
@@ -30,6 +30,7 @@ use Tests\Fixtures\Markdown\PathologicalMarkdown;
 final class MarkdownDenialOfServiceTest extends TestCase
 {
     private const TIME_BUDGET_SECONDS = 2.0;
+    private const TIME_BUDGET_WITH_COVERAGE_DRIVER_SECONDS = 10.0;
     private const MAX_DOUBLING_RATIO = 3.0;
 
     /** Below this, timings are too small for a meaningful ratio. */
@@ -53,8 +54,11 @@ final class MarkdownDenialOfServiceTest extends TestCase
         $halfSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, intdiv($full, 2), $multiline));
         $fullSeconds = $this->timeParse($parser, PathologicalMarkdown::build($name, $full, $multiline));
 
+        $budget = extension_loaded('pcov') || extension_loaded('xdebug')
+            ? self::TIME_BUDGET_WITH_COVERAGE_DRIVER_SECONDS
+            : self::TIME_BUDGET_SECONDS;
         self::assertLessThan(
-            self::TIME_BUDGET_SECONDS,
+            $budget,
             $fullSeconds,
             sprintf('"%s" took %.2fs at %d bytes.', $name, $fullSeconds, $full),
         );
