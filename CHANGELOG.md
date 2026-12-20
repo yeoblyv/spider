@@ -52,6 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Storage paths are treated as file paths, not URLs: `LocalFilesystem` no longer
+  maps 'Invoice #12.pdf' and 'Invoice #13.pdf' to the same file, and names with
+  non-ASCII characters can be written.
 - The sample application starts cleanly: `/` and `/login` are served by real
   controllers, 404 and 500 pages render from templates kept outside the web
   root, the layout loads only a local stylesheet (no remote fonts, no missing
@@ -97,6 +100,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- A 'scheme:' prefix in a storage path can no longer redirect a write to another
+  directory. `LocalFilesystem` rejects : * ? " < > | and control characters on
+  every OS, and `SafePath` refuses any path containing ':', which on Windows
+  addresses an NTFS alternate data stream.
 - The `min` and `max` validation rules compare numeric strings by value on
   fields declared `integer` or `numeric`, so bounds hold for form and query
   input (for example `integer|max:120` now rejects `'1000'`).

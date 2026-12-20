@@ -6,7 +6,20 @@ namespace Spider\Filesystem;
 
 use Spider\Path\SafePath;
 
-/** Stores files on local disk, under $rootDir. Every path goes through {@see SafePath::resolveInside()} — the same traversal guard the static file server uses for request paths — since $path here is just as capable of carrying "../../etc/passwd" if it originates from user input (e.g. an upload's original filename). */
+/**
+ * Stores files on local disk, under $rootDir. Every path goes through
+ * {@see SafePath::resolveInside()}, the same traversal guard the static file
+ * server uses for request paths, since $path here can carry
+ * "../../etc/passwd" just as well if it comes from user input (for example an
+ * upload's original file name).
+ *
+ * Paths are file paths, not URLs: '#', '+', spaces and Unicode are kept as
+ * written. The characters : * ? " < > | and control characters are rejected
+ * on every OS, because Windows cannot store them in a file name; rejecting
+ * them everywhere keeps behaviour identical across platforms.
+ *
+ * @since 1.0.0
+ */
 final class LocalFilesystem implements FilesystemInterface
 {
     public function __construct(
@@ -59,8 +72,13 @@ final class LocalFilesystem implements FilesystemInterface
         return rtrim($this->baseUrl, '/') . '/' . ltrim($path, '/');
     }
 
+    /** @throws \InvalidArgumentException When the path has an unsupported character or escapes the root. */
     private function resolve(string $path): string
     {
+        if (preg_match('/[:*?"<>|\x00-\x1F]/', $path) === 1) {
+            throw new \InvalidArgumentException('Unsupported character in storage path.');
+        }
+
         $resolved = SafePath::resolveInside($this->rootDir, $path);
         if ($resolved === null) {
             throw new \InvalidArgumentException("Path escapes the storage root: \"{$path}\"");

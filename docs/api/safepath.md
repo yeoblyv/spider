@@ -19,7 +19,7 @@ Path traversal guard for user-supplied request paths.
 
 ### `resolveInside(string $baseDir, string $requestPath): ?string` {#safepath-resolveinside}
 
-Join $baseDir with $requestPath and confirm the result stays inside $baseDir. Returns the absolute path, or null if it escapes the base, contains an illegal sequence or cannot be parsed as a path.
+Join $baseDir with $requestPath and confirm the result stays inside $baseDir. Returns the absolute path, or null if it escapes the base or contains an illegal sequence. $requestPath is a path, not a URL: '?', '#' and leading slashes are ordinary characters, so '//x/a.css' means 'x/a.css' inside the base. A ':' is refused on every OS, because on Windows it addresses an NTFS alternate data stream ('index.php::$DATA') rather than a file.
 
 | Parameter | Type | Description |
 |---|---|---|

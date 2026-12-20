@@ -58,4 +58,24 @@ final class SafePathTest extends TestCase
     {
         self::assertNull(SafePath::resolveInside($this->base, "/file.txt\0.png"));
     }
+
+    public function test_url_characters_are_part_of_the_path(): void
+    {
+        $base = realpath($this->base);
+
+        self::assertSame(
+            $base . DIRECTORY_SEPARATOR . 'a?b#c.txt',
+            SafePath::resolveInside($this->base, '/a?b#c.txt'),
+        );
+        self::assertSame(
+            $base . DIRECTORY_SEPARATOR . 'sub' . DIRECTORY_SEPARATOR . 'file.txt',
+            SafePath::resolveInside($this->base, '//sub/file.txt'),
+        );
+    }
+
+    public function test_url_like_inputs_never_throw(): void
+    {
+        self::assertNull(SafePath::resolveInside($this->base, '//:80'));
+        self::assertNull(SafePath::resolveInside($this->base, 'http:///x'));
+    }
 }
