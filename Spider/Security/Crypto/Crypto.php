@@ -105,16 +105,35 @@ final class Crypto implements CryptoInterface
 
     public function hmac(string $message): string
     {
-        $key = $this->hmacKey($this->keys->currentKey());
-        $mac = hash_hmac(self::HKDF_ALGO, $message, $key);
-        sodium_memzero($key);
+        return $this->hmacWith($this->keys->currentVersion(), $message);
+    }
 
-        return $mac;
+    public function hmacCandidates(string $message): array
+    {
+        return array_map(fn (int $version): string => $this->hmacWith($version, $message), $this->keys->versions());
     }
 
     public function hmacVerify(string $message, string $expectedHmac): bool
     {
-        return hash_equals($expectedHmac, $this->hmac($message));
+        if (preg_match('/^v([1-9][0-9]{0,9}):[0-9a-f]{64}$/D', $expectedHmac, $m) !== 1) {
+            return false;
+        }
+        $version = (int)$m[1];
+        if (!$this->keys->has($version)) {
+            return false;
+        }
+
+        return hash_equals($expectedHmac, $this->hmacWith($version, $message));
+    }
+
+    /** `v<version>:<64 hex>` under the key with $version. */
+    private function hmacWith(int $version, string $message): string
+    {
+        $key = $this->hmacKey($this->keys->key($version));
+        $mac = hash_hmac(self::HKDF_ALGO, $message, $key);
+        sodium_memzero($key);
+
+        return 'v' . $version . ':' . $mac;
     }
 
     private function aeadKey(string $rootKey): string

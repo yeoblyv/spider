@@ -16,24 +16,53 @@ namespace Spider\Security\Crypto;
  */
 final class KeyRing
 {
+    /** Shortest accepted root key, in bytes. */
+    public const MIN_KEY_BYTES = 32;
+
     /** @var array<int, string> Key version => raw root key bytes. */
     private readonly array $keys;
 
     /**
-     * @param array<int, string> $keys Key version => raw root key bytes (e.g. 32 random bytes,
-     *                                  base64-decoded from configuration). Must contain $currentVersion.
+     * @param array<int, string> $keys Key version (1 or greater) => raw root key bytes, at least
+     *                                  {@see self::MIN_KEY_BYTES} long. Must contain $currentVersion.
      * @param int $currentVersion The version used for new encrypt/sign/hmac operations.
+     * @throws \InvalidArgumentException When the set is empty, a version is below 1, a key is too
+     *                                   short, or $currentVersion is missing. Messages name versions,
+     *                                   never key material.
      */
-    public function __construct(array $keys, private readonly int $currentVersion)
+    public function __construct(#[\SensitiveParameter] array $keys, private readonly int $currentVersion)
     {
         if ($keys === []) {
             throw new \InvalidArgumentException('KeyRing requires at least one key.');
+        }
+        foreach ($keys as $version => $key) {
+            if ($version < 1) {
+                throw new \InvalidArgumentException("Key version {$version} is invalid; versions start at 1.");
+            }
+            if (strlen($key) < self::MIN_KEY_BYTES) {
+                throw new \InvalidArgumentException(sprintf('Key version %d is shorter than %d bytes.', $version, self::MIN_KEY_BYTES));
+            }
         }
         if (!isset($keys[$currentVersion])) {
             throw new \InvalidArgumentException("Current key version {$currentVersion} is not present in the key set.");
         }
 
         $this->keys = $keys;
+    }
+
+    /**
+     * Every key version in the ring: the current one first, then the others
+     * from newest to oldest by number.
+     *
+     * @return list<int>
+     * @since 1.0.0
+     */
+    public function versions(): array
+    {
+        $others = array_values(array_filter(array_keys($this->keys), fn (int $v): bool => $v !== $this->currentVersion));
+        rsort($others);
+
+        return [$this->currentVersion, ...$others];
     }
 
     public function currentVersion(): int

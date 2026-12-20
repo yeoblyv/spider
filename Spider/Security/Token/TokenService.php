@@ -46,7 +46,7 @@ final class TokenService implements TokenServiceInterface
 
     public function resolve(#[\SensitiveParameter] string $plaintext): ?TokenClaims
     {
-        $record = $this->repository->findByHash($this->crypto->hmac($plaintext));
+        $record = $this->findByPlaintext($plaintext);
         if ($record === null || $record->revokedAt !== null || $record->expiresAt <= $this->clock->now()) {
             return null;
         }
@@ -66,7 +66,7 @@ final class TokenService implements TokenServiceInterface
 
     public function rotate(#[\SensitiveParameter] string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
     {
-        $record = $this->repository->findByHash($this->crypto->hmac($plaintextRefreshToken));
+        $record = $this->findByPlaintext($plaintextRefreshToken);
         if ($record === null) {
             throw new InvalidTokenException('Invalid refresh token.');
         }
@@ -132,5 +132,22 @@ final class TokenService implements TokenServiceInterface
     private function newPlaintext(): string
     {
         return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    }
+
+    /**
+     * Looks the token up under every key in the ring, current key first, so
+     * tokens issued before a key rotation keep working while their key is
+     * still configured. The common case costs one lookup.
+     */
+    private function findByPlaintext(#[\SensitiveParameter] string $plaintext): ?TokenRecord
+    {
+        foreach ($this->crypto->hmacCandidates($plaintext) as $hash) {
+            $record = $this->repository->findByHash($hash);
+            if ($record !== null) {
+                return $record;
+            }
+        }
+
+        return null;
     }
 }

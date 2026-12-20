@@ -181,7 +181,12 @@ PHP);
         $environment = getenv();
         $environment = is_array($environment) ? $environment : [];
         // A valid runtime environment, so a developer's own APP_* values never decide the outcome.
-        $environment = array_merge($environment, ['APP_ENV' => 'prod', 'APP_DEBUG' => 'false', 'LOG_LEVEL' => 'warning']);
+        $environment = array_merge($environment, [
+            'APP_ENV' => 'prod',
+            'APP_DEBUG' => 'false',
+            'LOG_LEVEL' => 'warning',
+            'APP_KEY' => base64_encode(str_repeat('k', 32)),
+        ]);
         foreach ($overrides as $name => $value) {
             $environment[$name] = $value;
         }

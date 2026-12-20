@@ -64,7 +64,7 @@ Detached Ed25519 signature over $message, encoded together with the signing key'
 
 ### `hmac(string $message): string` {#cryptointerface-hmac}
 
-HMAC-SHA-256 of $message under the current key. Compare results with {@see hmacVerify()}, never `===`.
+HMAC-SHA-256 of $message under the current key, as `v<key version>:<64 lowercase hex>` (at most 76 characters), so a stored value records which key made it. Compare results with {@see hmacVerify()}, never `===`.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -73,9 +73,20 @@ HMAC-SHA-256 of $message under the current key. Compare results with {@see hmacV
 **Returns** `string`
 **Since** 1.0.0
 
+### `hmacCandidates(string $message): array` {#cryptointerface-hmaccandidates}
+
+{@see hmac()} of $message under every key in the ring, current key first, for looking up a value stored before a key rotation.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$message` | `string` |  |
+
+**Returns** `list<string>`
+**Since** 1.0.0
+
 ### `hmacVerify(string $message, string $expectedHmac): bool` {#cryptointerface-hmacverify}
 
-Constant-time comparison of an HMAC produced by {@see hmac()} against an expected value.
+Constant-time check of a value produced by {@see hmac()}: recomputed with the key version the value names. False when that version is no longer in the ring or the value is not in the `v<n>:<hex>` format.
 
 | Parameter | Type | Description |
 |---|---|---|

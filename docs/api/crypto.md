@@ -81,6 +81,15 @@ even though they rotate together as one root key per version.
 **Returns** `string`
 **Since** 1.0.0
 
+### `hmacCandidates(string $message): array` {#crypto-hmaccandidates}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$message` | `string` |  |
+
+**Returns** `array`
+**Since** 1.0.0
+
 ### `hmacVerify(string $message, string $expectedHmac): bool` {#crypto-hmacverify}
 
 | Parameter | Type | Description |

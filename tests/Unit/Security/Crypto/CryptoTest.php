@@ -144,6 +144,45 @@ final class CryptoTest extends TestCase
     {
         $crypto = $this->crypto();
 
+        self::assertFalse($crypto->hmacVerify('message', 'v1:' . str_repeat('0', 64)));
         self::assertFalse($crypto->hmacVerify('message', str_repeat('0', 64)));
+    }
+
+    public function test_hmac_names_the_key_version(): void
+    {
+        $mac = $this->crypto(7, [7 => str_repeat('a', 32)])->hmac('message');
+
+        self::assertMatchesRegularExpression('/^v7:[0-9a-f]{64}$/', $mac);
+        self::assertLessThanOrEqual(80, strlen($mac));
+    }
+
+    public function test_hmac_candidates_cover_every_key_current_first(): void
+    {
+        $old = $this->crypto(1, [1 => str_repeat('a', 32)]);
+        $ring = $this->crypto(2, [1 => str_repeat('a', 32), 2 => str_repeat('b', 32)]);
+
+        $candidates = $ring->hmacCandidates('message');
+
+        self::assertCount(2, $candidates);
+        self::assertStringStartsWith('v2:', $candidates[0]);
+        self::assertSame($old->hmac('message'), $candidates[1]);
+    }
+
+    public function test_a_mac_made_with_a_previous_key_still_verifies(): void
+    {
+        $mac = $this->crypto(1, [1 => str_repeat('a', 32)])->hmac('message');
+
+        self::assertTrue($this->crypto(2, [1 => str_repeat('a', 32), 2 => str_repeat('b', 32)])->hmacVerify('message', $mac));
+        self::assertFalse($this->crypto(2, [2 => str_repeat('b', 32)])->hmacVerify('message', $mac));
+    }
+
+    public function test_a_tampered_or_relabelled_mac_fails(): void
+    {
+        $crypto = $this->crypto(2, [1 => str_repeat('a', 32), 2 => str_repeat('b', 32)]);
+        $mac = $crypto->hmac('message');
+
+        self::assertFalse($crypto->hmacVerify('message', substr($mac, 0, -1) . ($mac[-1] === '0' ? '1' : '0')));
+        self::assertFalse($crypto->hmacVerify('message', 'v1:' . substr($mac, 3)));
+        self::assertFalse($crypto->hmacVerify('message', 'v9:' . substr($mac, 3)));
     }
 }

@@ -30,6 +30,8 @@ final class BuiltInServer
             $env = array_merge(getenv(), [
                 'APP_ENV' => 'prod',
                 'APP_DEBUG' => 'false',
+                // An obviously fake key, built at runtime so no key literal is committed.
+                'APP_KEY' => base64_encode(str_repeat('k', 32)),
                 'LOG_LEVEL' => 'warning',
                 'DB_HOST' => '127.0.0.1',
                 'DB_PORT' => (string) self::freePort(),

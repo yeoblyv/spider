@@ -16,7 +16,7 @@ return new class () implements MigrationInterface {
         $db->query(
             'CREATE TABLE tokens (' .
             'id VARCHAR(64) PRIMARY KEY, ' .
-            'token_hash CHAR(64) NOT NULL UNIQUE, ' .
+            'token_hash VARCHAR(80) NOT NULL UNIQUE, ' .
             'subject_id VARCHAR(64) NOT NULL, ' .
             'family VARCHAR(64) NOT NULL, ' .
             'kind VARCHAR(16) NOT NULL, ' .
