@@ -20,13 +20,14 @@ through a container.
 
 ## Methods
 
-### `__construct(string $viewsPath, ?callable $controllerFactory, ?Spider\Security\Csp\Nonce $nonce): mixed` {#dispatcher-__construct}
+### `__construct(string $viewsPath, ?callable $controllerFactory, ?Spider\Security\Csp\Nonce $nonce, ?Spider\Security\Csrf\CsrfTokenManager $csrf): mixed` {#dispatcher-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$viewsPath` | `string` | Base directory for view templates, supplied by the application. |
 | `$controllerFactory` | `?callable` | function(string $fqcn): object |
 | `$nonce` | `?Spider\Security\Csp\Nonce` | CSP nonce shared with the views; a fresh one when omitted. |
+| `$csrf` | `?Spider\Security\Csrf\CsrfTokenManager` |  |
 
 **Returns** `mixed`
 **Throws** `\InvalidArgumentException` — When $viewsPath is empty.

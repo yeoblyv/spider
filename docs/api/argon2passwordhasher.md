@@ -59,3 +59,8 @@ stolen table alone is not crackable at scale.
 **Returns** `bool`
 **Since** 1.0.0
 
+### `dummyHash(): string` {#argon2passwordhasher-dummyhash}
+
+**Returns** `string`
+**Since** 1.0.0
+

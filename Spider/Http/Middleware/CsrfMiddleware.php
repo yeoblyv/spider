@@ -10,7 +10,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Spider\Http\Message\Response;
 use Spider\Http\Message\Stream;
-use Spider\Security\Csrf\TokenManager;
+use Spider\Security\Csrf\CsrfTokenManager;
 
 /**
  * Validates a CSRF token on state-changing requests.
@@ -28,7 +28,7 @@ final class CsrfMiddleware implements MiddlewareInterface
     private array $except;
 
     /** @param string[] $except Prefix masks to exempt, e.g. '/api/public*'. */
-    public function __construct(array $except = [])
+    public function __construct(private readonly CsrfTokenManager $tokens, array $except = [])
     {
         $this->except = $except;
     }
@@ -37,7 +37,7 @@ final class CsrfMiddleware implements MiddlewareInterface
     {
         $method = strtoupper($request->getMethod());
         // Prime the token so downstream templates can render it into forms.
-        TokenManager::getToken();
+        $this->tokens->token();
 
         if (in_array($method, $this->protectedMethods, true)) {
             $path = $request->getUri()->getPath();
@@ -48,7 +48,7 @@ final class CsrfMiddleware implements MiddlewareInterface
                 }
             }
 
-            if (!TokenManager::validate($this->tokenFrom($request))) {
+            if (!$this->tokens->validate($this->tokenFrom($request))) {
                 return (new Response(403))
                     ->withHeader('Content-Type', 'text/plain; charset=utf-8')
                     ->withBody(Stream::fromString('Forbidden: invalid CSRF token'));

@@ -65,7 +65,7 @@ Values stay ordinary PHP strings and arrays, so `empty()`, comparisons and `coun
 |---|---|
 | `$raw('name')` | The original, unescaped value of the top-level variable `name`. Only for trusted markup, such as a rendered page or HTML your code produced. An unknown name throws. |
 | `$e($value)` | Escapes a value the template computes itself. Do not apply it to view data: that is already escaped, and escaping it again shows `&amp;lt;` on the page. |
-| `$csrf_field()` | The hidden `_csrf` input for forms that `CsrfMiddleware` checks. |
+| `$csrf_field()` | The hidden `_csrf` input for forms that `CsrfMiddleware` checks. It needs a `View` built with a `CsrfTokenManager` (the skeleton's `Dispatcher` passes one) and throws otherwise. |
 | `$nonce` | The request's CSP nonce, for `<script nonce="<?= $nonce ?>">`. |
 
 ## Layouts

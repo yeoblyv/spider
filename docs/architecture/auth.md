@@ -20,6 +20,7 @@ Four layers, each with one job: `Crypto`/`KeyRing` turn raw key material into ro
 
 - [Overview](#overview)
 - [Guards: three ways to establish identity](#guards-three-ways-to-establish-identity)
+- [Sessions and CSRF](#sessions-and-csrf)
 - [TokenService and refresh rotation](#tokenservice-and-refresh-rotation)
 - [Crypto and key rotation](#crypto-and-key-rotation)
 - [Gate and PolicyInterface](#gate-and-policyinterface)
@@ -56,6 +57,16 @@ if ($credential === null || !$verified) {
 }
 ```
 
+**Login throttling.** `attempt()` checks three budgets before it verifies a password:
+
+| Key | Default budget | Purpose |
+|---|---|---|
+| `acct:<account>\|ip:<address>` | the `Throttler`'s free attempts (3) | slows guessing at one account from one place without locking its owner out from anywhere else |
+| `acct:<account>` | `$accountFreeAttempts` (50) | caps guessing at one account spread over many addresses |
+| `ip:<address>` | `$ipFreeAttempts` (20) | caps one address spraying many accounts |
+
+`<account>` is the SHA-256 of the trimmed, lower-cased login id, so `Alice@Example.com` and ` alice@example.com` share one budget and no login id is stored in the throttle table; applications with case-sensitive identifiers normalize before calling `attempt()`. Past a budget, attempts wait an exponentially growing delay, and failures are forgotten an hour after the last one. The two account keys are counted before the password is checked (`Throttler::reserve()`), so parallel attempts cannot all slip in at once, and they are cleared by a successful login; the address key counts failures only and is never cleared by a login, so logging into one's own account does not reset the budget for spraying others. Unknown logins are verified against `PasswordHasherInterface::dummyHash()`, a hash that matches nothing but costs as much to check as a real one, so neither the message nor the response time reveals whether an account exists; building a guard hashes nothing.
+
 Construct it with the client address from `ClientIp::of($request)`, not `REMOTE_ADDR`: behind a load balancer every request has the balancer's `REMOTE_ADDR`, and the per-IP login throttle would then lock out everyone at once. `ClientIp` reads the address `ServerRequestFactory` resolved through `TRUSTED_PROXIES`.
 
 An unknown identifier still runs a full `password_verify()`-shaped check against a fixed dummy hash, and the exception message is identical either way — so neither response timing nor content tells an attacker whether an account exists (anti-enumeration, auth-toolkit-spec.md §4). `user()` separately enforces idle and absolute session timeouts, logging out and returning `null` once either elapses; both login and logout rotate the session ID (fixation prevention).
@@ -85,6 +96,16 @@ Security failures are answered by status, never by a 500 and never with their me
 | `ValidationException` | 422 | 422 problem+json with field errors |
 
 These are expected outcomes: they are logged at warning with the exception class only and never sent to the error reporter.
+
+## Sessions and CSRF
+
+`NativeSession` is the only code that touches PHP's native session (`session_*()` and `$_SESSION`); everything else, `SessionGuard` and the CSRF token included, goes through `SessionInterface`. That way a configured handler, such as `RedisSessionHandler`, and one cookie policy always apply:
+
+- the cookie is `HttpOnly`, `SameSite=Lax` and scoped to `/`, and `Secure` when the request is HTTPS. The skeleton takes the scheme from the request as resolved through `TRUSTED_PROXIES`, so HTTPS terminated by a load balancer still gets a secure cookie;
+- sessions start in strict mode with cookies only, so an id the server never issued (a planted one, for session fixation) is replaced instead of adopted. `RedisSessionHandler` implements `validateId()` for this, and `updateTimestamp()` to keep unchanged sessions alive;
+- a session started elsewhere makes `NativeSession::start()` throw, instead of silently running with another cookie policy.
+
+`CsrfTokenManager` keeps the per-session CSRF token in the session. `CsrfMiddleware` primes it on every request and checks it, from the `_csrf` form field or the `X-CSRF-Token` header, on POST, PUT, PATCH and DELETE; an empty or missing token never validates. Give `SessionGuard` the same manager and it rotates the token together with the session id on login and logout, so a token captured before a privilege change is useless after it.
 
 ## TokenService and refresh rotation
 

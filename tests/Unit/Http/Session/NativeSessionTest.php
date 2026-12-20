@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Session;
 
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Spider\Http\Session\NativeSession;
 use Spider\Http\Session\RedisSessionHandler;
@@ -95,5 +96,29 @@ final class NativeSessionTest extends TestCase
         // proves the data actually landed in Redis, not just PHP's default
         // file store alongside an ignored handler registration.
         self::assertStringContainsString('value', $handler->read($id));
+    }
+
+    #[RunInSeparateProcess]
+    public function test_the_cookie_policy_is_applied(): void
+    {
+        (new NativeSession(secure: true, name: 'spider_test'))->start();
+
+        $params = session_get_cookie_params();
+        self::assertTrue($params['httponly']);
+        self::assertTrue($params['secure']);
+        self::assertSame('Lax', $params['samesite']);
+        self::assertSame('/', $params['path']);
+        self::assertSame('spider_test', session_name());
+        self::assertSame('1', ini_get('session.use_strict_mode'));
+    }
+
+    #[RunInSeparateProcess]
+    public function test_a_session_started_elsewhere_is_refused(): void
+    {
+        session_start();
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('A PHP session was started outside NativeSession.');
+        (new NativeSession())->start();
     }
 }

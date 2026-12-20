@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Spider\Security\Auth\AuthenticationException;
 use Spider\Security\Auth\SessionGuard;
 use Spider\Security\Auth\Throttle\Throttler;
+use Spider\Security\Csrf\CsrfTokenManager;
 use Spider\Security\Password\Argon2PasswordHasher;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Http\Session\InMemorySession;
@@ -15,6 +16,7 @@ use Tests\Fixtures\Security\Audit\InMemoryAuditLogger;
 use Tests\Fixtures\Security\Auth\InMemoryCredentialStore;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 use Tests\Fixtures\Security\Auth\Throttle\InMemoryThrottleStore;
+use Tests\Fixtures\Security\Password\CountingPasswordHasher;
 
 final class SessionGuardTest extends TestCase
 {
@@ -122,7 +124,7 @@ final class SessionGuardTest extends TestCase
         $this->guard()->attempt('alice@example.com', 'correct-password');
     }
 
-    public function test_a_successful_login_clears_prior_throttle_state(): void
+    public function test_a_successful_login_clears_the_account_keys_but_not_the_address_key(): void
     {
         for ($i = 0; $i < 2; $i++) {
             try {
@@ -134,6 +136,8 @@ final class SessionGuardTest extends TestCase
         $identity = $this->guard()->attempt('alice@example.com', 'correct-password');
 
         self::assertSame('1', $identity->id());
+        self::assertSame(['ip:203.0.113.1'], $this->throttleStore->keys());
+        self::assertSame(2, $this->throttleStore->get('ip:203.0.113.1')?->attempts);
     }
 
     public function test_check_is_false_before_any_login(): void
@@ -255,5 +259,91 @@ final class SessionGuardTest extends TestCase
         self::assertSame('auth.login.failed', $last['action']);
         self::assertNull($last['actor']);
         self::assertSame('throttled', $last['context']['reason']);
+    }
+
+    public function test_the_csrf_token_rotates_on_login_and_logout(): void
+    {
+        $csrf = new CsrfTokenManager($this->session);
+        $clock = new FixedClock($this->now);
+        $guard = new SessionGuard(
+            $this->session,
+            $this->credentials,
+            $this->passwords,
+            new Throttler($this->throttleStore, $clock),
+            $clock,
+            '203.0.113.1',
+            csrf: $csrf,
+        );
+        $beforeLogin = $csrf->token();
+
+        $guard->attempt('alice@example.com', 'correct-password');
+        $afterLogin = $csrf->token();
+        $guard->logout();
+
+        self::assertNotSame($beforeLogin, $afterLogin);
+        self::assertNotSame($afterLogin, $csrf->token());
+    }
+
+    public function test_building_and_checking_a_guard_hashes_nothing(): void
+    {
+        $hasher = new CountingPasswordHasher();
+        $clock = new FixedClock($this->now);
+        $guard = new SessionGuard($this->session, $this->credentials, $hasher, new Throttler($this->throttleStore, $clock), $clock, '203.0.113.1');
+
+        $guard->check();
+        $guard->user();
+
+        self::assertSame(0, $hasher->hashes);
+    }
+
+    public function test_an_unknown_login_still_runs_a_full_verification(): void
+    {
+        $hasher = new CountingPasswordHasher();
+        $clock = new FixedClock($this->now);
+        $guard = new SessionGuard($this->session, $this->credentials, $hasher, new Throttler($this->throttleStore, $clock), $clock, '203.0.113.1');
+
+        try {
+            $guard->attempt('nobody@example.com', 'whatever');
+            self::fail('An unknown login must fail.');
+        } catch (AuthenticationException $e) {
+            self::assertSame('Invalid credentials.', $e->getMessage());
+        }
+
+        self::assertSame(1, $hasher->verifications);
+        self::assertSame(0, $hasher->hashes);
+    }
+
+    public function test_case_and_whitespace_variants_share_one_hashed_account_key(): void
+    {
+        foreach (['Alice@Example.com', ' alice@example.com '] as $variant) {
+            try {
+                $this->guard()->attempt($variant, 'wrong-password');
+            } catch (AuthenticationException) {
+            }
+        }
+
+        $account = 'acct:' . hash('sha256', 'alice@example.com');
+        self::assertSame(2, $this->throttleStore->get($account)?->attempts);
+        foreach ($this->throttleStore->keys() as $key) {
+            self::assertStringNotContainsStringIgnoringCase('alice', $key);
+        }
+    }
+
+    public function test_failures_from_one_address_do_not_lock_the_owner_out_elsewhere(): void
+    {
+        for ($i = 0; $i < 4; $i++) {
+            try {
+                $this->guard(clientIp: '198.51.100.7')->attempt('alice@example.com', 'wrong-password');
+            } catch (AuthenticationException) {
+            }
+        }
+
+        try {
+            $this->guard(clientIp: '198.51.100.7')->attempt('alice@example.com', 'correct-password');
+            self::fail('The attacking address should be throttled for this account.');
+        } catch (AuthenticationException $e) {
+            self::assertSame('Too many attempts. Try again later.', $e->getMessage());
+        }
+        self::assertSame('1', $this->guard(clientIp: '203.0.113.9')->attempt('alice@example.com', 'correct-password')->id());
     }
 }

@@ -15,10 +15,12 @@ use Spider\Clock\SystemClock;
 use Spider\Database\MySQL\Connection;
 use Spider\Http\RateLimit\DatabaseRateLimiter;
 use Spider\Security\Auth\Throttle\DatabaseThrottleStore;
+use Spider\Security\Auth\Throttle\Throttler;
 use Spider\Security\Crypto\Crypto;
 use Spider\Security\Crypto\KeyRing;
 use Spider\Security\Token\DatabaseTokenRepository;
 use Spider\Security\Token\TokenService;
+use Tests\Fixtures\Clock\FixedClock;
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 
@@ -55,6 +57,11 @@ for ($i = 0; $i < (int) $calls; $i++) {
             case 'throttle':
                 $result['values'][] = (new DatabaseThrottleStore($db))->increment($key, $clock->now())->attempts;
                 $result['ok']++;
+                break;
+            case 'reserve':
+                // A frozen clock, so every worker sees the same lockout window.
+                $frozen = new FixedClock(new DateTimeImmutable('2026-12-20T10:00:00+00:00'));
+                (new Throttler(new DatabaseThrottleStore($db), $frozen))->reserve($key) ? $result['ok']++ : $result['denied']++;
                 break;
             case 'rotate':
                 $service = new TokenService(new DatabaseTokenRepository($db, $clock), new Crypto(new KeyRing([1 => str_repeat('k', 32)], 1)), $clock);

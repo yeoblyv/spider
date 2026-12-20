@@ -6,6 +6,7 @@ use App\Controllers\HomeController;
 use App\Controllers\LoginController;
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Psr\SimpleCache\CacheInterface;
@@ -43,6 +44,8 @@ use Spider\Http\HttpMethod;
 use Spider\Http\Middleware\SecurityHeadersMiddleware;
 use Spider\Http\RateLimit\DatabaseRateLimiter;
 use Spider\Http\RateLimit\RateLimiterInterface;
+use Spider\Http\Session\NativeSession;
+use Spider\Http\Session\SessionInterface;
 use Spider\Http\StaticFileServer;
 use Spider\I18n\FileMessageLoader;
 use Spider\I18n\Locale;
@@ -82,6 +85,7 @@ use Spider\Security\Crypto\CryptoInterface;
 use Spider\Security\Crypto\KeyRing;
 use Spider\Security\Crypto\KeyRingFactory;
 use Spider\Security\Csp\Nonce;
+use Spider\Security\Csrf\CsrfTokenManager;
 use Spider\Security\Password\Argon2PasswordHasher;
 use Spider\Security\Password\PasswordHasherInterface;
 use Spider\Security\Token\DatabaseTokenRepository;
@@ -423,10 +427,22 @@ return (static function (): Container {
     // and the value templates render must be the identical nonce.
     $di->set(Nonce::class, fn () => new Nonce());
 
+    // The only owner of PHP's native session. Its Secure cookie flag follows
+    // the request scheme resolved through TRUSTED_PROXIES once the front
+    // controller has bound the request; the console has no request and
+    // falls back to the HTTPS server parameter.
+    $di->set(SessionInterface::class, fn ($c) => new NativeSession(
+        secure: $c->has(ServerRequestInterface::class)
+            ? $c->get(ServerRequestInterface::class)->getUri()->getScheme() === 'https'
+            : null,
+    ));
+    $di->set(CsrfTokenManager::class, fn ($c) => new CsrfTokenManager($c->get(SessionInterface::class)));
+
     $di->set(Dispatcher::class, fn ($c) => new Dispatcher(
         $c->get(PathProvider::class)->getBasePath('private') . '/App/Views',
         fn (string $class) => $c->get($class),
         $c->get(Nonce::class),
+        $c->get(CsrfTokenManager::class),
     ));
 
     $di->set(SecurityHeadersMiddleware::class, fn ($c) => new SecurityHeadersMiddleware(
