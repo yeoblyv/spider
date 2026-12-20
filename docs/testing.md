@@ -106,7 +106,7 @@ Each STRIDE category from the security spec is exercised by at least one abuse-c
 ### 3.5 Cryptography & secret handling
 
 - Tokens/nonces/salts come from a CSPRNG.
-- Secrets and PII never appear in logs (assert against captured log output — closes F-03).
+- Secrets and PII never appear in logs (assert against captured log output; see `tests/Security/LogSafetyTest.php`).
 - Configuration secrets are absent from serialized error output.
 
 ### 3.6 Security regression suite

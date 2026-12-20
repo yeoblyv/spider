@@ -44,7 +44,7 @@ final class TokenService implements TokenServiceInterface
         return new IssuedToken($id, $plaintext, $id, $kind, $scopes, $expiresAt);
     }
 
-    public function resolve(string $plaintext): ?TokenClaims
+    public function resolve(#[\SensitiveParameter] string $plaintext): ?TokenClaims
     {
         $record = $this->repository->findByHash($this->crypto->hmac($plaintext));
         if ($record === null || $record->revokedAt !== null || $record->expiresAt <= $this->clock->now()) {
@@ -64,7 +64,7 @@ final class TokenService implements TokenServiceInterface
         $this->repository->revokeByFamily($family);
     }
 
-    public function rotate(string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
+    public function rotate(#[\SensitiveParameter] string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
     {
         $record = $this->repository->findByHash($this->crypto->hmac($plaintextRefreshToken));
         if ($record === null) {

@@ -34,25 +34,34 @@ class Connection implements DatabaseInterface
         private readonly string $host,
         private readonly string $database,
         private readonly string $username,
+        #[\SensitiveParameter]
         private readonly string $password,
         private readonly int $port,
         private readonly LoggerInterface $log,
     ) {
     }
 
-    /** @param array<int|string, mixed> $params */
-    public function query(string $sql, array $params = []): \PDOStatement
+    /**
+     * Logs the statement text and the number of bound values, never the
+     * values themselves; a driver error is logged with the values it echoes
+     * replaced by '?'.
+     *
+     * @param array<int|string, mixed> $params
+     */
+    public function query(string $sql, #[\SensitiveParameter] array $params = []): \PDOStatement
     {
-        $this->log->debug("SQL Query: {$sql}", ['params' => $params]);
+        $this->log->debug('SQL Query: {sql}', ['sql' => $sql, 'param_count' => count($params)]);
 
         try {
             $stmt = $this->pdo()->prepare($sql);
             $stmt->execute($params);
             return $stmt;
         } catch (PDOException $e) {
-            $this->log->error('SQL Error: ' . $e->getMessage(), [
+            $this->log->error('SQL Error [{sqlstate}]: {message}', [
+                'sqlstate' => self::sqlState($e),
+                'message' => ErrorMessageRedactor::redact($e->getMessage()),
                 'query' => $sql,
-                'params' => $params,
+                'param_count' => count($params),
             ]);
 
             throw new \RuntimeException('SQL Execution Error.');
@@ -115,11 +124,19 @@ class Connection implements DatabaseInterface
 
             return $this->pdo;
         } catch (PDOException $e) {
-            $this->log->critical('DB Connection Failed: ' . $e->getMessage(), [
+            $this->log->critical('DB Connection Failed: {message}', [
+                'message' => ErrorMessageRedactor::redact($e->getMessage()),
                 'code' => $e->getCode(),
             ]);
 
             throw new \RuntimeException('Database Connection Failed.');
         }
+    }
+
+    private static function sqlState(PDOException $e): string
+    {
+        $state = $e->errorInfo[0] ?? null;
+
+        return is_string($state) && $state !== '' ? $state : (string)$e->getCode();
     }
 }

@@ -23,6 +23,7 @@ Four independent seams, each answering a different question: `Tracer` (is this o
 - [Metrics](#metrics)
 - [Health vs. readiness](#health-vs-readiness)
 - [Alerting vs. error reporting](#alerting-vs-error-reporting)
+- [Log files](#log-files)
 - [API](#api)
 - [See also](#see-also)
 - [References](#references)
@@ -92,6 +93,25 @@ $this->alerts->alert(
 ```
 
 `NullAlertNotifier` is the default (both `TokenService` and `Throttler` accept `?AlertNotifierInterface = null` and fall back to it) — alerting is opt-in, not a hard dependency every deployment must configure. `WebhookAlertNotifier` is the one real implementation shipped: it POSTs a Slack-compatible payload over PHP's own stream wrapper, no vendor SDK.
+
+## Log files
+
+`FileLogger` writes one file per channel and day, `<channel>-YYYY-MM-DD.log`. Each entry is one line:
+
+```text
+[2026-12-20 10:15:02] prod.spider.ERROR: Unhandled exception: Division by zero {"msg":"Division by zero"}
+  exception: DivisionByZeroError(0) at /srv/app/Private/App/Controllers/ReportController.php:41
+  #0 /srv/app/vendor/yeoblyv/spider/Spider/Routing/Dispatcher.php(88): App\Controllers\ReportController->show()
+  #1 {main}
+```
+
+- **Exceptions.** When the context holds `exception` (a `Throwable`, or the `type`/`code`/`file`/`line`/`trace` array that `ErrorMiddleware`, `ApiErrorMiddleware` and `LogErrorReporter` pass), its class, code, message, location and trace follow as continuation lines indented by two spaces, with up to five previous exceptions as `previous:` lines.
+- **One entry, one line.** Line breaks and other control characters in the message are written as `\n`, `\r` and `\xNN`, and every continuation line starts with two spaces, so logged input can never start a line that looks like an entry of its own.
+- **Redaction.** Context values whose key contains `password`, `passwd`, `secret`, `token`, `authorization`, `cookie`, `api_key`, `apikey`, `pepper`, `private_key` or `credential` (any case, at any depth) are written as `[redacted]`. Parameters that carry secrets (passwords, tokens, keys) are marked `#[\SensitiveParameter]`, so they show as `Object(SensitiveParameterValue)` in traces even when `zend.exception_ignore_args` is off.
+- **SQL.** The MySQL connection logs the statement text and the number of bound values, never the values. A driver error is logged with everything between its first and last single quote replaced by `'?'`, because messages such as `Duplicate entry '...'` echo the value.
+- **Permissions.** New files are created `0660` and a directory the logger creates `0770`, so the web server and the CLI user can share a group without the logs being world-readable. Both modes are constructor options.
+- **When writing fails.** If the file cannot be opened or written, the entry goes to PHP's `error_log()` (the FPM log, or STDERR on the CLI) and the first failure is announced there once; `log()` never throws for an I/O problem.
+- **Levels.** The minimum level is case-insensitive and accepts `warn`, `err`, `crit` and `emerg`; an unknown level is rejected when the logger is built.
 
 ## API
 

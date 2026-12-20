@@ -52,6 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- `Spider\Log\FileLogger` keeps the class, code, message, location and trace of
+  an exception passed in the log context (a `Throwable` or the array Spider's
+  error handlers pass), including previous exceptions. An entry that cannot
+  be written goes to PHP's error log instead of being dropped, and an
+  unknown minimum level is rejected; levels are case-insensitive and accept
+  `warn`, `err`, `crit` and `emerg`.
 - The sample application starts cleanly: `/` and `/login` are served by real
   controllers, 404 and 500 pages render from templates kept outside the web
   root, the layout loads only a local stylesheet (no remote fonts, no missing
@@ -97,6 +103,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Log files no longer leak or forge data. The MySQL connection logs the number
+  of bound values instead of the values, and replaces the values a driver
+  error echoes with `'?'`. `FileLogger` redacts context keys that look
+  secret, escapes line breaks so logged input cannot start an entry of its
+  own, and creates files `0660` and directories `0770`. Parameters that carry
+  passwords, tokens and keys are marked `#[\SensitiveParameter]`.
 - Fixed an algorithmic-complexity (DoS) bug in `Spider\Markdown\Inline\InlineParser`'s
   emphasis delimiter-stack processing, found during an independent adversarial
   security review ahead of the 1.0.0 release: the algorithm rescanned the

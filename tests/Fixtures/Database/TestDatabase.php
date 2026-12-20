@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Fixtures\Database;
 
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\MySQL\Connection;
@@ -24,7 +25,8 @@ final class TestDatabase
         return self::env('SPIDER_TEST_MYSQL_HOST', '') !== '';
     }
 
-    public static function create(): DatabaseInterface
+    /** @param LoggerInterface|null $logger Receives the MySQL driver's log entries; SQLite ignores it. */
+    public static function create(?LoggerInterface $logger = null): DatabaseInterface
     {
         if (!self::mysqlConfigured()) {
             return new SqliteDatabase();
@@ -38,7 +40,7 @@ final class TestDatabase
 
         self::dropAllTables($host, $port, $user, $password, $database);
 
-        return new Connection($host, $database, $user, $password, $port, new NullLogger());
+        return new Connection($host, $database, $user, $password, $port, $logger ?? new NullLogger());
     }
 
     /**
