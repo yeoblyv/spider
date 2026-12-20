@@ -6,7 +6,7 @@ namespace Tests\Security;
 
 use PHPUnit\Framework\TestCase;
 use Spider\Database\Query;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 /**
  * Regression suite for audit finding F-06: identifiers (table/column names)
@@ -18,8 +18,8 @@ final class QueryBuilderIdentifierInjectionTest extends TestCase
 {
     public function test_a_malicious_order_by_column_is_rejected_rather_than_interpolated(): void
     {
-        $db = new SqliteDatabase();
-        $db->query('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
+        $db = TestDatabase::create();
+        $db->query('CREATE TABLE users (id ' . TestDatabase::autoIncrementPrimaryKey($db) . ', name TEXT)');
         $db->query("INSERT INTO users (name) VALUES ('root')");
 
         $this->expectException(\InvalidArgumentException::class);
@@ -29,8 +29,8 @@ final class QueryBuilderIdentifierInjectionTest extends TestCase
 
     public function test_a_malicious_where_column_never_reaches_sql(): void
     {
-        $db = new SqliteDatabase();
-        $db->query('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
+        $db = TestDatabase::create();
+        $db->query('CREATE TABLE users (id ' . TestDatabase::autoIncrementPrimaryKey($db) . ', name TEXT)');
         $db->query("INSERT INTO users (name) VALUES ('root')");
 
         $this->expectException(\InvalidArgumentException::class);

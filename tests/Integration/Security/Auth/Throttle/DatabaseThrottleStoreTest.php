@@ -5,25 +5,31 @@ declare(strict_types=1);
 namespace Tests\Integration\Security\Auth\Throttle;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Security\Auth\Throttle\DatabaseThrottleStore;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class DatabaseThrottleStoreTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
     private DatabaseThrottleStore $store;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
+        $this->db = TestDatabase::create();
 
         $registry = new MigrationRegistry();
         $registry->addPath(__DIR__ . '/../../../../../Spider/Security/Auth/Throttle/Migrations');
         (new MigrationRunner($this->db, $registry))->up();
 
         $this->store = new DatabaseThrottleStore($this->db);
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     public function test_an_unknown_key_returns_null(): void

@@ -8,16 +8,21 @@ use PHPUnit\Framework\TestCase;
 use Spider\Database\DatabaseInterface;
 use Spider\Database\TransactionalTrait;
 use Tests\Fixtures\Database\ImplicitCommitDatabase;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class TransactionTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
-        $this->db->query('CREATE TABLE counters (id INTEGER PRIMARY KEY, value INTEGER)');
+        $this->db = TestDatabase::create();
+        $this->db->query('CREATE TABLE counters (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', value INTEGER)');
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     public function test_it_commits_when_the_callback_returns_normally(): void

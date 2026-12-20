@@ -13,6 +13,9 @@ use Spider\Database\Query;
  * Redis drivers"). See Migrations/ for the `queue_jobs`/`queue_dead_letters`
  * tables this expects.
  *
+ * Jobs are popped oldest first by availability time. Jobs that become
+ * available in the same second are popped in an unspecified order.
+ *
  * pop()'s concurrency safety is best-effort, not as strong as a driver-level
  * `SELECT ... FOR UPDATE SKIP LOCKED` (MySQL 8+ only — SQLite has no
  * row-level locking at all, and this framework runs tests against SQLite):

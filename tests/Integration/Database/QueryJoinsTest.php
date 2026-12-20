@@ -5,22 +5,28 @@ declare(strict_types=1);
 namespace Tests\Integration\Database;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Query;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class QueryJoinsTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
-        $this->db->query('CREATE TABLE authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)');
-        $this->db->query('CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER, title TEXT)');
+        $this->db = TestDatabase::create();
+        $this->db->query('CREATE TABLE authors (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', name TEXT)');
+        $this->db->query('CREATE TABLE posts (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', author_id INTEGER, title TEXT)');
 
         $alice = (new Query($this->db))->table('authors')->insert(['name' => 'Alice']);
         (new Query($this->db))->table('authors')->insert(['name' => 'Bob']); // no posts
         (new Query($this->db))->table('posts')->insert(['author_id' => (int)$alice, 'title' => 'First post']);
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     public function test_inner_join_returns_only_matching_rows(): void

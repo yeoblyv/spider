@@ -6,21 +6,27 @@ namespace Tests\Integration\Compliance\Consent;
 
 use PHPUnit\Framework\TestCase;
 use Spider\Compliance\Consent\DatabaseConsentLogger;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Tests\Fixtures\Clock\MutableClock;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class DatabaseConsentLoggerTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
+        $this->db = TestDatabase::create();
         $registry = new MigrationRegistry();
         $registry->addPath(__DIR__ . '/../../../../Spider/Compliance/Consent/Migrations');
         (new MigrationRunner($this->db, $registry))->up();
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     public function test_has_consent_is_false_before_any_record_exists(): void

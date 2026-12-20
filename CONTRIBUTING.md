@@ -47,16 +47,17 @@ composer cs-check
 
 ## Pull request checks
 
-All changes reach `main` through a pull request. The [Main CI ruleset](https://github.com/yeoblyv/spider/rules/29989374) requires the branch to be up to date with `main` and all 11 GitHub Actions checks to pass:
+All changes reach `main` through a pull request. The [Main CI ruleset](https://github.com/yeoblyv/spider/rules/29989374) requires the branch to be up to date with `main` and all 13 GitHub Actions checks to pass:
 
-- PHP 8.3, 8.4, and 8.5 on Ubuntu, macOS, and Windows. Each job runs Composer validation and audit, style checks, PHPStan, and PHPUnit with the security suite. The Ubuntu PHP 8.3 job also enforces 80% line coverage and checks clean consumer installation.
+- PHP 8.3, 8.4, and 8.5 on Ubuntu, macOS, and Windows. Each job runs Composer validation and audit, style checks, PHPStan, and PHPUnit with the security suite. The Ubuntu PHP 8.3 job also enforces 80% line coverage, checks clean consumer installation, and creates a project from the application skeleton.
+- MySQL 8.0 and MySQL 8.4 with PHP 8.3 on Ubuntu: the whole suite, including the security suite, against a MySQL service.
 - Secret scanning with gitleaks and static analysis with Semgrep.
 
 Write clear, imperative commit messages such as "Add token revocation".
 
 ## Release tags
 
-The project owner creates version tags. Choose a commit on `main` and verify that the CI run for that exact commit is green before creating a `v*` tag. The [Version tag CI ruleset](https://github.com/yeoblyv/spider/rules/29990335) requires the same 11 GitHub Actions checks and blocks force-pushed changes to matching tags. If the commit needs a CI run, open the repository's **CI** workflow, select **Run workflow** on `main`, and verify the resulting commit SHA before using the result.
+The project owner creates version tags. Choose a commit on `main` and verify that the CI run for that exact commit is green before creating a `v*` tag. The [Version tag CI ruleset](https://github.com/yeoblyv/spider/rules/29990335) requires the same 13 GitHub Actions checks and blocks force-pushed changes to matching tags. If the commit needs a CI run, open the repository's **CI** workflow, select **Run workflow** on `main`, and verify the resulting commit SHA before using the result.
 
 ## Documentation changes
 
