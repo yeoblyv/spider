@@ -129,6 +129,15 @@ DB_USER=root
 DB_PASS=
 ```
 
+## Apache with PHP-FPM
+
+For Apache with PHP-FPM, enable `mod_rewrite`, `mod_proxy` and
+`mod_proxy_fcgi` and configure the PHP-FPM handler. The shipped `Public/.htaccess`
+forwards the `Authorization` header and works with `AllowOverride FileInfo`.
+The virtual-host template additionally sets `CGIPassAuth On` (Apache 2.4.13+).
+Keep `CGIPassAuth` in the virtual host, because using it in `.htaccess` requires
+`AllowOverride AuthConfig`.
+
 ## See also
 
 - [Quickstart](./quickstart.md)

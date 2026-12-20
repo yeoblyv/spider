@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Forward the Authorization header through the Apache rewrite rules and
+  virtual-host template when using PHP-FPM or CGI.
 - A template, server handler file, frame header or footer, or error template
   that throws no longer leaves partial output in the response or an output
   buffer open.
