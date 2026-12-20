@@ -23,6 +23,45 @@ final class SkeletonApp
     }
 
     /**
+     * The environment for a process of the skeleton: the current one, kept
+     * whole so Windows keeps SystemRoot and Winsock works, then every
+     * variable the skeleton reads pinned to a valid value that needs no
+     * outside service, then $overrides.
+     *
+     * The skeleton's .env loader never replaces a variable that is already
+     * set, so the pins also keep a developer's .env out of the tests. An
+     * empty value switches an optional service off. A child process on
+     * Windows does not receive an empty variable, so there a .env could
+     * still fill one; CI has no .env.
+     *
+     * @param array<string, string> $overrides
+     * @return array<string, string>
+     */
+    public static function environment(array $overrides = []): array
+    {
+        return array_merge(getenv(), [
+            'APP_ENV' => 'prod',
+            'APP_DEBUG' => 'false',
+            // An obviously fake key, built at runtime so no key literal is committed.
+            'APP_KEY' => base64_encode(str_repeat('k', 32)),
+            'APP_PREVIOUS_KEYS' => '',
+            'LOG_LEVEL' => 'warning',
+            'TRUSTED_PROXIES' => '',
+            // An unused port, so any database access fails at once and loudly.
+            'DB_HOST' => '127.0.0.1',
+            'DB_PORT' => (string) BuiltInServer::freePort(),
+            'DB_NAME' => 'spider',
+            'DB_USER' => 'spider',
+            'DB_PASS' => '',
+            'API_CORS_ORIGINS' => '',
+            'MAIL_HOST' => '',
+            'S3_BUCKET' => '',
+            'OTEL_EXPORTER_OTLP_ENDPOINT' => '',
+            'ALERT_WEBHOOK_URL' => '',
+        ], $overrides);
+    }
+
+    /**
      * Create the autoload shim unless one exists. Returns whether this call
      * created it, so the caller removes only what it created.
      *

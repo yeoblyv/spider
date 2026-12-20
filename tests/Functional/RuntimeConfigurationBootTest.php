@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Tests\Functional\Support\SkeletonApp;
 
 /**
@@ -17,22 +16,8 @@ use Tests\Functional\Support\SkeletonApp;
  * Invalid values are explicit rather than unset: a child process on Windows
  * cannot receive an empty variable, so a developer's .env would fill it.
  */
-final class RuntimeConfigurationBootTest extends TestCase
+final class RuntimeConfigurationBootTest extends FunctionalTestCase
 {
-    private static bool $shimCreated = false;
-
-    public static function setUpBeforeClass(): void
-    {
-        self::$shimCreated = SkeletonApp::installAutoloadShim();
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        if (self::$shimCreated) {
-            SkeletonApp::removeAutoloadShim();
-        }
-    }
-
     /** @return iterable<string, array{array<string, string>, string, string}> */
     public static function invalidEnvironments(): iterable
     {
@@ -78,9 +63,9 @@ final class RuntimeConfigurationBootTest extends TestCase
     }
 
     /**
-     * Runs a PHP script of the skeleton with $env on top of the current
-     * environment. APP_DEBUG and LOG_LEVEL default to valid values, so a
-     * developer's own settings never decide the outcome.
+     * Runs a PHP script of the skeleton with $env on top of
+     * SkeletonApp::environment(), whose valid defaults keep a developer's
+     * own settings from deciding the outcome.
      *
      * @param list<string> $command
      * @param array<string, string> $env
@@ -88,21 +73,13 @@ final class RuntimeConfigurationBootTest extends TestCase
      */
     private static function runScript(array $command, array $env): array
     {
-        $env += [
-            'APP_DEBUG' => 'false',
-            'LOG_LEVEL' => 'warning',
-            'APP_KEY' => base64_encode(str_repeat('k', 32)),
-            'DB_HOST' => '127.0.0.1',
-            'DB_PORT' => '1',
-            'DB_PASS' => '',
-        ];
         $errorLog = (string) tempnam(sys_get_temp_dir(), 'spider-boot-');
         $process = proc_open(
             [PHP_BINARY, '-d', 'error_log=' . $errorLog, ...$command],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             SkeletonApp::root(),
-            array_merge(getenv(), $env),
+            SkeletonApp::environment($env),
         );
         self::assertIsResource($process);
         $stdout = (string) stream_get_contents($pipes[1]);

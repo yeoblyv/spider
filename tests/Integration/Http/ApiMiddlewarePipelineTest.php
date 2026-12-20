@@ -40,6 +40,9 @@ use Tests\Fixtures\Http\RateLimit\InMemoryRateLimiter;
  * would reach the client with neither header set. Also checks that HEAD and
  * plain OPTIONS requests, which monitors and load balancers send, get through
  * the whole stack to routing.
+ *
+ * The skeleton's real API middleware array is exercised end to end in
+ * tests/Functional/ApiPipelineTest.php.
  */
 final class ApiMiddlewarePipelineTest extends TestCase
 {
