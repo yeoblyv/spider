@@ -14,7 +14,7 @@ status: draft
 *Class* · `Spider\Http\Middleware\RoutingMiddleware`
 
 Matches the request against the route table and dispatches it.
-A matched route's own middleware (see {@see \Spider\Routing\Route::middleware()})
+A matched route's own middleware (see {@see \Spider\Routing\Route::withMiddleware()})
 runs around the dispatch through a nested {@see MiddlewareQueue}. This
 middleware is terminal for the routing concern: on a match it returns the
 dispatched response directly rather than delegating to $handler.
@@ -25,12 +25,12 @@ header listing the path's methods.
 
 ## Methods
 
-### `__construct(Spider\Routing\Router $router, Spider\Routing\Dispatcher $dispatcher): mixed` {#routingmiddleware-__construct}
+### `__construct(Spider\Routing\RouterInterface $router, Spider\Routing\DispatcherInterface $dispatcher): mixed` {#routingmiddleware-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$router` | `Spider\Routing\Router` |  |
-| `$dispatcher` | `Spider\Routing\Dispatcher` |  |
+| `$router` | `Spider\Routing\RouterInterface` |  |
+| `$dispatcher` | `Spider\Routing\DispatcherInterface` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0

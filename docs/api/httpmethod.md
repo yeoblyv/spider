@@ -11,35 +11,43 @@ status: draft
 
 # HttpMethod
 
-*Class* · `Spider\Http\HttpMethod`
+*Enum* · `Spider\Http\HttpMethod`
 
-HTTP methods as bit flags for route definitions; combine them with `|`.
-A route that allows GET also serves HEAD: the router falls back to it and
-the response keeps the GET status and headers without the body. A plain
-OPTIONS request on a routed path is answered with 204 and an Allow header.
-Register HEAD or OPTIONS only for a route that handles them itself.
+HTTP methods supported by the routing API.
 
 ## Methods
 
-### `fromName(string $method): int` {#httpmethod-fromname}
+### `fromRequestMethod(string $method): ?Spider\Http\HttpMethod` {#httpmethod-fromrequestmethod}
 
-The flag for an upper-case method name, or 0 for a method without one.
+Return a supported method from a request, or null for an unknown method.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
 
-**Returns** `int`
+**Returns** `?Spider\Http\HttpMethod`
 **Since** 1.0.0
 
-### `names(int $methods): array` {#httpmethod-names}
+### `cases(): array` {#httpmethod-cases}
 
-The names of the methods whose flags are set, in the order the flags are declared.
+**Returns** `array`
+**Since** 1.0.0
+
+### `from(string|int $value): static` {#httpmethod-from}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$methods` | `int` |  |
+| `$value` | `string|int` |  |
 
-**Returns** `list<string>`
+**Returns** `static`
+**Since** 1.0.0
+
+### `tryFrom(string|int $value): ?static` {#httpmethod-tryfrom}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$value` | `string|int` |  |
+
+**Returns** `?static`
 **Since** 1.0.0
 

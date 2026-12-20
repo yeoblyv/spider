@@ -60,7 +60,7 @@ Restore the snapshot, including the middleware order of the live routes.
 
 ### `clear(): void` {#routecache-clear}
 
-Delete the current and pre-versioned cache entries.
+Delete current and older cache formats.
 
 **Returns** `void`
 **Since** 1.0.0

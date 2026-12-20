@@ -21,31 +21,31 @@ only itself. Captured parameters are rawurldecode()d before being exposed.
 
 ## Methods
 
-### `__construct(int $methods, string $path, int $handlerType, string $target, int $status, ?callable $callback): mixed` {#route-__construct}
+### `__construct(array $methods, string $path, Spider\Routing\HandlerType $handlerType, string $target, int $status, ?callable $callback, array $middleware): mixed` {#route-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$methods` | `int` |  |
+| `$methods` | `array` |  |
 | `$path` | `string` |  |
-| `$handlerType` | `int` |  |
+| `$handlerType` | `Spider\Routing\HandlerType` |  |
 | `$target` | `string` |  |
 | `$status` | `int` |  |
 | `$callback` | `?callable` |  |
+| `$middleware` | `array` |  |
 
 **Returns** `mixed`
-**Throws** `\InvalidArgumentException` — When the path is not a valid pattern: an unterminated or empty placeholder, a repeated parameter name, or a constraint that is not a valid regular expression.
+**Throws** `\InvalidArgumentException` — When the methods or path are invalid.
 **Since** 1.0.0
 
-### `file(int $methods, string $path, string $file): Spider\Routing\Route` {#route-file}
+### `file(Spider\Http\HttpMethod|array $methods, string $path, string $file): Spider\Routing\Route` {#route-file}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$methods` | `int` |  |
+| `$methods` | `Spider\Http\HttpMethod|array` |  |
 | `$path` | `string` |  |
 | `$file` | `string` |  |
 
 **Returns** `Spider\Routing\Route`
-**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
 ### `redirect(string $path, string $to, int $status): Spider\Routing\Route` {#route-redirect}
@@ -57,37 +57,34 @@ only itself. Captured parameters are rawurldecode()d before being exposed.
 | `$status` | `int` |  |
 
 **Returns** `Spider\Routing\Route`
-**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
-### `callback(int $methods, string $path, callable $cb): Spider\Routing\Route` {#route-callback}
+### `callback(Spider\Http\HttpMethod|array $methods, string $path, callable $cb): Spider\Routing\Route` {#route-callback}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$methods` | `int` |  |
+| `$methods` | `Spider\Http\HttpMethod|array` |  |
 | `$path` | `string` |  |
 | `$cb` | `callable` |  |
 
 **Returns** `Spider\Routing\Route`
-**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
-### `controller(int $methods, string $path, string $class, string $method): Spider\Routing\Route` {#route-controller}
+### `controller(Spider\Http\HttpMethod|array $methods, string $path, string $class, string $method): Spider\Routing\Route` {#route-controller}
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$methods` | `int` |  |
+| `$methods` | `Spider\Http\HttpMethod|array` |  |
 | `$path` | `string` |  |
 | `$class` | `string` |  |
 | `$method` | `string` |  |
 
 **Returns** `Spider\Routing\Route`
-**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
-### `middleware(Psr\Http\Server\MiddlewareInterface $middleware): Spider\Routing\Route` {#route-middleware}
+### `withMiddleware(Psr\Http\Server\MiddlewareInterface $middleware): Spider\Routing\Route` {#route-withmiddleware}
 
-Attach middleware that runs only around this route, innermost around the final handler.
+Attach middleware around this route's handler without changing the route.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -98,12 +95,12 @@ Attach middleware that runs only around this route, innermost around the final h
 
 ### `getMiddleware(): array` {#route-getmiddleware}
 
-**Returns** `MiddlewareInterface[]`
+**Returns** `list<MiddlewareInterface>`
 **Since** 1.0.0
 
 ### `withPrefix(string $prefix): Spider\Routing\Route` {#route-withprefix}
 
-Rebase the route onto a group prefix; called by {@see RouteCollection::group()} only.
+Rebase the route onto a group prefix without changing the original.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -113,33 +110,33 @@ Rebase the route onto a group prefix; called by {@see RouteCollection::group()} 
 **Throws** `\InvalidArgumentException` — When the prefixed path is not a valid pattern.
 **Since** 1.0.0
 
-### `matches(string $method, string $uri): bool` {#route-matches}
+### `match(string $method, string $uri): ?array` {#route-match}
 
-Whether the route allows the upper-case method and its pattern matches the path; captures the path parameters on a match. HEAD matches only a route with the HEAD flag; {@see Router::match()} falls back to GET.
+Return decoded path parameters when the route matches, without storing request state. GET routes also handle HEAD requests.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
 | `$uri` | `string` |  |
 
-**Returns** `bool`
+**Returns** `array<string, string|null>|null`
 **Since** 1.0.0
 
 ### `getPath(): string` {#route-getpath}
 
-The fully resolved path pattern, including any group prefix already applied via {@see withPrefix()}.
+The fully resolved path pattern, including any group prefix.
 
 **Returns** `string`
 **Since** 1.0.0
 
-### `getParams(): array` {#route-getparams}
+### `getMethods(): array` {#route-getmethods}
 
-**Returns** `array<string, string|null>`
+**Returns** `non-empty-list<HttpMethod>`
 **Since** 1.0.0
 
-### `getHandlerType(): int` {#route-gethandlertype}
+### `getHandlerType(): Spider\Routing\HandlerType` {#route-gethandlertype}
 
-**Returns** `int`
+**Returns** `Spider\Routing\HandlerType`
 **Since** 1.0.0
 
 ### `getTarget(): string` {#route-gettarget}
@@ -168,17 +165,6 @@ The fully resolved path pattern, including any group prefix already applied via 
 
 ### `getHttpMethods(): array` {#route-gethttpmethods}
 
-**Returns** `string[]` — e.g. ['GET','POST']
-**Since** 1.0.0
-
-### `dispatch(Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface` {#route-dispatch}
-
-Self-dispatch for non-controller handler types. CONTROLLER routes are handled by {@see Dispatcher} and intentionally throw here.
-
-| Parameter | Type | Description |
-|---|---|---|
-| `$request` | `Psr\Http\Message\ServerRequestInterface` |  |
-
-**Returns** `Psr\Http\Message\ResponseInterface`
+**Returns** `list<string>` — Method names, with HEAD whenever GET is allowed.
 **Since** 1.0.0
 

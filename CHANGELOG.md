@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `HttpMethod` and `HandlerType` are string-backed enums instead
+  of integer flags. Route factories take a method case or a list of cases;
+  `Route` is immutable, `middleware()` becomes `withMiddleware()`, and
+  `Router::match()` returns a `RouteMatch` with the parameters for that
+  request. `Dispatcher` now handles all route types, including PHP files
+  with `$request` and `$params` available. `FrameMiddleware` takes a list of
+  methods. Route-cache v2 snapshots are ignored; run `route:clear` and
+  `route:cache` after upgrading.
 - **Breaking:** `Query::table()` starts a new statement: it returns a new
   `Query` on the same connection with only the table set and leaves the
   query it is called on unchanged, so conditions, joins and limits no longer

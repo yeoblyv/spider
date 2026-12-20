@@ -197,7 +197,8 @@ $plugins = new PluginManager([new BlogPlugin()]);
 $plugins->register($container);
 $plugins->boot($container);
 
-$route = (new Router($container->get(RouteCollection::class)))->match('GET', '/blog');
+$match = (new Router($container->get(RouteCollection::class)))->match('GET', '/blog');
+// $match?->getRoute() is the plugin route; $match?->getParams() holds this request's values.
 ```
 
 ## Not yet available

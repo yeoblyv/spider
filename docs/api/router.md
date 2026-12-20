@@ -26,16 +26,16 @@ Matches an incoming HTTP method and URI against the route collection.
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `match(string $method, string $path): ?Spider\Routing\Route` {#router-match}
+### `match(string $method, string $path): ?Spider\Routing\RouteMatch` {#router-match}
 
-The first route that allows the upper-case method and matches the path. A HEAD request without a HEAD route falls back to the GET route.
+The first matching route. An explicit HEAD route takes precedence over GET.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
 | `$path` | `string` |  |
 
-**Returns** `?Spider\Routing\Route`
+**Returns** `?Spider\Routing\RouteMatch`
 **Since** 1.0.0
 
 ### `getAllowedMethods(string $path): array` {#router-getallowedmethods}

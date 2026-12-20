@@ -17,12 +17,12 @@ Terminal PSR-15 handler that dispatches a single, already-matched route.
 
 ## Methods
 
-### `__construct(Spider\Routing\DispatcherInterface $dispatcher, Spider\Routing\Route $route): mixed` {#routehandler-__construct}
+### `__construct(Spider\Routing\DispatcherInterface $dispatcher, Spider\Routing\RouteMatch $match): mixed` {#routehandler-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$dispatcher` | `Spider\Routing\DispatcherInterface` |  |
-| `$route` | `Spider\Routing\Route` |  |
+| `$match` | `Spider\Routing\RouteMatch` |  |
 
 **Returns** `mixed`
 **Since** 1.0.0
