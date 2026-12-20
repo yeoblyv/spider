@@ -11,27 +11,27 @@ final class SafePath
 {
     /**
      * Join $baseDir with $requestPath and confirm the result stays inside
-     * $baseDir. Returns the absolute path, or null if it escapes the base,
-     * contains an illegal sequence or cannot be parsed as a path.
+     * $baseDir. Returns the absolute path, or null if it escapes the base or
+     * contains an illegal sequence.
+     *
+     * $requestPath is a path, not a URL: '?', '#' and leading slashes are
+     * ordinary characters, so '//x/a.css' means 'x/a.css' inside the base.
+     * A ':' is refused on every OS, because on Windows it addresses an NTFS
+     * alternate data stream ('index.php::$DATA') rather than a file.
+     *
+     * @since 1.0.0
      */
     public static function resolveInside(string $baseDir, string $requestPath): ?string
     {
-        // Checked on the raw input: parse_url() silently rewrites an embedded
-        // null byte to '_', so checking its output would never see it.
         if (strpos($requestPath, "\0") !== false) {
             return null;
         }
 
-        // parse_url() returns false for paths it cannot parse ('///x',
-        // '/time/12:30'); such a path never names a file inside the base.
-        $parsed = parse_url($requestPath, PHP_URL_PATH);
-        if ($parsed === false) {
+        $rel = ltrim(str_replace('\\', '/', $requestPath), '/');
+
+        if (str_contains($rel, ':')) {
             return null;
         }
-        $req = $parsed ?? '/';
-        $req = str_replace('\\', '/', $req);
-
-        $rel = ltrim($req, '/');
 
         // Reject any parent-directory traversal segment.
         if (preg_match('#(^|/)\\.\\.(?:/|$)#', $rel)) {

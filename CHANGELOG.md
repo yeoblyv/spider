@@ -58,6 +58,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   be written goes to PHP's error log instead of being dropped, and an
   unknown minimum level is rejected; levels are case-insensitive and accept
   `warn`, `err`, `crit` and `emerg`.
+- A queued job whose class no longer exists or whose payload is corrupt moves to
+  the dead-letter store (database queue) or a `queue:<name>:undecodable` list
+  (Redis queue) instead of crashing or vanishing, and `queue:work` keeps running
+  when reserving a job fails.
+- Storage paths are treated as file paths, not URLs: `LocalFilesystem` no longer
+  maps 'Invoice #12.pdf' and 'Invoice #13.pdf' to the same file, and names with
+  non-ASCII characters can be written.
 - The sample application starts cleanly: `/` and `/login` are served by real
   controllers, 404 and 500 pages render from templates kept outside the web
   root, the layout loads only a local stylesheet (no remote fonts, no missing
@@ -109,6 +116,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   secret, escapes line breaks so logged input cannot start an entry of its
   own, and creates files `0660` and directories `0770`. Parameters that carry
   passwords, tokens and keys are marked `#[\SensitiveParameter]`.
+- `Spider\Markdown\MarkdownParser` bounds the cost of parsing untrusted input.
+  Input longer than the new `maxInputBytes` constructor option (default
+  256 KiB) is rejected with the new `MarkdownLimitException` before any
+  parsing. Block quotes and list items nest at most `maxNestingDepth` levels
+  (default 100); a deeper marker stays in the text as paragraph content. The
+  remaining parsing paths whose cost grew faster than the input (nested
+  containers, brackets and links, link destinations and titles, reference
+  definitions, code spans and raw HTML) are now linear, and peak memory at
+  the default size stays under 128 MB. Invalid UTF-8 is replaced with U+FFFD
+  before parsing.
+- A 'scheme:' prefix in a storage path can no longer redirect a write to another
+  directory. `LocalFilesystem` rejects : * ? " < > | and control characters on
+  every OS, and `SafePath` refuses any path containing ':', which on Windows
+  addresses an NTFS alternate data stream.
+- The `min` and `max` validation rules compare numeric strings by value on
+  fields declared `integer` or `numeric`, so bounds hold for form and query
+  input (for example `integer|max:120` now rejects `'1000'`).
 - Fixed an algorithmic-complexity (DoS) bug in `Spider\Markdown\Inline\InlineParser`'s
   emphasis delimiter-stack processing, found during an independent adversarial
   security review ahead of the 1.0.0 release: the algorithm rescanned the
@@ -121,9 +145,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "safe to use on untrusted input" claim did not account for. Fixed by
   giving the delimiter stack its own doubly-linked structure (removal is now
   O(1) regardless of how much stack remains, mirroring the main node list's
-  existing design) plus the spec's per-class lower-bound tracking. Verified
-  linear on 1&nbsp;MB of adversarial input (2.6s vs. a projected 40s+ at a
-  fraction of that size beforehand); regression-guarded by
+  existing design) plus the spec's per-class lower-bound tracking. This made
+  emphasis processing linear; the parser as a whole is bounded by the input
+  size, nesting and memory limits in the entry above. Regression-guarded by
   `tests/Security/MarkdownDenialOfServiceTest.php`.
 - `Spider\Database\Identifier::quote()`'s validation regex was missing the
   `D` modifier, so a trailing newline (`"col\n"`) passed validation — not

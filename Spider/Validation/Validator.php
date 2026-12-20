@@ -24,6 +24,8 @@ final class Validator implements ValidatorInterface
         foreach ($schema as $field => $ruleString) {
             $rules = array_values(array_filter(array_map('trim', explode('|', $ruleString)), static fn (string $r): bool => $r !== ''));
             $isRequired = in_array('required', $rules, true);
+            $ruleNames = array_map(static fn (string $r): string => explode(':', $r, 2)[0], $rules);
+            $isNumeric = array_intersect($ruleNames, ['int', 'integer', 'numeric']) !== [];
 
             $value = array_key_exists($field, $input) ? $input[$field] : null;
             $isMissing = $value === null || (is_string($value) && trim($value) === '');
@@ -40,7 +42,7 @@ final class Validator implements ValidatorInterface
                     continue;
                 }
 
-                $rule = RuleFactory::make($ruleName);
+                $rule = RuleFactory::make($ruleName, $isNumeric);
                 if (!$rule->passes($value)) {
                     $errors[$field][] = $rule->message($field);
                 }
