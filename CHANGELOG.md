@@ -104,6 +104,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- `Spider\Markdown\MarkdownParser` bounds the cost of parsing untrusted input.
+  Input longer than the new `maxInputBytes` constructor option (default
+  256 KiB) is rejected with the new `MarkdownLimitException` before any
+  parsing. Block quotes and list items nest at most `maxNestingDepth` levels
+  (default 100); a deeper marker stays in the text as paragraph content. The
+  remaining parsing paths whose cost grew faster than the input (nested
+  containers, brackets and links, link destinations and titles, reference
+  definitions, code spans and raw HTML) are now linear, and peak memory at
+  the default size stays under 128 MB. Invalid UTF-8 is replaced with U+FFFD
+  before parsing.
 - A 'scheme:' prefix in a storage path can no longer redirect a write to another
   directory. `LocalFilesystem` rejects : * ? " < > | and control characters on
   every OS, and `SafePath` refuses any path containing ':', which on Windows
@@ -123,9 +133,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "safe to use on untrusted input" claim did not account for. Fixed by
   giving the delimiter stack its own doubly-linked structure (removal is now
   O(1) regardless of how much stack remains, mirroring the main node list's
-  existing design) plus the spec's per-class lower-bound tracking. Verified
-  linear on 1&nbsp;MB of adversarial input (2.6s vs. a projected 40s+ at a
-  fraction of that size beforehand); regression-guarded by
+  existing design) plus the spec's per-class lower-bound tracking. This made
+  emphasis processing linear; the parser as a whole is bounded by the input
+  size, nesting and memory limits in the entry above. Regression-guarded by
   `tests/Security/MarkdownDenialOfServiceTest.php`.
 - `Spider\Database\Identifier::quote()`'s validation regex was missing the
   `D` modifier, so a trailing newline (`"col\n"`) passed validation — not

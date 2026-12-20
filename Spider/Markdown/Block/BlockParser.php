@@ -15,9 +15,18 @@ namespace Spider\Markdown\Block;
  * unparsed here — each leaf block keeps its raw text in {@see Block::$lines}
  * for {@see \Spider\Markdown\Inline\InlineParser} to process once the block
  * structure (and therefore link reference definitions) is fully known.
+ *
+ * Block quotes and list items nest at most $maxNestingDepth levels deep. A
+ * marker beyond that depth does not open a container: it stays in the line
+ * as paragraph text. CommonMark sets no such limit, but its spec examples
+ * never come close to it, and without one a single line of "> > > ..." or
+ * "- - - ..." builds one tree level per two bytes of input.
  */
 final class BlockParser
 {
+    /** Default for {@see self::__construct()}'s $maxNestingDepth. */
+    public const DEFAULT_MAX_NESTING_DEPTH = 100;
+
     private const HTML_BLOCK_TAGS_6 = [
         'address', 'article', 'aside', 'base', 'basefont', 'blockquote', 'body',
         'caption', 'center', 'col', 'colgroup', 'dd', 'details', 'dialog', 'dir',
@@ -36,6 +45,17 @@ final class BlockParser
 
     /** @var list<Block> Path from the Document root to the deepest currently open block. */
     private array $path = [];
+
+    /**
+     * @param int $maxNestingDepth How many block quotes and list items may
+     *   enclose one another; deeper markers are kept as paragraph text.
+     */
+    public function __construct(private readonly int $maxNestingDepth = self::DEFAULT_MAX_NESTING_DEPTH)
+    {
+        if ($maxNestingDepth < 1) {
+            throw new \InvalidArgumentException('The maximum nesting depth must be at least 1.');
+        }
+    }
 
     public function parse(string $markdown): Block
     {
@@ -79,6 +99,7 @@ final class BlockParser
 
         // Phase 1: match as deep as possible into the currently open containers.
         $matchedDepth = 1;
+        $nesting = 0;
         for ($i = 1, $n = count($this->path); $i < $n; $i++) {
             $block = $this->path[$i];
             if ($block->type === BlockType::BlockQuote) {
@@ -86,11 +107,13 @@ final class BlockParser
                     break;
                 }
                 $matchedDepth++;
+                $nesting++;
             } elseif ($block->type === BlockType::ListBlock) {
                 $matchedDepth++;
             } elseif ($block->type === BlockType::ListItem) {
                 if ($cursor->blankAhead()) {
                     $matchedDepth++;
+                    $nesting++;
 
                     continue;
                 }
@@ -102,6 +125,7 @@ final class BlockParser
                     break;
                 }
                 $matchedDepth++;
+                $nesting++;
             } else {
                 break; // a leaf block, handled below rather than by this loop
             }
@@ -191,7 +215,7 @@ final class BlockParser
                 }
                 $openLeaf->open = false;
                 $this->path = array_slice($this->path, 0, $matchedDepth);
-            } elseif (!$this->lineInterruptsParagraph($cursor)) {
+            } elseif (!$this->lineInterruptsParagraph($cursor, null, $nesting < $this->maxNestingDepth)) {
                 $openLeaf->lines[] = ltrim($cursor->restOfLine());
 
                 return;
@@ -209,6 +233,10 @@ final class BlockParser
             if ($this->matchThematicBreak(clone $cursor)) {
                 break;
             }
+            if ($nesting >= $this->maxNestingDepth) {
+                // Too deep: the rest of the line, markers included, becomes paragraph text.
+                break;
+            }
             if ($this->tryBlockQuoteStart($cursor)) {
                 if (!$closed) {
                     $this->closeBlocksBelow($matchedDepth);
@@ -219,6 +247,7 @@ final class BlockParser
                 $this->path[] = $bq;
                 $container = $bq;
                 $matchedDepth = count($this->path);
+                $nesting++;
 
                 continue;
             }
@@ -257,6 +286,7 @@ final class BlockParser
                 $this->path[] = $item;
                 $container = $item;
                 $matchedDepth = count($this->path);
+                $nesting++;
 
                 continue;
             }
@@ -286,8 +316,13 @@ final class BlockParser
         $this->openLeafBlockAt($container, $cursor);
     }
 
-    /** Whether the line at the cursor is one of the block starts allowed to interrupt an open paragraph. */
-    private function lineInterruptsParagraph(LineCursor $cursor, ?Block $enclosingList = null): bool
+    /**
+     * Whether the line at the cursor is one of the block starts allowed to interrupt an open paragraph.
+     *
+     * @param bool $containersAllowed False at the nesting limit, where a block
+     *   quote or list marker cannot open a container and so continues the paragraph.
+     */
+    private function lineInterruptsParagraph(LineCursor $cursor, ?Block $enclosingList = null, bool $containersAllowed = true): bool
     {
         $probe = clone $cursor;
         if ($this->matchThematicBreak($probe)) {
@@ -305,6 +340,9 @@ final class BlockParser
         $html = $this->matchHtmlBlockStart($probe);
         if ($html !== null && $html['type'] !== 7) {
             return true;
+        }
+        if (!$containersAllowed) {
+            return false;
         }
         $probe = clone $cursor;
         if ($this->tryBlockQuoteStart($probe)) {
@@ -844,92 +882,124 @@ final class BlockParser
         $list->listTight = $tight;
     }
 
+    /**
+     * Whether $node, or its last descendant through lists and list items,
+     * ended on a blank line. Closed blocks never change again, so their
+     * answer is cached: each list then costs time in its own items only,
+     * instead of a walk to the deepest descendant for every enclosing list.
+     */
     private function endsWithBlankLine(Block $node): bool
     {
-        while (true) {
-            if ($node->lastLineBlank) {
-                return true;
-            }
-            if ($node->type !== BlockType::ListBlock && $node->type !== BlockType::ListItem) {
-                return false;
-            }
-            $last = $node->lastChild();
-            if ($last === null) {
-                return false;
-            }
-            $node = $last;
+        if ($node->endsWithBlankLine !== null) {
+            return $node->endsWithBlankLine;
         }
+
+        if ($node->lastLineBlank) {
+            $result = true;
+        } elseif ($node->type !== BlockType::ListBlock && $node->type !== BlockType::ListItem) {
+            $result = false;
+        } else {
+            $last = $node->lastChild();
+            $result = $last !== null && $this->endsWithBlankLine($last);
+        }
+
+        if (!$node->open) {
+            $node->endsWithBlankLine = $result;
+        }
+
+        return $result;
     }
 
     private function stripLeadingReferenceDefinitions(Block $paragraph): void
     {
-        while ($paragraph->lines !== []) {
-            $text = implode("\n", $paragraph->lines);
-            $result = $this->tryParseReferenceDefinition($text);
+        if ($paragraph->lines === []) {
+            return;
+        }
+
+        // One joined copy, read by offset: re-joining the remaining lines for
+        // every definition would make a run of definitions quadratic.
+        $text = implode("\n", $paragraph->lines);
+        $length = strlen($text);
+        $offset = 0;
+        $consumedLines = 0;
+        while ($offset < $length) {
+            $result = $this->tryParseReferenceDefinition($text, $offset);
             if ($result === null) {
                 break;
             }
-            [$label, $dest, $title, $consumedLines] = $result;
+            [$label, $dest, $title, $end] = $result;
             $normalized = $this->normalizeLabel($label);
             if ($normalized !== '' && !isset($this->references[$normalized])) {
                 $this->references[$normalized] = ['dest' => $dest, 'title' => $title];
             }
+            $consumedLines += max(1, substr_count($text, "\n", $offset, $end - $offset) + ($text[$end - 1] === "\n" ? 0 : 1));
+            $offset = $end;
+        }
+
+        if ($consumedLines > 0) {
             $paragraph->lines = array_slice($paragraph->lines, $consumedLines);
         }
     }
 
-    /** @return array{0: string, 1: string, 2: ?string, 3: int}|null [label, dest, title, linesConsumed] */
-    private function tryParseReferenceDefinition(string $text): ?array
+    /**
+     * Parses one link reference definition starting at byte $offset of $text.
+     *
+     * The patterns are anchored with \G at the offset, and (*NO_START_OPT)
+     * keeps PCRE from searching the rest of the text for a required
+     * character before each anchored attempt.
+     *
+     * @return array{0: string, 1: string, 2: ?string, 3: int}|null [label, dest, title, offset just past the definition and its line ending]
+     */
+    private function tryParseReferenceDefinition(string $text, int $offset): ?array
     {
-        if (preg_match('/^[ \t]{0,3}\[((?:[^\[\]\\\\]|\\\\.){1,999})\]:[ \t]*\n?[ \t]*/su', $text, $m) !== 1) {
+        if (preg_match('/(*NO_START_OPT)\G[ \t]{0,3}\[((?:[^\[\]\\\\]|\\\\.){1,999})\]:[ \t]*\n?[ \t]*/su', $text, $m, 0, $offset) !== 1) {
             return null;
         }
         $label = $m[1];
-        $rest = substr($text, strlen($m[0]));
+        $pos = $offset + strlen($m[0]);
 
-        if (preg_match('/^(?:<([^<>\n]*)>|(\S+))/su', $rest, $dm) !== 1) {
+        if (preg_match('/(*NO_START_OPT)\G(?:<([^<>\n]*)>|(\S+))/su', $text, $dm, 0, $pos) !== 1) {
             return null;
         }
         $dest = str_starts_with($dm[0], '<') ? $dm[1] : $dm[0];
-        $rest = substr($rest, strlen($dm[0]));
+        $pos += strlen($dm[0]);
 
         $title = null;
-        $afterDest = $rest;
+        $afterDest = $pos;
         $titleMatched = false;
-        if (preg_match('/^(?:[ \t]*\n[ \t]*|[ \t]+)(["\'(])((?:[^\\\\]|\\\\.)*?)(["\')])[ \t]*(?=\n|$)/su', $afterDest, $tm) === 1) {
+        if (preg_match('/(*NO_START_OPT)\G(?:[ \t]*\n[ \t]*|[ \t]+)(["\'(])((?:[^\\\\]|\\\\.)*?)(["\')])[ \t]*(?=\n|$)/su', $text, $tm, 0, $afterDest) === 1) {
             $open = $tm[1];
             $close = $tm[3];
             $valid = ($open === '"' && $close === '"') || ($open === "'" && $close === "'") || ($open === '(' && $close === ')');
             if ($valid) {
                 $title = $tm[2];
-                $rest = substr($afterDest, strlen($tm[0]));
+                $pos = $afterDest + strlen($tm[0]);
                 $titleMatched = true;
             }
         }
 
-        $lineEndsCleanly = static fn (string $s): bool => $s === '' || $s[0] === "\n" || ltrim($s, " \t") === '' || ltrim($s, " \t")[0] === "\n";
-
-        if (!$lineEndsCleanly($rest)) {
-            if ($titleMatched) {
-                $title = null;
-                $rest = $afterDest;
-                if (!$lineEndsCleanly(ltrim($rest, " \t"))) {
-                    return null;
-                }
-            } else {
+        if (!self::lineEndsAt($text, $pos)) {
+            if (!$titleMatched || !self::lineEndsAt($text, $afterDest)) {
                 return null;
             }
+            $title = null;
+            $pos = $afterDest;
         }
 
-        $rest = ltrim($rest, " \t");
-        if ($rest !== '' && $rest[0] === "\n") {
-            $rest = substr($rest, 1);
+        $pos += strspn($text, " \t", $pos);
+        if ($pos < strlen($text) && $text[$pos] === "\n") {
+            $pos++;
         }
 
-        $consumedText = substr($text, 0, strlen($text) - strlen($rest));
-        $consumedLines = max(1, substr_count($consumedText, "\n") + (str_ends_with($consumedText, "\n") ? 0 : 1));
+        return [$label, $this->unescapeAndDecodeEntities($dest), $title !== null ? $this->unescapeAndDecodeEntities($title) : null, $pos];
+    }
 
-        return [$label, $this->unescapeAndDecodeEntities($dest), $title !== null ? $this->unescapeAndDecodeEntities($title) : null, $consumedLines];
+    /** Whether only spaces and tabs remain on the line that contains byte $pos. */
+    private static function lineEndsAt(string $text, int $pos): bool
+    {
+        $pos += strspn($text, " \t", $pos);
+
+        return $pos >= strlen($text) || $text[$pos] === "\n";
     }
 
     private function unescapeAndDecodeEntities(string $s): string
