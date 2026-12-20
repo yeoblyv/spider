@@ -6,6 +6,7 @@
          failOnWarning="true"
          failOnRisky="true"
          failOnDeprecation="true"
+         executionOrder="random"
          cacheDirectory=".phpunit.cache">
     <php>
         <!-- The Markdown denial-of-service tests parse 256 KiB inputs in the

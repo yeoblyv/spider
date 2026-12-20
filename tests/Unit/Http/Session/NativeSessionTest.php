@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Session;
 
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Spider\Http\Session\NativeSession;
 use Spider\Http\Session\RedisSessionHandler;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Redis\InMemoryRedisClient;
 
+/**
+ * Native sessions are process-wide state: the save handler, the session id
+ * and $_SESSION outlive a test. Each test runs in its own process so the
+ * outcome does not depend on which test ran before it.
+ */
+#[RunTestsInSeparateProcesses]
 final class NativeSessionTest extends TestCase
 {
     protected function tearDown(): void
@@ -98,7 +104,6 @@ final class NativeSessionTest extends TestCase
         self::assertStringContainsString('value', $handler->read($id));
     }
 
-    #[RunInSeparateProcess]
     public function test_the_cookie_policy_is_applied(): void
     {
         (new NativeSession(secure: true, name: 'spider_test'))->start();
@@ -112,7 +117,6 @@ final class NativeSessionTest extends TestCase
         self::assertSame('1', ini_get('session.use_strict_mode'));
     }
 
-    #[RunInSeparateProcess]
     public function test_a_session_started_elsewhere_is_refused(): void
     {
         session_start();
