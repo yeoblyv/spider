@@ -68,16 +68,16 @@ final class TokenService implements TokenServiceInterface
     {
         $record = $this->repository->findByHash($this->crypto->hmac($plaintextRefreshToken));
         if ($record === null) {
-            throw new \RuntimeException('Invalid refresh token.');
+            throw new InvalidTokenException('Invalid refresh token.');
         }
         if ($record->kind !== TokenKind::Refresh) {
-            throw new \RuntimeException('Only refresh tokens can be rotated.');
+            throw new InvalidTokenException('Only refresh tokens can be rotated.');
         }
         if ($record->revokedAt !== null) {
             $this->failOnReuse($record);
         }
         if ($record->expiresAt <= $this->clock->now()) {
-            throw new \RuntimeException('Refresh token has expired.');
+            throw new ExpiredTokenException('Refresh token has expired.');
         }
 
         // Consuming the presented token is the atomic step: of two parallel

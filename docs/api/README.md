@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**262 symbols documented.**
+**267 symbols documented.**
 
 ## Spider\Cache
 
@@ -216,6 +216,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Http\Middleware\Api\CorsMiddleware](./corsmiddleware.md)
 - [Spider\Http\Middleware\Api\JsonBodyMiddleware](./jsonbodymiddleware.md)
 - [Spider\Http\Middleware\Api\RateLimitMiddleware](./ratelimitmiddleware.md)
+- [Spider\Http\Middleware\Api\RequireScopeMiddleware](./requirescopemiddleware.md)
 
 ## Spider\Http\RateLimit
 
@@ -366,6 +367,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Security\Auth\Identity](./identity.md)
 - [Spider\Security\Auth\RoleAwareIdentity](./roleawareidentity.md)
 - [Spider\Security\Auth\SessionGuard](./sessionguard.md)
+- [Spider\Security\Auth\TokenGuardInterface](./tokenguardinterface.md)
 
 ## Spider\Security\Auth\Mfa
 
@@ -418,8 +420,11 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Security\Token
 
 - [Spider\Security\Token\DatabaseTokenRepository](./databasetokenrepository.md)
+- [Spider\Security\Token\ExpiredTokenException](./expiredtokenexception.md)
+- [Spider\Security\Token\InvalidTokenException](./invalidtokenexception.md)
 - [Spider\Security\Token\IssuedToken](./issuedtoken.md)
 - [Spider\Security\Token\TokenClaims](./tokenclaims.md)
+- [Spider\Security\Token\TokenException](./tokenexception.md)
 - [Spider\Security\Token\TokenKind](./tokenkind.md)
 - [Spider\Security\Token\TokenRecord](./tokenrecord.md)
 - [Spider\Security\Token\TokenRepositoryInterface](./tokenrepositoryinterface.md)

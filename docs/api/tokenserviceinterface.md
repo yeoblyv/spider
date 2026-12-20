@@ -78,6 +78,7 @@ Consumes a refresh token and issues its replacement in the same family. A refres
 
 **Returns** `Spider\Security\Token\IssuedToken`
 **Throws** `TokenReuseException` — When $plaintextRefreshToken was already rotated once.
-**Throws** `\RuntimeException` — When it is invalid, expired, or not a refresh token.
+**Throws** `InvalidTokenException` — When it is unknown or not a refresh token.
+**Throws** `ExpiredTokenException` — When it has expired.
 **Since** 1.0.0
 

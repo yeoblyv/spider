@@ -19,6 +19,8 @@ request as an attribute for downstream handlers and Policy checks.
 Returns 401 with WWW-Authenticate on failure; the message is identical
 whether a token was missing, malformed, expired, or revoked
 (docs/security-and-api-spec.md §I.3's "MUST NOT reveal whether a token exists").
+With a {@see TokenGuardInterface}, the token's claims are attached too, as
+{@see self::CLAIMS_ATTRIBUTE}, for {@see RequireScopeMiddleware}.
 
 ## Methods
 
