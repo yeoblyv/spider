@@ -44,7 +44,7 @@ final class TokenService implements TokenServiceInterface
         return new IssuedToken($id, $plaintext, $id, $kind, $scopes, $expiresAt);
     }
 
-    public function resolve(string $plaintext): ?TokenClaims
+    public function resolve(#[\SensitiveParameter] string $plaintext): ?TokenClaims
     {
         $record = $this->repository->findByHash($this->crypto->hmac($plaintext));
         if ($record === null || $record->revokedAt !== null || $record->expiresAt <= $this->clock->now()) {
@@ -64,20 +64,20 @@ final class TokenService implements TokenServiceInterface
         $this->repository->revokeByFamily($family);
     }
 
-    public function rotate(string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
+    public function rotate(#[\SensitiveParameter] string $plaintextRefreshToken, int $ttl = 3600): IssuedToken
     {
         $record = $this->repository->findByHash($this->crypto->hmac($plaintextRefreshToken));
         if ($record === null) {
-            throw new \RuntimeException('Invalid refresh token.');
+            throw new InvalidTokenException('Invalid refresh token.');
         }
         if ($record->kind !== TokenKind::Refresh) {
-            throw new \RuntimeException('Only refresh tokens can be rotated.');
+            throw new InvalidTokenException('Only refresh tokens can be rotated.');
         }
         if ($record->revokedAt !== null) {
             $this->failOnReuse($record);
         }
         if ($record->expiresAt <= $this->clock->now()) {
-            throw new \RuntimeException('Refresh token has expired.');
+            throw new ExpiredTokenException('Refresh token has expired.');
         }
 
         // Consuming the presented token is the atomic step: of two parallel

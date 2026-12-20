@@ -56,16 +56,30 @@ final class SafePathTraversalTest extends TestCase
     }
 
     /** @return iterable<string, array{string}> */
-    public static function unparseablePaths(): iterable
+    public static function colonPaths(): iterable
     {
         yield 'colon in segment' => ['/time/12:30'];
-        yield 'triple slash' => ['///x'];
         yield 'port-like suffix' => ['/a:65536'];
+        yield 'scheme-like prefix' => ['http:///x'];
+        yield 'host-like authority' => ['//:80'];
+        yield 'alternate data stream' => ['/public.txt::$DATA'];
+        yield 'scheme then traversal' => ['a:../x'];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('unparseablePaths')]
-    public function test_unparseable_paths_are_rejected_without_error(string $path): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('colonPaths')]
+    public function test_paths_with_a_colon_are_rejected_without_error(string $path): void
     {
         self::assertNull(SafePath::resolveInside($this->base, $path));
+    }
+
+    public function test_leading_slashes_do_not_turn_a_segment_into_a_host(): void
+    {
+        $resolved = SafePath::resolveInside($this->base, '//evil/../public.txt');
+
+        self::assertNull($resolved, 'A traversal segment after a leading double slash must still be rejected.');
+        self::assertSame(
+            realpath($this->base) . DIRECTORY_SEPARATOR . 'x',
+            SafePath::resolveInside($this->base, '///x'),
+        );
     }
 }

@@ -10,6 +10,7 @@ use Spider\Http\Message\Uri;
 use Spider\Security\Auth\BearerGuard;
 use Spider\Security\Crypto\Crypto;
 use Spider\Security\Crypto\KeyRing;
+use Spider\Security\Token\TokenKind;
 use Spider\Security\Token\TokenService;
 use Tests\Fixtures\Clock\FixedClock;
 use Tests\Fixtures\Security\Auth\InMemoryCredentialStore;
@@ -92,5 +93,51 @@ final class BearerGuardTest extends TestCase
         $guard->logout();
 
         self::assertFalse($guard->check());
+    }
+
+    public function test_a_refresh_token_does_not_authenticate_by_default(): void
+    {
+        $issued = $this->tokens->issue(new TestIdentity('1'), kind: TokenKind::Refresh);
+        $guard = new BearerGuard($this->requestWithAuthorization("Bearer {$issued->plaintext}"), $this->tokens, $this->credentials);
+
+        self::assertNull($guard->user());
+        self::assertNull($guard->claims());
+    }
+
+    public function test_the_accepted_token_kinds_are_configurable(): void
+    {
+        $issued = $this->tokens->issue(new TestIdentity('1'), kind: TokenKind::Refresh);
+        $guard = new BearerGuard($this->requestWithAuthorization("Bearer {$issued->plaintext}"), $this->tokens, $this->credentials, [TokenKind::Refresh]);
+
+        self::assertSame('1', $guard->user()?->id());
+    }
+
+    public function test_the_claims_of_the_presented_token_are_kept(): void
+    {
+        $issued = $this->tokens->issue(new TestIdentity('1'), ['read', 'write']);
+        $guard = new BearerGuard($this->requestWithAuthorization("Bearer {$issued->plaintext}"), $this->tokens, $this->credentials);
+
+        $claims = $guard->claims();
+        self::assertNotNull($claims);
+        self::assertSame($issued->id, $claims->id);
+        self::assertSame(['read', 'write'], $claims->scopes);
+    }
+
+    public function test_logout_revokes_the_presented_token(): void
+    {
+        $issued = $this->tokens->issue(new TestIdentity('1'));
+        $guard = new BearerGuard($this->requestWithAuthorization("Bearer {$issued->plaintext}"), $this->tokens, $this->credentials);
+
+        $guard->logout();
+
+        self::assertNull($guard->user());
+        self::assertNull($this->tokens->resolve($issued->plaintext));
+    }
+
+    public function test_an_empty_list_of_accepted_kinds_is_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new BearerGuard($this->requestWithAuthorization(null), $this->tokens, $this->credentials, []);
     }
 }

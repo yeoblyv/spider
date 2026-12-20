@@ -107,4 +107,58 @@ final class LocalFilesystemTest extends TestCase
 
         $fs->write('../../etc/passwd', 'pwned');
     }
+
+    public function test_a_hash_in_a_name_is_part_of_the_file_name(): void
+    {
+        $fs = new LocalFilesystem($this->rootDir);
+        $fs->write('Invoice #12.pdf', 'a');
+        $fs->write('Invoice #13.pdf', 'b');
+
+        self::assertSame('a', $fs->read('Invoice #12.pdf'));
+        self::assertSame('b', $fs->read('Invoice #13.pdf'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unsupportedNames(): iterable
+    {
+        yield 'question mark' => ['report?v=2.pdf'];
+        yield 'scheme prefix' => ['attacker:victim/avatar.png'];
+        yield 'asterisk' => ['a*.txt'];
+        yield 'double quote' => ['a".txt'];
+        yield 'angle brackets' => ['<a>.txt'];
+        yield 'pipe' => ['a|b.txt'];
+        yield 'control character' => ["a\tb.txt"];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsupportedNames')]
+    public function test_unsupported_characters_are_rejected(string $name): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported character in storage path.');
+
+        (new LocalFilesystem($this->rootDir))->write($name, 'x');
+    }
+
+    public function test_a_scheme_prefix_cannot_redirect_a_write(): void
+    {
+        $fs = new LocalFilesystem($this->rootDir);
+        $fs->write('victim/avatar.png', 'original');
+
+        try {
+            $fs->write('attacker:victim/avatar.png', 'replaced');
+        } catch (\InvalidArgumentException) {
+        }
+
+        self::assertSame('original', $fs->read('victim/avatar.png'));
+    }
+
+    public function test_plus_spaces_and_unicode_are_allowed(): void
+    {
+        $fs = new LocalFilesystem($this->rootDir);
+        $fs->write('photos/summer + winter 2026.jpg', 'p');
+        $fs->write('docs/отчёт.txt', 'u');
+
+        self::assertSame('p', $fs->read('photos/summer + winter 2026.jpg'));
+        self::assertSame('u', $fs->read('docs/отчёт.txt'));
+    }
 }

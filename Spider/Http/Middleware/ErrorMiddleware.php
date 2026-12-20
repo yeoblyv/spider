@@ -14,12 +14,18 @@ use Spider\Http\Message\Response;
 use Spider\Http\Message\Stream;
 use Spider\Observability\ErrorReporting\ErrorReporterInterface;
 use Spider\Observability\ErrorReporting\NullErrorReporter;
+use Spider\Security\Auth\AuthenticationException;
+use Spider\Security\Authorization\AuthorizationException;
+use Spider\Security\Token\TokenException;
+use Spider\Validation\ValidationException;
 use Throwable;
 
 /**
  * Catches exceptions from downstream middleware and renders an error response.
  *
- * Application-thrown {@see HttpException}s map to their status code; any other
+ * Application-thrown {@see HttpException}s map to their status code.
+ * Authentication and token failures become 401, authorization failures 403
+ * and validation failures 422; their messages are never shown. Any other
  * Throwable becomes a 500. A per-status template is used when available,
  * otherwise a plain-text body is returned. Only a truly unexpected
  * Throwable is forwarded to $reporter — an HttpException is an expected,
@@ -46,6 +52,12 @@ final class ErrorMiddleware implements MiddlewareInterface
     {
         try {
             return $handler->handle($request);
+        } catch (AuthenticationException | TokenException $e) {
+            return $this->rejected($e, 401, '401 Unauthorized');
+        } catch (AuthorizationException $e) {
+            return $this->rejected($e, 403, '403 Forbidden');
+        } catch (ValidationException $e) {
+            return $this->rejected($e, 422, '422 Unprocessable Entity');
         } catch (HttpException $e) {
             if ($this->log) {
                 $level = $e->getStatusCode() >= 500 ? 'error' : 'warning';
@@ -90,6 +102,21 @@ final class ErrorMiddleware implements MiddlewareInterface
         }
     }
 
+    /**
+     * An expected rejection (authentication, authorization, validation):
+     * logged at warning without its message, never reported, answered with
+     * the status template or a fixed plain-text body.
+     */
+    private function rejected(Throwable $e, int $status, string $body): ResponseInterface
+    {
+        $this->log?->warning('Request rejected: {type}', ['type' => $e::class]);
+        $response = new Response($status);
+
+        return $this->render($response, $status, ['e' => $e]) ?? $response
+            ->withHeader('Content-Type', 'text/plain; charset=utf-8')
+            ->withBody(Stream::fromString($body));
+    }
+
     /** @param array<string, mixed> $data */
     private function render(ResponseInterface $response, int $status, array $data): ?ResponseInterface
     {
@@ -98,10 +125,20 @@ final class ErrorMiddleware implements MiddlewareInterface
             return null;
         }
 
+        $level = ob_get_level();
         ob_start();
-        extract($data, EXTR_SKIP);
-        include $tpl;
-        $html = (string)ob_get_clean();
+        try {
+            extract($data, EXTR_SKIP);
+            include $tpl;
+            $html = (string)ob_get_clean();
+        } catch (\Throwable $e) {
+            // Discard the partial page and any buffer the template left open.
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+
+            throw $e;
+        }
 
         return $response
             ->withHeader('Content-Type', 'text/html; charset=utf-8')

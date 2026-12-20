@@ -33,6 +33,9 @@ final class Block
     /** Was there a blank line between this block and the previous sibling? A list is loose if any item has one (CommonMark §5.3). */
     public bool $precededByBlankLine = false;
 
+    /** Cached answer to "does this closed block end with a blank line?"; null until computed. */
+    public ?bool $endsWithBlankLine = null;
+
     // --- Heading ---
     public int $headingLevel = 0;
     public bool $headingIsSetext = false;

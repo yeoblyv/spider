@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**262 symbols documented.**
+**272 symbols documented.**
 
 ## Spider\Cache
 
@@ -131,6 +131,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Database\MySQL
 
 - [Spider\Database\MySQL\Connection](./connection.md)
+- [Spider\Database\MySQL\ErrorMessageRedactor](./errormessageredactor.md)
 
 ## Spider\Database\Seeding
 
@@ -216,6 +217,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Http\Middleware\Api\CorsMiddleware](./corsmiddleware.md)
 - [Spider\Http\Middleware\Api\JsonBodyMiddleware](./jsonbodymiddleware.md)
 - [Spider\Http\Middleware\Api\RateLimitMiddleware](./ratelimitmiddleware.md)
+- [Spider\Http\Middleware\Api\RequireScopeMiddleware](./requirescopemiddleware.md)
 
 ## Spider\Http\RateLimit
 
@@ -263,8 +265,10 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Markdown
 
 - [Spider\Markdown\HtmlRenderer](./htmlrenderer.md)
+- [Spider\Markdown\MarkdownLimitException](./markdownlimitexception.md)
 - [Spider\Markdown\MarkdownParser](./markdownparser.md)
 - [Spider\Markdown\MarkdownParserInterface](./markdownparserinterface.md)
+- [Spider\Markdown\Utf8](./utf8.md)
 
 ## Spider\Markdown\Block
 
@@ -325,11 +329,13 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Queue\DatabaseQueue](./databasequeue.md)
 - [Spider\Queue\DeadLetterEntry](./deadletterentry.md)
 - [Spider\Queue\JobInterface](./jobinterface.md)
+- [Spider\Queue\JobPayload](./jobpayload.md)
 - [Spider\Queue\QueuedJob](./queuedjob.md)
 - [Spider\Queue\QueueEnvelope](./queueenvelope.md)
 - [Spider\Queue\QueueInterface](./queueinterface.md)
 - [Spider\Queue\RedisQueue](./redisqueue.md)
 - [Spider\Queue\RetryPolicy](./retrypolicy.md)
+- [Spider\Queue\UndecodableJobException](./undecodablejobexception.md)
 
 ## Spider\Redis
 
@@ -366,6 +372,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Security\Auth\Identity](./identity.md)
 - [Spider\Security\Auth\RoleAwareIdentity](./roleawareidentity.md)
 - [Spider\Security\Auth\SessionGuard](./sessionguard.md)
+- [Spider\Security\Auth\TokenGuardInterface](./tokenguardinterface.md)
 
 ## Spider\Security\Auth\Mfa
 
@@ -418,8 +425,11 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 ## Spider\Security\Token
 
 - [Spider\Security\Token\DatabaseTokenRepository](./databasetokenrepository.md)
+- [Spider\Security\Token\ExpiredTokenException](./expiredtokenexception.md)
+- [Spider\Security\Token\InvalidTokenException](./invalidtokenexception.md)
 - [Spider\Security\Token\IssuedToken](./issuedtoken.md)
 - [Spider\Security\Token\TokenClaims](./tokenclaims.md)
+- [Spider\Security\Token\TokenException](./tokenexception.md)
 - [Spider\Security\Token\TokenKind](./tokenkind.md)
 - [Spider\Security\Token\TokenRecord](./tokenrecord.md)
 - [Spider\Security\Token\TokenRepositoryInterface](./tokenrepositoryinterface.md)

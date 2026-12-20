@@ -14,6 +14,9 @@ use Spider\Http\Message\Response;
 use Spider\Http\ProblemDetails;
 use Spider\Observability\ErrorReporting\ErrorReporterInterface;
 use Spider\Observability\ErrorReporting\NullErrorReporter;
+use Spider\Security\Auth\AuthenticationException;
+use Spider\Security\Authorization\AuthorizationException;
+use Spider\Security\Token\TokenException;
 use Spider\Validation\ValidationException;
 use Throwable;
 
@@ -46,6 +49,16 @@ final class ApiErrorMiddleware implements MiddlewareInterface
                 detail: 'The request failed validation.',
                 extensions: ['errors' => $e->errors],
             ))->toResponse();
+        } catch (AuthenticationException | TokenException $e) {
+            $this->logSecurityRejection($e);
+
+            return (new ProblemDetails(401, 'Unauthorized', 'Authentication required.'))
+                ->toResponse()
+                ->withHeader('WWW-Authenticate', 'Bearer');
+        } catch (AuthorizationException $e) {
+            $this->logSecurityRejection($e);
+
+            return (new ProblemDetails(403, 'Forbidden', 'Forbidden.'))->toResponse();
         } catch (HttpException $e) {
             $this->logHttpException($e);
 
@@ -71,6 +84,12 @@ final class ApiErrorMiddleware implements MiddlewareInterface
 
         $level = $e->getStatusCode() >= 500 ? 'error' : 'warning';
         $this->log->{$level}('HttpException {code}: {msg}', ['code' => $e->getStatusCode(), 'msg' => $e->getMessage()]);
+    }
+
+    /** An expected rejection: logged without its message, never reported. */
+    private function logSecurityRejection(Throwable $e): void
+    {
+        $this->log?->warning('Request rejected: {type}', ['type' => $e::class]);
     }
 
     private function logUnhandled(Throwable $e): void

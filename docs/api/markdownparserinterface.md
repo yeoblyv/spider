@@ -24,5 +24,6 @@ Convert Markdown source into HTML.
 | `$markdown` | `string` |  |
 
 **Returns** `string`
+**Throws** `MarkdownLimitException` — When the input exceeds the parser's size limit.
 **Since** 1.0.0
 

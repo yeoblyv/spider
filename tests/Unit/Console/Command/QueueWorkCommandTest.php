@@ -9,6 +9,7 @@ use Spider\Console\Command\QueueWorkCommand;
 use Spider\Console\Input;
 use Spider\Console\Output;
 use Spider\Queue\QueuedJob;
+use Spider\Queue\QueueInterface;
 use Tests\Fixtures\Queue\SpyJob;
 use Tests\Fixtures\Queue\SpyQueue;
 
@@ -78,5 +79,37 @@ final class QueueWorkCommandTest extends TestCase
         (new QueueWorkCommand($queue))->handle(new Input(['emails', '--once']), $this->consoleOutput());
 
         self::assertSame(['emails'], $queue->poppedQueues());
+    }
+
+    public function test_a_reservation_error_does_not_escape_the_worker(): void
+    {
+        $queue = new class () implements QueueInterface {
+            public function push(\Spider\Queue\JobInterface $job, string $queue = 'default'): string
+            {
+                return 'id';
+            }
+
+            public function later(\Spider\Queue\JobInterface $job, \DateTimeImmutable $availableAt, string $queue = 'default'): string
+            {
+                return 'id';
+            }
+
+            public function pop(string $queue = 'default'): ?QueuedJob
+            {
+                throw new \RuntimeException('Database Connection Failed.');
+            }
+
+            public function delete(QueuedJob $queuedJob): void
+            {
+            }
+
+            public function release(QueuedJob $queuedJob, \Throwable $failure): void
+            {
+            }
+        };
+
+        $exit = (new QueueWorkCommand($queue))->handle(new Input(['--once']), $this->consoleOutput());
+
+        self::assertSame(1, $exit);
     }
 }

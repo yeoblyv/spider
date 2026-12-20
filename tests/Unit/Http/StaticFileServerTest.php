@@ -102,4 +102,12 @@ final class StaticFileServerTest extends TestCase
 
         self::assertNull($server->serve($this->dir, $this->request('/../outside.css')));
     }
+
+    public function test_a_request_path_with_a_colon_is_not_served(): void
+    {
+        $server = new StaticFileServer();
+
+        self::assertNull($server->serve($this->dir, $this->request('/style.css::$DATA')));
+        self::assertNull($server->serve($this->dir, $this->request('/time/12:30')));
+    }
 }

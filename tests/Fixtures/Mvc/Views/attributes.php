@@ -1,0 +1,8 @@
+<?php
+
+declare(strict_types=1);
+
+/** @var string $title */
+/** @var string $label */
+?>
+<a title='<?= $title ?>' href="#"><?= $label ?></a>

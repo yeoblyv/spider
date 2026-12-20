@@ -20,7 +20,7 @@ interface GuardInterface
      *                                  identical for "unknown identifier" and "wrong secret",
      *                                  by design — see SessionGuard for why.
      */
-    public function attempt(string $id, string $secret): Identity;
+    public function attempt(string $id, #[\SensitiveParameter] string $secret): Identity;
 
     public function check(): bool;
 

@@ -168,4 +168,50 @@ final class DatabaseQueueTest extends TestCase
 
         self::assertNull($queue->pop());
     }
+
+    /** A serialized job whose class no longer exists, with the length prefix fixed. */
+    private static function renamedJobPayload(): string
+    {
+        $payload = serialize(new SpyJob('renamed'));
+        $old = 'O:' . strlen(SpyJob::class) . ':"' . SpyJob::class . '"';
+        $new = 'O:' . strlen('App\\Jobs\\RemovedJob') . ':"App\\Jobs\\RemovedJob"';
+
+        return str_replace($old, $new, $payload);
+    }
+
+    public function test_undecodable_rows_are_dead_lettered_and_the_next_job_is_delivered(): void
+    {
+        $this->db->query(
+            'INSERT INTO queue_jobs (id, queue, payload, attempts, available_at, reserved_at, created_at) VALUES (?, ?, ?, 0, ?, NULL, ?), (?, ?, ?, 0, ?, NULL, ?)',
+            [
+                'renamed', 'default', self::renamedJobPayload(), '2025-12-31 23:59:58', '2025-12-31 23:59:58',
+                'corrupt', 'default', 'not a serialized job', '2025-12-31 23:59:59', '2025-12-31 23:59:59',
+            ],
+        );
+        $queue = $this->queue();
+        $queue->push(new SpyJob('valid'));
+
+        $popped = $queue->pop();
+
+        self::assertNotNull($popped);
+        self::assertInstanceOf(SpyJob::class, $popped->job);
+        self::assertSame('valid', $popped->job->label);
+        $dead = $this->db->query('SELECT id, error FROM queue_dead_letters ORDER BY id')->fetchAll();
+        self::assertSame(['corrupt', 'renamed'], array_column($dead, 'id'));
+        self::assertStringContainsString('Undecodable job payload', (string) $dead[1]['error']);
+        self::assertStringContainsString('App\\Jobs\\RemovedJob', (string) $dead[1]['error']);
+        self::assertStringNotContainsString('renamed', (string) $dead[1]['error']);
+        self::assertSame(1, (int) $this->db->query('SELECT COUNT(*) FROM queue_jobs')->fetchColumn());
+    }
+
+    public function test_a_queue_with_only_undecodable_rows_reports_nothing_available(): void
+    {
+        $this->db->query(
+            'INSERT INTO queue_jobs (id, queue, payload, attempts, available_at, reserved_at, created_at) VALUES (?, ?, ?, 0, ?, NULL, ?)',
+            ['corrupt', 'default', 'garbage', '2025-12-31 23:59:59', '2025-12-31 23:59:59'],
+        );
+
+        self::assertNull($this->queue()->pop());
+        self::assertSame(0, (int) $this->db->query('SELECT COUNT(*) FROM queue_jobs')->fetchColumn());
+    }
 }

@@ -14,7 +14,9 @@ status: draft
 *Class* · `Spider\Http\Middleware\ErrorMiddleware`
 
 Catches exceptions from downstream middleware and renders an error response.
-Application-thrown {@see HttpException}s map to their status code; any other
+Application-thrown {@see HttpException}s map to their status code.
+Authentication and token failures become 401, authorization failures 403
+and validation failures 422; their messages are never shown. Any other
 Throwable becomes a 500. A per-status template is used when available,
 otherwise a plain-text body is returned. Only a truly unexpected
 Throwable is forwarded to $reporter — an HttpException is an expected,

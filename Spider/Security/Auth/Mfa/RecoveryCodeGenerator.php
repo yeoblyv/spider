@@ -39,7 +39,7 @@ final class RecoveryCodeGenerator
      *
      * @param list<string> $storedHashes
      */
-    public function verify(string $presentedCode, array $storedHashes): ?int
+    public function verify(#[\SensitiveParameter] string $presentedCode, array $storedHashes): ?int
     {
         foreach ($storedHashes as $index => $hash) {
             if ($this->crypto->hmacVerify($presentedCode, $hash)) {

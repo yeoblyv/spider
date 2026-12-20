@@ -15,7 +15,8 @@ namespace Spider\Log;
 abstract class AbstractLogger extends \Psr\Log\AbstractLogger
 {
     /**
-     * Interpolate PSR-3 style {placeholders} from the context array.
+     * Interpolate PSR-3 style {placeholders} from the context array, then
+     * escape control characters in the result.
      *
      * @param string|\Stringable    $message
      * @param array<string, mixed> $context
@@ -24,14 +25,32 @@ abstract class AbstractLogger extends \Psr\Log\AbstractLogger
     {
         $msg = $this->stringify($message);
         if (!$context) {
-            return $msg;
+            return $this->escapeControlCharacters($msg);
         }
 
         $replace = [];
         foreach ($context as $key => $val) {
             $replace['{' . $key . '}'] = $this->stringify($val);
         }
-        return strtr($msg, $replace);
+        return $this->escapeControlCharacters(strtr($msg, $replace));
+    }
+
+    /**
+     * Escape line breaks and other C0 control characters (tab excepted), so
+     * that a logged value can never start a log line of its own: CR and LF
+     * become the two characters \r and \n, others become \xNN.
+     */
+    protected function escapeControlCharacters(string $text): string
+    {
+        return preg_replace_callback(
+            '/[\x00-\x08\x0A-\x1F]/',
+            static fn (array $m): string => match ($m[0]) {
+                "\r" => '\r',
+                "\n" => '\n',
+                default => sprintf('\x%02X', ord($m[0])),
+            },
+            $text
+        ) ?? $text;
     }
 
     /** Coerce an arbitrary value to a log-safe string. */

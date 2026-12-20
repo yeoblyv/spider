@@ -84,8 +84,19 @@ final class FrameMiddleware implements MiddlewareInterface
 
     private function renderFile(string $file): string
     {
+        $level = ob_get_level();
         ob_start();
-        include $file;
-        return (string)ob_get_clean();
+        try {
+            include $file;
+
+            return (string)ob_get_clean();
+        } catch (\Throwable $e) {
+            // Discard the partial output and any buffer the file left open.
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+
+            throw $e;
+        }
     }
 }

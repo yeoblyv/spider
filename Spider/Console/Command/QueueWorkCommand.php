@@ -47,7 +47,18 @@ final class QueueWorkCommand implements CommandInterface
 
         $processed = 0;
         while (true) {
-            $queuedJob = $this->queue->pop($queueName);
+            try {
+                $queuedJob = $this->queue->pop($queueName);
+            } catch (\Throwable $e) {
+                // A reservation error (database outage, bad data) must not
+                // kill a long-running worker; report it and poll again.
+                $output->error("Could not reserve a job on \"{$queueName}\": " . $e::class);
+                if ($once) {
+                    return 1;
+                }
+                sleep($sleepSeconds);
+                continue;
+            }
 
             if ($queuedJob === null) {
                 if ($once) {
