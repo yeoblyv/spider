@@ -86,7 +86,7 @@ A plugin is an ordinary Composer package with `"type": "spider-plugin"` — the 
     "type": "spider-plugin",
     "require": {
         "php": ">=8.3",
-        "spider/framework": "^1.0"
+        "yeoblyv/spider": "^1.0"
     },
     "autoload": {
         "psr-4": {
