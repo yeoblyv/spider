@@ -79,6 +79,28 @@ final class SigV4SignerTest extends TestCase
         self::assertNotSame($signerA->sign(...$args)['authorization'], $signerB->sign(...$args)['authorization']);
     }
 
+    public function test_a_clock_in_another_timezone_is_signed_in_utc(): void
+    {
+        $signer = new SigV4Signer('AKIAIOSFODNN7EXAMPLE', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'us-east-1');
+
+        $headers = $signer->sign('GET', 'examplebucket.s3.amazonaws.com', '/test.txt', '', [], '', new \DateTimeImmutable('2026-12-19T14:00:00+02:00'));
+
+        self::assertSame('20261219T120000Z', $headers['x-amz-date']);
+        self::assertStringContainsString('/20261219/us-east-1/s3/aws4_request,', $headers['authorization']);
+    }
+
+    public function test_the_scope_date_follows_utc_when_the_local_date_differs(): void
+    {
+        $signer = new SigV4Signer('AKIAIOSFODNN7EXAMPLE', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'us-east-1');
+
+        $local = $signer->sign('GET', 'examplebucket.s3.amazonaws.com', '/test.txt', '', [], '', new \DateTimeImmutable('2026-12-20T01:30:00+02:00'));
+        $utc = $signer->sign('GET', 'examplebucket.s3.amazonaws.com', '/test.txt', '', [], '', new \DateTimeImmutable('2026-12-19T23:30:00+00:00'));
+
+        self::assertSame('20261219T233000Z', $local['x-amz-date']);
+        self::assertStringContainsString('/20261219/us-east-1/s3/aws4_request,', $local['authorization']);
+        self::assertSame($utc, $local);
+    }
+
     public function test_signing_is_deterministic_for_the_same_inputs(): void
     {
         $signer = new SigV4Signer('AKIAIOSFODNN7EXAMPLE', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'us-east-1');

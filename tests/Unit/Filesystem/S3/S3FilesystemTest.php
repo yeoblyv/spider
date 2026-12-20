@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Filesystem\S3;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Spider\Filesystem\Http\HttpResponse;
 use Spider\Filesystem\S3\S3Filesystem;
@@ -30,6 +31,17 @@ final class S3FilesystemTest extends TestCase
         self::assertSame('https://s3.example.com/my-bucket/photo.jpg', $request['url']);
         self::assertSame('binary-data', $request['body']);
         self::assertArrayHasKey('authorization', $request['headers']);
+    }
+
+    public function test_requests_are_dated_in_utc_whatever_the_clock_timezone(): void
+    {
+        $http = new SpyHttpClient([new HttpResponse(200, [], '')]);
+        $clock = new FixedClock(new \DateTimeImmutable('2026-12-19T14:00:00+02:00'));
+        $fs = new S3Filesystem($http, $this->signer(), $clock, 'https://s3.example.com', 'my-bucket');
+
+        $fs->write('photo.jpg', 'binary-data');
+
+        self::assertSame('20261219T120000Z', $http->requests()[0]['headers']['x-amz-date']);
     }
 
     public function test_write_with_a_non_2xx_response_throws(): void
@@ -76,6 +88,25 @@ final class S3FilesystemTest extends TestCase
         $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
 
         self::assertFalse($fs->exists('missing.jpg'));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function errorStatuses(): iterable
+    {
+        yield 'forbidden' => [403];
+        yield 'server error' => [500];
+    }
+
+    #[DataProvider('errorStatuses')]
+    public function test_exists_throws_when_the_head_request_fails(int $status): void
+    {
+        $http = new SpyHttpClient([new HttpResponse($status, [], 'Error')]);
+        $fs = new S3Filesystem($http, $this->signer(), new FixedClock(), 'https://s3.example.com', 'my-bucket');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage("HTTP {$status}");
+
+        $fs->exists('photo.jpg');
     }
 
     public function test_delete_accepts_a_204_response(): void

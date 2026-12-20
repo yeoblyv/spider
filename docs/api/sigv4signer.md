@@ -43,7 +43,7 @@ of its own), so a caller supplies $now explicitly for deterministic tests.
 | `$canonicalQueryString` | `string` |  |
 | `$additionalHeaders` | `array` | Extra headers to sign, lower-cased names (host/x-amz-date/x-amz-content-sha256 are added automatically). |
 | `$payload` | `string` |  |
-| `$now` | `DateTimeImmutable` |  |
+| `$now` | `DateTimeImmutable` | The signing time in any timezone; it is signed as UTC. |
 
 **Returns** `array<string, string>` — Every header to send, including the computed Authorization header.
 **Since** 1.0.0

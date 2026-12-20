@@ -105,6 +105,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- S3 requests are signed in UTC whatever the server's default timezone.
+  `SigV4Signer` formatted the request date and credential scope in the
+  clock's own zone, which S3 rejects.
+- `S3Filesystem::exists()` returns false only for a 404 and throws a
+  `RuntimeException` for any other error status, such as 403 or 500, instead
+  of reporting the object as missing.
 - `/api/v1/ready` is exempt from the database-backed rate limiter, so it
   answers its documented 503 instead of a 500 when the database is down.
 - Forward the Authorization header through the Apache rewrite rules and

@@ -24,6 +24,7 @@ final class SigV4Signer
 
     /**
      * @param array<string, string> $additionalHeaders Extra headers to sign, lower-cased names (host/x-amz-date/x-amz-content-sha256 are added automatically).
+     * @param \DateTimeImmutable $now The signing time in any timezone; it is signed as UTC.
      * @return array<string, string> Every header to send, including the computed Authorization header.
      */
     public function sign(
@@ -35,6 +36,9 @@ final class SigV4Signer
         string $payload,
         \DateTimeImmutable $now,
     ): array {
+        // SigV4 dates are UTC; a clock in the server's local zone would
+        // produce a date and credential scope the service rejects.
+        $now = $now->setTimezone(new \DateTimeZone('UTC'));
         $amzDate = $now->format('Ymd\THis\Z');
         $dateStamp = $now->format('Ymd');
         $payloadHash = hash('sha256', $payload);
