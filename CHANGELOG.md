@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `PolicyInterface::allows()` and `Gate::allows()`,
+  `denies()` and `authorize()` take `?Identity`, where null is a guest.
+  Every application policy must change its signature to `?Identity $who`.
+  The Gate passes guests to the registered policy, so a policy can allow
+  public reads; unregistered resources stay denied, and `OwnerPolicy` and
+  `RolePolicy` deny guests for every action. A denied guest is audited
+  with no actor.
 - The skeleton loads plugins at boot: every plugin registers before the
   application binds its own services, so an application binding replaces a
   plugin binding for the same id, and every plugin boots after them. The
