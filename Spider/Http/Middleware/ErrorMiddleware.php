@@ -40,9 +40,15 @@ final class ErrorMiddleware implements MiddlewareInterface
 
     /**
      * @param array<int,string> $templates e.g. [404 => '/path/404.php', 500 => '/path/500.php']
+     * @param bool $debug Append the exception class, message and location to the plain-text 500
+     *                    body (used only when no 500 template exists). Never enable in production.
      */
-    public function __construct(?array $templates = null, ?LoggerInterface $logger = null, ?ErrorReporterInterface $reporter = null)
-    {
+    public function __construct(
+        ?array $templates = null,
+        ?LoggerInterface $logger = null,
+        ?ErrorReporterInterface $reporter = null,
+        private readonly bool $debug = false,
+    ) {
         $this->tplMap = $templates ?? [];
         $this->log    = $logger;
         $this->reporter = $reporter ?? new NullErrorReporter();
@@ -98,7 +104,9 @@ final class ErrorMiddleware implements MiddlewareInterface
 
             return $this->render($response, $status, ['e' => $e]) ?? $response
                 ->withHeader('Content-Type', 'text/plain; charset=utf-8')
-                ->withBody(Stream::fromString('500 Internal Server Error'));
+                ->withBody(Stream::fromString('500 Internal Server Error' . ($this->debug
+                    ? sprintf("\n\n%s: %s at %s:%d", $e::class, $e->getMessage(), $e->getFile(), $e->getLine())
+                    : '')));
         }
     }
 

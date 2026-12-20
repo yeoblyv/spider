@@ -24,13 +24,14 @@ handled condition, not the kind of error an external tracker needs to know about
 
 ## Methods
 
-### `__construct(?array $templates, ?Psr\Log\LoggerInterface $logger, ?Spider\Observability\ErrorReporting\ErrorReporterInterface $reporter): mixed` {#errormiddleware-__construct}
+### `__construct(?array $templates, ?Psr\Log\LoggerInterface $logger, ?Spider\Observability\ErrorReporting\ErrorReporterInterface $reporter, bool $debug): mixed` {#errormiddleware-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$templates` | `?array` | e.g. [404 => '/path/404.php', 500 => '/path/500.php'] |
 | `$logger` | `?Psr\Log\LoggerInterface` |  |
 | `$reporter` | `?Spider\Observability\ErrorReporting\ErrorReporterInterface` |  |
+| `$debug` | `bool` | Append the exception class, message and location to the plain-text 500 body (used only when no 500 template exists). Never enable in production. |
 
 **Returns** `mixed`
 **Since** 1.0.0

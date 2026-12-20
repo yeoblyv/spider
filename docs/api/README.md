@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**272 symbols documented.**
+**275 symbols documented.**
 
 ## Spider\Cache
 
@@ -58,6 +58,8 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 - [Spider\Config\ConfigInterface](./configinterface.md)
 - [Spider\Config\EnvLoader](./envloader.md)
 - [Spider\Config\FileConfig](./fileconfig.md)
+- [Spider\Config\InvalidConfigurationException](./invalidconfigurationexception.md)
+- [Spider\Config\RuntimeEnvironment](./runtimeenvironment.md)
 
 ## Spider\Config\Parser
 
@@ -159,6 +161,7 @@ Generated from doc-comments by `scripts/generate_api_docs.php` — every public 
 
 - [Spider\Http\ContentType](./contenttype.md)
 - [Spider\Http\HttpMethod](./httpmethod.md)
+- [Spider\Http\LastResortErrorHandler](./lastresorterrorhandler.md)
 - [Spider\Http\ProblemDetails](./problemdetails.md)
 - [Spider\Http\ResponseEmitter](./responseemitter.md)
 - [Spider\Http\StaticFileServer](./staticfileserver.md)

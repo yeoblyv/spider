@@ -24,13 +24,14 @@ dependency-managed loader may replace it once the package layer lands.
 
 ### `load(string $filePath): void` {#envloader-load}
 
-Parse a `.env` file and expose its variables via `getenv()`/`$_ENV`. Silently does nothing if the file is missing, so environments that inject variables another way (containers, CI) are unaffected.
+Parse a `.env` file and expose its variables via `getenv()`/`$_ENV`. Silently does nothing if the file is missing, so environments that inject variables another way (containers, CI) are unaffected. A UTF-8 byte order mark is ignored.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$filePath` | `string` | Absolute path to the `.env` file. |
 
 **Returns** `void`
+**Throws** `InvalidConfigurationException` — When the file is not UTF-8 (a UTF-16 byte order mark or a NUL byte).
 **Since** 1.0.0
 
 ### `get(string $name, mixed $default): mixed` {#envloader-get}
