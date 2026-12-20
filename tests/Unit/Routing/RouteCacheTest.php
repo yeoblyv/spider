@@ -90,6 +90,33 @@ final class RouteCacheTest extends TestCase
         self::assertSame(['id' => '42'], $route->getParams());
     }
 
+    public function test_quantifier_constraints_and_literal_dots_match_the_same_after_a_round_trip(): void
+    {
+        $routes = new RouteCollection();
+        $routes->add(Route::controller(HttpMethod::GET, '/archive/{year:\d{4}}/feed.xml', 'App\\Controllers\\FeedController', 'year'));
+
+        $this->routeCache->store($routes);
+        $route = $this->routeCache->load()->all()[0];
+
+        self::assertTrue($route->matches('GET', '/archive/2024/feed.xml'));
+        self::assertSame(['year' => '2024'], $route->getParams());
+        self::assertFalse($route->matches('GET', '/archive/2024/feedXxml'));
+        self::assertFalse($route->matches('GET', '/archive/24/feed.xml'));
+    }
+
+    public function test_a_cached_pattern_that_is_now_rejected_makes_load_fail(): void
+    {
+        $this->cache->set('spider.routes.compiled.v2', [['path' => '/x/{x:*}', 'middleware' => []] + self::routeSpec()]);
+
+        try {
+            $this->routeCache->load();
+            self::fail('Loading a rejected pattern must fail.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('Invalid route cache. Run route:clear and rebuild it.', $e->getMessage());
+            self::assertInstanceOf(\InvalidArgumentException::class, $e->getPrevious());
+        }
+    }
+
     public function test_a_group_prefixed_path_is_preserved(): void
     {
         $routes = new RouteCollection();

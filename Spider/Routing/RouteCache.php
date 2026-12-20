@@ -114,7 +114,12 @@ final class RouteCache
             throw new \RuntimeException(self::INVALID_CACHE);
         }
 
-        $route = new Route($spec['methods'], $spec['path'], $spec['handlerType'], $spec['target'], $spec['status']);
+        try {
+            $route = new Route($spec['methods'], $spec['path'], $spec['handlerType'], $spec['target'], $spec['status']);
+        } catch (\InvalidArgumentException $e) {
+            // A snapshot from an older release may hold a pattern that is now rejected.
+            throw new \RuntimeException(self::INVALID_CACHE, 0, $e);
+        }
         foreach ($spec['middleware'] as $serviceId) {
             if (!is_string($serviceId) || $serviceId === '') {
                 throw new \RuntimeException(self::INVALID_CACHE);

@@ -14,8 +14,10 @@ status: draft
 *Class* · `Spider\Routing\Route`
 
 A single route: HTTP methods, path pattern, handler type and target.
-Path placeholders support {name} and {name:regex}; captured parameters are
-rawurldecode()d before being exposed.
+A path pattern is literal text with placeholders: "{name}" matches one
+path segment and "{name:regex}" matches the regex, which may contain
+braces such as \d{4}. Literal text, including ".", "+" and "(", matches
+only itself. Captured parameters are rawurldecode()d before being exposed.
 
 ## Methods
 
@@ -31,6 +33,7 @@ rawurldecode()d before being exposed.
 | `$callback` | `?callable` |  |
 
 **Returns** `mixed`
+**Throws** `\InvalidArgumentException` — When the path is not a valid pattern: an unterminated or empty placeholder, a repeated parameter name, or a constraint that is not a valid regular expression.
 **Since** 1.0.0
 
 ### `file(int $methods, string $path, string $file): Spider\Routing\Route` {#route-file}
@@ -42,6 +45,7 @@ rawurldecode()d before being exposed.
 | `$file` | `string` |  |
 
 **Returns** `Spider\Routing\Route`
+**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
 ### `redirect(string $path, string $to, int $status): Spider\Routing\Route` {#route-redirect}
@@ -53,6 +57,7 @@ rawurldecode()d before being exposed.
 | `$status` | `int` |  |
 
 **Returns** `Spider\Routing\Route`
+**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
 ### `callback(int $methods, string $path, callable $cb): Spider\Routing\Route` {#route-callback}
@@ -64,6 +69,7 @@ rawurldecode()d before being exposed.
 | `$cb` | `callable` |  |
 
 **Returns** `Spider\Routing\Route`
+**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
 ### `controller(int $methods, string $path, string $class, string $method): Spider\Routing\Route` {#route-controller}
@@ -76,6 +82,7 @@ rawurldecode()d before being exposed.
 | `$method` | `string` |  |
 
 **Returns** `Spider\Routing\Route`
+**Throws** `\InvalidArgumentException` — When the path is not a valid pattern.
 **Since** 1.0.0
 
 ### `middleware(Psr\Http\Server\MiddlewareInterface $middleware): Spider\Routing\Route` {#route-middleware}
@@ -103,6 +110,7 @@ Rebase the route onto a group prefix; called by {@see RouteCollection::group()} 
 | `$prefix` | `string` |  |
 
 **Returns** `Spider\Routing\Route`
+**Throws** `\InvalidArgumentException` — When the prefixed path is not a valid pattern.
 **Since** 1.0.0
 
 ### `matches(string $method, string $uri): bool` {#route-matches}

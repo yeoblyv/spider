@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- An invalid route path pattern throws `InvalidArgumentException` when the
+  route is created or its group prefix is applied, naming the path and the
+  reason: an unterminated or empty placeholder, a parameter name used twice,
+  or a constraint PCRE cannot compile. Such a route used to never match, and
+  an invalid constraint emitted a PHP warning on every request. A cached
+  route table holding such a pattern fails to load with the "Run
+  route:clear" message.
 - The Redis and S3 adapters, tracing and metrics, MFA and passkeys, and the
   compliance helpers are experimental: their classes carry `@experimental`,
   are outside the SemVer promise and may change in a 1.x minor release. The
@@ -134,6 +141,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- A placeholder constraint ends at the brace that closes the placeholder,
+  so `{year:\d{4}}` works. Constraints may also contain `#`, which broke the
+  compiled regex, and groups, which shifted the values of later parameters:
+  `/a/{id:(\d+)}/{slug}` gave `slug` the value of `id`.
+- Route patterns match literal text literally. `.`, `+`, `(` and other
+  regex characters outside a placeholder acted as regex syntax, so
+  `/feed.xml` also matched `/feedXxml`.
 - S3 requests are signed in UTC whatever the server's default timezone.
   `SigV4Signer` formatted the request date and credential scope in the
   clock's own zone, which S3 rejects.
