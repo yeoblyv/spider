@@ -330,7 +330,11 @@ function buildContainer(): Container
     // and the value templates render must be the identical nonce.
     $di->set(Nonce::class, fn () => new Nonce());
 
-    $di->set(Dispatcher::class, fn ($c) => new Dispatcher(fn (string $class) => $c->get($class), null, $c->get(Nonce::class)));
+    $di->set(Dispatcher::class, fn ($c) => new Dispatcher(
+        $c->get(PathProvider::class)->getBasePath('private') . '/App/Views',
+        fn (string $class) => $c->get($class),
+        $c->get(Nonce::class),
+    ));
 
     $di->set(SecurityHeadersMiddleware::class, fn ($c) => new SecurityHeadersMiddleware(
         $c->get(Nonce::class),
