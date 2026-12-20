@@ -38,11 +38,14 @@ One entry in a Schedule: a shell command line and the cron expression it runs on
 
 ### `cron(string $expression): Spider\Console\Scheduling\ScheduledCommand` {#scheduledcommand-cron}
 
+Runs the command on a five-field cron schedule. The expression is checked here, so a mistake fails where the schedule is defined rather than when schedule:run evaluates it.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$expression` | `string` |  |
 
 **Returns** `Spider\Console\Scheduling\ScheduledCommand`
+**Throws** `\InvalidArgumentException` — When $expression is not a valid cron expression.
 **Since** 1.0.0
 
 ### `everyMinute(): Spider\Console\Scheduling\ScheduledCommand` {#scheduledcommand-everyminute}

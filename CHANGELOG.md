@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `CronExpression::parse()` accepts only standard five-field
+  cron syntax and throws `InvalidArgumentException` naming the field for
+  anything else; `ScheduledCommand::cron()` checks the expression, so a bad
+  schedule entry fails where it is defined instead of running at the wrong
+  time. Rejected input includes words and numbers
+  with other characters (`abc`, `5x`, `1.5`), negative numbers, empty list
+  items (`1,,2`), a range or step with a missing or extra part (`/5`,
+  `1-2-3`, `1-5/2/3`), a step of 0 or above the field's maximum (`*/60` in
+  the minute field), reversed ranges, and `?`, `L`, `#` and macros such as
+  `@daily`. Words used to be read as 0 and other input as its leading digits,
+  so `abc * * * *` ran at minute 0 of every hour.
+- **Breaking:** when both the day-of-month and the day-of-week field are
+  restricted (neither contains `*`), a cron expression matches a day that
+  matches either field, as cron does: `0 0 1 * MON` runs on the 1st of every
+  month and on every Monday. Both fields used to have to match. A single
+  value with a step runs to the end of the field: `5/15` in the minute field
+  means minutes 5, 20, 35 and 50 instead of only 5.
 - **Breaking:** `Query::table()` starts a new statement: it returns a new
   `Query` on the same connection with only the table set and leaves the
   query it is called on unchanged, so conditions, joins and limits no longer
@@ -232,6 +249,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Cron expressions accept the month names `JAN` to `DEC` and the day names
+  `SUN` to `SAT` in any case, and `7` as Sunday. Names used to be read as 0,
+  so `0 0 * * MON-FRI` ran only on Sundays, and `7` was rejected.
 - For an absolute-form request target such as `GET http://example.com/x`,
   the target's authority is the host, as RFC 9112 requires: a conflicting
   Host field is ignored and the request's Host header comes from the
