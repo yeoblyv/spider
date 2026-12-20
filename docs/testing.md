@@ -53,7 +53,7 @@ A layered pyramid: many fast unit tests, fewer integration tests, a thin layer o
 | **Unit** | One class in isolation, collaborators faked | ms | Router, Container, Query builder, `SafePath`, `PathPattern`, config/Markdown parsers, value objects |
 | **Integration** | Several components together | tens of ms | Middleware pipeline, container wiring, config loading, DB layer against SQLite `:memory:` locally and MySQL 8.0 and 8.4 in CI |
 | **Functional (HTTP)** | Full request → kernel → response | tens of ms | Route → controller → response; API endpoints via a test kernel harness |
-| **Contract** | Interface conformance | ms | PSR-3, PSR-7, PSR-11, PSR-14, PSR-16 and PSR-20 conformance; the closed list of `@experimental` classes |
+| **Contract** | Interface conformance | ms | PSR-7 messages through the php-http PSR-7 integration suite (`tests/Contract/Psr7/`, run without network access), PSR-17 factories, and PSR-3, PSR-11, PSR-14, PSR-16 and PSR-20 conformance; the closed list of `@experimental` classes |
 | **End-to-end** | Reference app smoke path | seconds | A minimal boot-and-request check per release |
 
 Directory layout mirrors the source tree:
@@ -226,6 +226,14 @@ vendor/bin/phpunit --exclude-testsuite security && vendor/bin/phpunit --testsuit
 
 The suite drops every table in that schema, so never point it at a database
 that holds data you need.
+
+The connection option tests in `tests/Integration/Database/MySQL/ConnectionOptionsTest.php`
+also cover TLS and Unix sockets when two more variables are set. On its first
+start the server writes a self-signed `ca.pem` into its data directory:
+
+```bash
+export SPIDER_TEST_MYSQL_SSL_CA=/tmp/spider-mysql/ca.pem SPIDER_TEST_MYSQL_SOCKET=/tmp/spider-mysql.sock
+```
 
 ### Concurrency of security counters
 

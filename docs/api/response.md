@@ -32,12 +32,15 @@ status: draft
 
 ### `withStatus(int $code, string $reasonPhrase): Psr\Http\Message\ResponseInterface` {#response-withstatus}
 
+An empty $reasonPhrase selects the standard phrase for $code, if any.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `$code` | `int` |  |
 | `$reasonPhrase` | `string` |  |
 
 **Returns** `Psr\Http\Message\ResponseInterface`
+**Throws** `\InvalidArgumentException` — When $code is outside 100..599, or $reasonPhrase contains a byte other than HTAB, SP, VCHAR or obs-text (RFC 9112 reason-phrase).
 **Since** 1.0.0
 
 ### `getReasonPhrase(): string` {#response-getreasonphrase}
@@ -99,6 +102,7 @@ status: draft
 | `$value` | `string|string[]` |  |
 
 **Returns** `static`
+**Throws** `\InvalidArgumentException` — When $name is not a valid header name, or a value is not a string or contains a control character other than HTAB.
 **Since** 1.0.0
 
 ### `withAddedHeader(string $name, mixed $value): static` {#response-withaddedheader}
@@ -109,6 +113,7 @@ status: draft
 | `$value` | `string|string[]` |  |
 
 **Returns** `static`
+**Throws** `\InvalidArgumentException` — When $name is not a valid header name, or a value is not a string or contains a control character other than HTAB.
 **Since** 1.0.0
 
 ### `withoutHeader(string $name): static` {#response-withoutheader}

@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exists. `route:cache` and `container:cache` snapshot the live table after
   the plugins have booted, so plugin routes are cached too. The
   `__fresh_routes` container id is removed.
+- **Breaking:** `SmtpMailer` uses STARTTLS unless another `SmtpEncryption` is
+  passed; it used to send in plaintext. The skeleton reads `MAIL_ENCRYPTION`
+  through the new `SmtpEncryption::fromString()`: `starttls` or empty (the
+  default), `tls` or `ssl` (implicit TLS, port 465) and `none`, in any case.
+  Any other value throws `InvalidArgumentException` when the mailer is built
+  instead of silently sending in plaintext. `tls` means implicit TLS, not
+  STARTTLS on port 587.
+- **Breaking:** MySQL connections are no longer persistent. Set
+  `DB_PERSISTENT=true` (`ConnectionOptions(persistent: true)`) to keep them
+  open between requests; such a connection carries user variables,
+  temporary tables and named locks into the next request.
 - An invalid route path pattern throws `InvalidArgumentException` when the
   route is created or its group prefix is applied, naming the path and the
   reason: an unterminated or empty placeholder, a parameter name used twice,
@@ -40,6 +51,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `decaySeconds` option (default 3600) and adds `reserve()` and
   `withFreeAttempts()`; `SessionGuard` takes `accountFreeAttempts` (50) and
   `ipFreeAttempts` (20).
+- **Breaking:** the PSR-7 message classes follow PSR-7, RFC 3986 and
+  RFC 9110 strictly. `Uri` rejects an invalid scheme or host,
+  `Uri::getPath()` reduces leading slashes to one (so `//admin` is routed as
+  `/admin`), header values lose surrounding spaces and tabs, request methods
+  must be tokens, `UploadedFile` rejects unknown error codes and
+  `StreamFactory::createStreamFromFile()` rejects unknown modes. See Fixed for
+  each change.
 - **Breaking:** `Spider\Security\Csrf\TokenManager` is removed. CSRF tokens
   come from the new `CsrfTokenManager`, which stores them through
   `SessionInterface`; `CsrfMiddleware` takes it as its first argument, and
@@ -114,6 +132,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parent class or interface and orders them by priority, then registration
   order. The framework now requires `psr/event-dispatcher` ^1.0 and
   Composer 2.1 or later (`composer-runtime-api` ^2.1).
+- `Spider\Database\MySQL\ConnectionOptions`, an optional last argument of
+  `MySQL\Connection`, selects TLS with a CA file and server certificate
+  verification, a Unix socket, and persistent connections. The skeleton reads
+  `DB_SSL_CA`, `DB_SSL_VERIFY` (default true), `DB_SOCKET` and
+  `DB_PERSISTENT` (default false).
 - HEAD requests are served by GET routes and by `StaticMiddleware` with the GET
   status and headers and an empty body, so monitors and load balancers that
   probe with HEAD get the GET status. A plain OPTIONS request on a routed path
@@ -154,6 +177,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migration path shared by `make:migration` and `migrate`.
 - `ServerRequestFactory::fromArrays()` builds a request from explicit server
   parameters and request data.
+- `Spider\Http\Factory\UploadedFileFactory`, the PSR-17 uploaded file
+  factory.
+- The contract test suite runs the php-http PSR-7 integration suite against
+  the message classes and factories.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
   `MigrationException` that preserves the failed migration and its original
   error.
@@ -164,6 +191,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- `UploadedFile::getStream()` and `moveTo()` throw a `RuntimeException` for a
+  failed upload and for a file without a temporary path, instead of a
+  `ValueError` from `fopen('')`; a stream-backed upload with an error can no
+  longer be moved. The constructor rejects an error code that is not an
+  `UPLOAD_ERR_*` constant, and a failed move or copy no longer emits a PHP
+  warning.
+- `Uri` validates the scheme (a letter followed by letters, digits, `+`, `-`
+  or `.`) and the host (a reg-name or a bracketed IPv6 address) in the
+  constructor, `withScheme()` and `withHost()`, percent-encodes reserved
+  characters in the user info (`foo@bar.com` becomes `foo%40bar.com`) without
+  encoding twice, and `getPath()` reduces leading slashes to one while the
+  string form keeps them.
+- Header names and values are validated as RFC 9110 requires: a name with a
+  trailing newline, a value with any control character other than HTAB, and
+  a value that is not a string are rejected with `InvalidArgumentException`;
+  leading and trailing spaces and tabs are trimmed from values.
+- `Response::withStatus()` rejects a reason phrase with control characters,
+  such as CR or LF.
+- A request method must be an RFC 9110 token; `ServerRequestFactory` answers
+  a malformed method, header value or upload entry with
+  `BadRequestHttpException` (a 400).
+- `ServerRequest` sets the `Host` header from its URI on construction, as its
+  first header, and `withUri()` moves a replaced `Host` header to the front.
+- `ServerRequest::getAttribute()` returns an attribute set to `null` instead
+  of the default.
+- `ServerRequestFactory` takes the protocol version from `SERVER_PROTOCOL`, so
+  an HTTP/1.0 request reports `1.0`.
+- `StreamFactory::createStreamFromFile()` throws `RuntimeException` for an
+  empty file name and `InvalidArgumentException` for an invalid mode, as
+  PSR-17 requires.
+- Web requests that render no form no longer start a PHP session.
+  `CsrfMiddleware` created the CSRF token on every request, so static
+  files, error pages and HEAD requests got a session cookie, a session
+  file and the session's no-cache headers next to their own caching
+  headers. The token is now created when a form renders it, and a missing
+  or empty submitted token is refused without reading the session.
 - A placeholder constraint ends at the brace that closes the placeholder,
   so `{year:\d{4}}` works. Constraints may also contain `#`, which broke the
   compiled regex, and groups, which shifted the values of later parameters:
@@ -245,6 +308,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- STARTTLS refuses to start when the SMTP server sent more data after its
+  STARTTLS reply. Those bytes arrive in plaintext before the handshake, and
+  read afterwards they would pass for replies over TLS, so a man in the
+  middle could inject SMTP responses.
+- SMTP credentials are never sent over an unencrypted connection:
+  `SmtpMailer` with `SmtpEncryption::None` and a username throws
+  `SmtpException` before connecting unless the host is `localhost`,
+  `127.0.0.1` or `::1`.
 - Login throttling keys on the normalized, hashed login id: case and whitespace
   variants share one budget, and no login id is stored in the throttle table.
   Three budgets apply (per account and address, per account, per address), so

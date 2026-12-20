@@ -23,6 +23,10 @@ use Spider\Database\TransactionalTrait;
  * Driver exceptions are logged and rethrown as generic RuntimeExceptions so
  * that low-level messages (which may reference connection details) never reach
  * the caller or an error page.
+ *
+ * {@see ConnectionOptions} selects a Unix socket, TLS and persistent
+ * connections; by default it connects over TCP without TLS and the
+ * connection does not outlive the request.
  */
 class Connection implements DatabaseInterface
 {
@@ -38,6 +42,7 @@ class Connection implements DatabaseInterface
         private readonly string $password,
         private readonly int $port,
         private readonly LoggerInterface $log,
+        private readonly ConnectionOptions $options = new ConnectionOptions(),
     ) {
     }
 
@@ -109,17 +114,11 @@ class Connection implements DatabaseInterface
             return $this->pdo;
         }
 
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $this->host, $this->port, $this->database, 'utf8mb4');
-
-        $options = [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::ATTR_PERSISTENT         => true,
-        ];
+        $dsn = $this->options->dsn($this->host, $this->port, $this->database);
+        $attributes = $this->options->pdoAttributes();
 
         try {
-            $this->pdo = new PDO($dsn, $this->username, $this->password, $options);
+            $this->pdo = new PDO($dsn, $this->username, $this->password, $attributes);
             $this->log->debug("DB Connected: {$this->database} @ {$this->host}");
 
             return $this->pdo;

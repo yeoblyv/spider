@@ -130,6 +130,17 @@ DB_PORT=3306
 DB_NAME=spider
 DB_USER=root
 DB_PASS=
+DB_SOCKET=           # optional: Unix socket, replaces DB_HOST and DB_PORT
+DB_SSL_CA=           # optional: CA file of the server certificate; turns on TLS
+DB_SSL_VERIFY=true   # verify the server certificate against DB_SSL_CA
+DB_PERSISTENT=false  # keep connections open between requests
+
+MAIL_HOST=           # optional: without it, mail is logged instead of sent
+MAIL_PORT=587
+MAIL_ENCRYPTION=starttls  # starttls | tls | ssl | none
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_HELO_DOMAIN=localhost
 ```
 
 The application refuses to start without a valid runtime environment. The
@@ -166,6 +177,47 @@ Error`.
 In production, also set `display_errors = Off` and `expose_php = Off` in
 `php.ini`. The front controller turns error display off at runtime, but
 `expose_php` can only be changed in `php.ini`.
+
+### Database connection
+
+- `DB_SOCKET` connects through the Unix socket of a server on the same
+  machine instead of TCP; `DB_HOST` and `DB_PORT` are then not used. Unix
+  sockets are available on Linux and macOS.
+- `DB_SSL_CA` is the path of the CA certificate file that signed the MySQL
+  server's certificate. Setting it turns on TLS. With `DB_SSL_VERIFY` true,
+  the default, the connection fails unless the server certificate is signed
+  by that CA and is valid for `DB_HOST`. `DB_SSL_VERIFY=false` still encrypts
+  but accepts any certificate, so use it only for testing. Without `DB_SSL_CA`
+  the connection is not encrypted and `DB_SSL_VERIFY` has no effect.
+- `DB_PERSISTENT` (default `false`) keeps a connection open for the next
+  request served by the same PHP process. With PHP-FPM every worker then
+  holds one connection, so MySQL's `max_connections` must exceed the number
+  of workers on all application servers. A persistent connection carries its
+  session state (user variables, temporary tables, named locks) into the next
+  request; see [Persistence](../architecture/persistence.md#connection-options).
+
+`DB_SSL_VERIFY` and `DB_PERSISTENT` accept `true`/`false`, `1`/`0`, `yes`/`no`
+or `on`/`off`.
+
+### Mail
+
+Without `MAIL_HOST`, sent mail is written to the application log. With it,
+mail goes to that SMTP server:
+
+- `MAIL_PORT` defaults to `587`.
+- `MAIL_ENCRYPTION` is `starttls` (the default, usually port 587), `tls` or
+  `ssl` (implicit TLS from the first byte, usually port 465), or `none`, in
+  any case; any other value is rejected. In Spider `tls` means implicit TLS on
+  port 465. Some other frameworks and mail providers use `tls` for STARTTLS on
+  port 587; for that, set `starttls`. A server that does not accept STARTTLS
+  fails the send; the mailer never falls back to plaintext.
+- `MAIL_USERNAME` and `MAIL_PASSWORD` log in with `AUTH LOGIN`. Credentials
+  are sent only over TLS. With `MAIL_ENCRYPTION=none` they are refused unless
+  `MAIL_HOST` is `localhost`, `127.0.0.1` or `::1`, a relay on the same
+  machine.
+- `MAIL_HELO_DOMAIN` (default `localhost`) is the host name announced in
+  `EHLO` and used in `Message-ID` headers. Set it to the public host name of
+  the server; some relays reject `localhost`.
 
 ## Behind a load balancer
 

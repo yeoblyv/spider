@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http\Message;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Uri;
@@ -119,5 +120,99 @@ final class ServerRequestTest extends TestCase
 
         self::assertSame(['REMOTE_ADDR' => '127.0.0.1'], $request->getServerParams());
         self::assertSame(['session' => 'abc'], $request->getCookieParams());
+    }
+
+    public function test_the_host_header_is_taken_from_the_uri_with_its_port(): void
+    {
+        $request = $this->request('http://example.com:8080/x');
+
+        self::assertSame(['Host' => ['example.com:8080']], $request->getHeaders());
+    }
+
+    public function test_the_host_header_omits_the_standard_port(): void
+    {
+        self::assertSame('example.com', $this->request('http://example.com:80/x')->getHeaderLine('Host'));
+        self::assertSame('[::1]:8443', $this->request('https://[::1]:8443/')->getHeaderLine('Host'));
+    }
+
+    public function test_a_uri_without_a_host_sets_no_host_header(): void
+    {
+        self::assertFalse((new ServerRequest('GET', new Uri('/x')))->hasHeader('Host'));
+    }
+
+    public function test_the_host_header_comes_first(): void
+    {
+        $request = $this->request('http://example.com/')->withHeader('Accept', 'text/plain');
+
+        self::assertSame(['Host', 'Accept'], array_keys($request->getHeaders()));
+    }
+
+    public function test_with_uri_moves_the_new_host_header_to_the_front(): void
+    {
+        $request = (new ServerRequest('GET', new Uri('/')))
+            ->withHeader('Accept', 'text/plain')
+            ->withUri(new Uri('http://new.example:8080/'));
+
+        self::assertSame(['Host', 'Accept'], array_keys($request->getHeaders()));
+        self::assertSame('new.example:8080', $request->getHeaderLine('Host'));
+    }
+
+    public function test_an_attribute_set_to_null_is_returned_instead_of_the_default(): void
+    {
+        $request = $this->request()->withAttribute('user', null);
+
+        self::assertNull($request->getAttribute('user', 'default'));
+        self::assertSame('default', $request->withoutAttribute('user')->getAttribute('user', 'default'));
+    }
+
+    public function test_the_request_target_reduces_leading_slashes_of_the_path(): void
+    {
+        $request = $this->request('http://example.org//valid///path?x=1');
+
+        self::assertSame('/valid///path?x=1', $request->getRequestTarget());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function validMethods(): iterable
+    {
+        yield 'upper case' => ['GET'];
+        yield 'lower case is kept' => ['get'];
+        yield 'extension method' => ['PROPFIND'];
+        yield 'dash' => ['M-SEARCH'];
+        yield 'token symbols' => ["!#$%&'*+.^_`|~"];
+    }
+
+    #[DataProvider('validMethods')]
+    public function test_it_accepts_token_methods(string $method): void
+    {
+        self::assertSame($method, $this->request()->withMethod($method)->getMethod());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidMethods(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'space' => ['GE T'];
+        yield 'CRLF' => ["GET\r\nX-Injected: 1"];
+        yield 'trailing newline' => ["GET\n"];
+        yield 'parenthesis' => ['(GET)'];
+        yield 'slash' => ['GET/'];
+        yield 'non-ASCII' => ["G\u{00C9}T"];
+    }
+
+    #[DataProvider('invalidMethods')]
+    public function test_with_method_rejects_a_method_that_is_not_a_token(string $method): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->request()->withMethod($method);
+    }
+
+    #[DataProvider('invalidMethods')]
+    public function test_the_constructor_rejects_a_method_that_is_not_a_token(string $method): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new ServerRequest($method, new Uri('/'));
     }
 }
