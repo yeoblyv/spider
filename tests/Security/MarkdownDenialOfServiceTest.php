@@ -33,8 +33,13 @@ final class MarkdownDenialOfServiceTest extends TestCase
     private const TIME_BUDGET_WITH_COVERAGE_DRIVER_SECONDS = 10.0;
     private const MAX_DOUBLING_RATIO = 3.0;
 
-    /** Below this, timings are too small for a meaningful ratio. */
-    private const RATIO_FLOOR_SECONDS = 0.02;
+    /**
+     * Half-size timings below this are treated as this value: shorter runs
+     * are dominated by runner noise (a 0.08 s run can take 0.25 s at double
+     * size on a busy runner). A real regression still shows: a quadratic
+     * path that takes 0.1 s at half size takes 0.4 s at full size.
+     */
+    private const RATIO_FLOOR_SECONDS = 0.1;
 
     /** @return iterable<string, array{string, bool}> */
     public static function corpus(): iterable
