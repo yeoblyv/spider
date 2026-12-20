@@ -58,6 +58,18 @@ final class QueryJoinsTest extends TestCase
         self::assertNull($rows[1]['title']);
     }
 
+    public function test_a_left_join_with_where_null_finds_rows_without_a_match(): void
+    {
+        $rows = (new Query($this->db))
+            ->table('authors')
+            ->select('authors.name')
+            ->leftJoin('posts', 'authors.id', '=', 'posts.author_id')
+            ->whereNull('posts.id')
+            ->get();
+
+        self::assertSame([['name' => 'Bob']], $rows);
+    }
+
     public function test_it_rejects_an_invalid_join_table(): void
     {
         $this->expectException(\InvalidArgumentException::class);

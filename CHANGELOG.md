@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Breaking:** `Query::table()` starts a new statement: it returns a new
+  `Query` on the same connection with only the table set and leaves the
+  query it is called on unchanged, so conditions, joins and limits no longer
+  carry over from one `table()` call to the next. A `Query` without a table,
+  such as one the container autowires and shares, is an entry point: its
+  clause and terminal methods throw `LogicException`. Code that called
+  `$query->table('users')` and kept using `$query` must use the returned
+  query instead. The properties of `Query` are private.
+- **Breaking:** `Query::where()` compiles a null value to `IS NULL` in the
+  two-argument form and with `=`, and to `IS NOT NULL` with `!=`. Any other
+  operator with null throws `InvalidArgumentException`. All of them used to
+  compile to a comparison with a bound null, which matches no row.
 - **Breaking:** `PolicyInterface::allows()` and `Gate::allows()`,
   `denies()` and `authorize()` take `?Identity`, where null is a guest.
   Every application policy must change its signature to `?Identity $who`.
@@ -130,6 +142,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `Query::orWhere()`, `whereNull()`, `whereNotNull()`, `whereIn()`,
+  `whereNotIn()`, `whereGroup()` and `orWhereGroup()`. Columns go through
+  the identifier allow-list and values are bound. `whereIn()` with an empty
+  list matches no row and `whereNotIn()` with an empty list excludes nothing;
+  a null in either list throws `InvalidArgumentException`. The skeleton's
+  search uses `whereGroup()` instead of raw SQL.
 - A plugin system. `Spider\Plugin\PluginInterface` has `register()` and
   `boot()`. `ComposerPluginDiscovery` reads `vendor/composer/installed.php`,
   finds the installed packages of type `spider-plugin` and instantiates the
@@ -202,6 +220,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- A `Query` shared through the container no longer carries one statement's
+  conditions into the next, so the persistence guide's overview example
+  counts every published post, and `where($column, null)` matches the rows
+  where the column is NULL.
 - S3 uploads send a Content-Type (`application/octet-stream` unless
   `WriteOptions` names one) and always a Content-Length, and both are
   signed. Uploads used to go out as `application/x-www-form-urlencoded`
