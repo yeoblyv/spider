@@ -51,6 +51,16 @@ final class RedisThrottleStore implements ThrottleStoreInterface
         $this->redis->del($this->attemptsKey($key), $this->lastKey($key), $this->prefix . $key);
     }
 
+    /**
+     * Returns 0 without touching Redis: the store keeps no index of its keys
+     * to scan. Its keys have no expiry either, so state stays until clear()
+     * removes it.
+     */
+    public function prune(\DateTimeImmutable $before): int
+    {
+        return 0;
+    }
+
     private function attemptsKey(string $key): string
     {
         return $this->prefix . $key . ':attempts';

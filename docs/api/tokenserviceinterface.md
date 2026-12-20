@@ -82,3 +82,36 @@ Consumes a refresh token and issues its replacement in the same family. A refres
 **Throws** `ExpiredTokenException` — When it has expired.
 **Since** 1.0.0
 
+### `revokeAllFor(Spider\Security\Auth\Identity $who): int` {#tokenserviceinterface-revokeallfor}
+
+Logs $who out everywhere: revokes every token of the subject, access and refresh tokens alike.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+
+**Returns** `int` — The number of tokens revoked.
+**Since** 1.0.0
+
+### `listFor(Spider\Security\Auth\Identity $who): array` {#tokenserviceinterface-listfor}
+
+The tokens of $who that are still usable, neither revoked nor expired, the latest expiry first. Claims only: plaintexts and hashes are never returned.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+
+**Returns** `list<TokenClaims>`
+**Since** 1.0.0
+
+### `purge(DateTimeImmutable $before): int` {#tokenserviceinterface-purge}
+
+Deletes the tokens that expired, or were revoked, before $before. A purged refresh token is simply unknown: presenting it again is still refused, but no longer detected as reuse, so keep $before at least one refresh-token lifetime in the past.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int` — The number of tokens deleted.
+**Since** 1.0.0
+

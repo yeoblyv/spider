@@ -20,4 +20,10 @@ final class InMemoryRateLimiter implements RateLimiterInterface
 
         return new Decision($count <= $limit, max(0, $limit - $count), $windowSeconds);
     }
+
+    /** Keeps no windows, so there is nothing to prune. */
+    public function prune(\DateTimeImmutable $before): int
+    {
+        return 0;
+    }
 }

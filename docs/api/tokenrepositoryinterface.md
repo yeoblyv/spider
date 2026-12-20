@@ -66,3 +66,47 @@ Revoke the token only if it is not revoked yet. Of several concurrent calls for 
 **Returns** `void`
 **Since** 1.0.0
 
+### `revokeBySubject(string $subjectId): int` {#tokenrepositoryinterface-revokebysubject}
+
+Revokes every token of $subjectId that is not revoked yet.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$subjectId` | `string` |  |
+
+**Returns** `int` — The number of tokens this call revoked.
+**Since** 1.0.0
+
+### `findBySubject(string $subjectId): array` {#tokenrepositoryinterface-findbysubject}
+
+Every token of $subjectId, revoked and expired ones included, the latest expiry first.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$subjectId` | `string` |  |
+
+**Returns** `list<TokenRecord>`
+**Since** 1.0.0
+
+### `deleteBySubject(string $subjectId): int` {#tokenrepositoryinterface-deletebysubject}
+
+Deletes every token of $subjectId, as part of erasing the subject's data.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$subjectId` | `string` |  |
+
+**Returns** `int` — The number of tokens deleted.
+**Since** 1.0.0
+
+### `deleteExpired(DateTimeImmutable $before): int` {#tokenrepositoryinterface-deleteexpired}
+
+Deletes the tokens that expired, or were revoked, before $before.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int` — The number of tokens deleted.
+**Since** 1.0.0
+

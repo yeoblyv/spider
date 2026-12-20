@@ -115,6 +115,33 @@ final class TokenService implements TokenServiceInterface
         return new IssuedToken($id, $plaintext, $record->family, TokenKind::Refresh, $record->scopes, $expiresAt);
     }
 
+    public function revokeAllFor(Identity $who): int
+    {
+        $subjectId = (string)$who->id();
+        $count = $this->repository->revokeBySubject($subjectId);
+        $this->audit->log('token.subject_revoked', $who, "subject:{$subjectId}", ['count' => $count]);
+
+        return $count;
+    }
+
+    public function listFor(Identity $who): array
+    {
+        $now = $this->clock->now();
+        $claims = [];
+        foreach ($this->repository->findBySubject((string)$who->id()) as $record) {
+            if ($record->revokedAt === null && $record->expiresAt > $now) {
+                $claims[] = new TokenClaims($record->id, $record->subjectId, $record->family, $record->kind, $record->scopes, $record->expiresAt);
+            }
+        }
+
+        return $claims;
+    }
+
+    public function purge(\DateTimeImmutable $before): int
+    {
+        return $this->repository->deleteExpired($before);
+    }
+
     /**
      * A single-use refresh token presented a second time means a copy exists
      * somewhere it should not, so the whole family is revoked, not just this

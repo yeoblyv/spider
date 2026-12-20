@@ -51,3 +51,14 @@ Records one more failure for $key "now", returning the updated state.
 **Returns** `void`
 **Since** 1.0.0
 
+### `prune(DateTimeImmutable $before): int` {#throttlestoreinterface-prune}
+
+Deletes the state of every key whose last failure was before $before. The stored keys hold login ids and client addresses, so prune them on a schedule; a cutoff older than the throttle's decay changes no decision.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int` — The number of keys deleted; 0 for a store that cannot list its keys.
+**Since** 1.0.0
+

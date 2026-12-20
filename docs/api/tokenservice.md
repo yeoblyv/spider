@@ -77,3 +77,30 @@ status: draft
 **Returns** `Spider\Security\Token\IssuedToken`
 **Since** 1.0.0
 
+### `revokeAllFor(Spider\Security\Auth\Identity $who): int` {#tokenservice-revokeallfor}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+
+### `listFor(Spider\Security\Auth\Identity $who): array` {#tokenservice-listfor}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+
+**Returns** `array`
+**Since** 1.0.0
+
+### `purge(DateTimeImmutable $before): int` {#tokenservice-purge}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$before` | `DateTimeImmutable` |  |
+
+**Returns** `int`
+**Since** 1.0.0
+

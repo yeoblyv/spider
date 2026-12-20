@@ -203,6 +203,26 @@ final class TokenServiceTest extends TestCase
             {
                 $this->inner->revokeByFamily($family);
             }
+
+            public function revokeBySubject(string $subjectId): int
+            {
+                return $this->inner->revokeBySubject($subjectId);
+            }
+
+            public function findBySubject(string $subjectId): array
+            {
+                return $this->inner->findBySubject($subjectId);
+            }
+
+            public function deleteBySubject(string $subjectId): int
+            {
+                return $this->inner->deleteBySubject($subjectId);
+            }
+
+            public function deleteExpired(\DateTimeImmutable $before): int
+            {
+                return $this->inner->deleteExpired($before);
+            }
         };
         $alerts = new SpyAlertNotifier();
         $service = new TokenService($racing, $this->crypto, new FixedClock(), $alerts);
@@ -255,5 +275,85 @@ final class TokenServiceTest extends TestCase
         foreach ([$access->plaintext, $refresh->plaintext, $rotated->plaintext, 'v1:'] as $secret) {
             self::assertStringNotContainsString($secret, $audit->dump());
         }
+    }
+
+    public function test_revoke_all_for_revokes_every_token_of_the_subject_only(): void
+    {
+        $service = $this->service();
+        $a = new TestIdentity('7');
+        $aTokens = [
+            $service->issue($a),
+            $service->issue($a),
+            $service->issue($a, kind: TokenKind::Refresh),
+        ];
+        $other = $service->issue(new TestIdentity('8'));
+
+        self::assertSame(3, $service->revokeAllFor($a));
+
+        foreach ($aTokens as $issued) {
+            self::assertNull($service->resolve($issued->plaintext));
+        }
+        self::assertNotNull($service->resolve($other->plaintext));
+        self::assertSame(0, $service->revokeAllFor($a), 'Tokens already revoked are not counted again.');
+    }
+
+    public function test_revoke_all_for_is_audited_with_the_count(): void
+    {
+        $audit = new InMemoryAuditLogger();
+        $service = new TokenService($this->repository, $this->crypto, new FixedClock(), audit: $audit);
+        $service->issue(new TestIdentity(7));
+
+        $service->revokeAllFor(new TestIdentity(7));
+
+        $event = $audit->events()[1];
+        self::assertSame('token.subject_revoked', $event['action']);
+        self::assertSame('subject:7', $event['resource']);
+        self::assertSame(['count' => 1], $event['context']);
+    }
+
+    public function test_an_integer_subject_id_matches_the_tokens_issued_for_it(): void
+    {
+        $service = $this->service();
+        $service->issue(new TestIdentity(7));
+
+        self::assertCount(1, $service->listFor(new TestIdentity('7')));
+        self::assertSame(1, $service->revokeAllFor(new TestIdentity(7)));
+    }
+
+    public function test_list_for_returns_only_usable_tokens_as_claims(): void
+    {
+        $now = new \DateTimeImmutable('2026-01-15T12:00:00+00:00');
+        $who = new TestIdentity('7');
+        $earlier = $this->service($now->modify('-2 hours'));
+        $expired = $earlier->issue($who, ttl: 3600);
+        $service = $this->service($now);
+        $short = $service->issue($who, ['posts:read'], ttl: 600);
+        $long = $service->issue($who, ['posts:write'], ttl: 7200, kind: TokenKind::Refresh);
+        $revoked = $service->issue($who);
+        $service->revoke($revoked->id);
+        $service->issue(new TestIdentity('8'));
+
+        $claims = $service->listFor($who);
+
+        self::assertSame([$long->id, $short->id], array_map(static fn ($c) => $c->id, $claims));
+        self::assertSame(['posts:write'], $claims[0]->scopes);
+        self::assertSame(TokenKind::Refresh, $claims[0]->kind);
+        self::assertNotContains($expired->id, array_map(static fn ($c) => $c->id, $claims));
+        foreach ($claims as $claim) {
+            self::assertSame('7', $claim->subjectId);
+            self::assertStringNotContainsString($long->plaintext, serialize($claim));
+        }
+    }
+
+    public function test_purge_deletes_through_the_repository(): void
+    {
+        $now = new \DateTimeImmutable('2026-01-15T12:00:00+00:00');
+        $old = $this->service($now->modify('-3 days'))->issue(new TestIdentity('7'), ttl: 60);
+        $current = $this->service($now)->issue(new TestIdentity('7'), ttl: 60);
+
+        self::assertSame(1, $this->service($now)->purge($now->modify('-1 day')));
+
+        self::assertSame([$current->id], array_map(static fn ($r) => $r->id, $this->repository->findBySubject('7')));
+        self::assertNotSame($old->id, $current->id);
     }
 }

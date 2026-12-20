@@ -91,6 +91,11 @@ final class DatabaseRateLimiter implements RateLimiterInterface
         throw new \RuntimeException('Could not record the rate limit hit.', 0, $failure);
     }
 
+    public function prune(\DateTimeImmutable $before): int
+    {
+        return $this->query()->where('window_expires_at', '<', $this->format($before))->delete();
+    }
+
     private function query(): Query
     {
         return (new Query($this->db))->table($this->table);

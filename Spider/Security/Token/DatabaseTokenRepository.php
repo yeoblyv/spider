@@ -65,6 +65,40 @@ final class DatabaseTokenRepository implements TokenRepositoryInterface
         $this->query()->where('family', $family)->update(['revoked_at' => $this->format($this->clock->now())]);
     }
 
+    public function revokeBySubject(string $subjectId): int
+    {
+        return $this->query()
+            ->where('subject_id', $subjectId)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => $this->format($this->clock->now())]);
+    }
+
+    public function findBySubject(string $subjectId): array
+    {
+        $rows = $this->query()
+            ->where('subject_id', $subjectId)
+            ->orderBy('expires_at', 'DESC')
+            ->orderBy('id')
+            ->get();
+
+        return array_values(array_map($this->hydrate(...), $rows));
+    }
+
+    public function deleteBySubject(string $subjectId): int
+    {
+        return $this->query()->where('subject_id', $subjectId)->delete();
+    }
+
+    public function deleteExpired(\DateTimeImmutable $before): int
+    {
+        $cutoff = $this->format($before);
+
+        return $this->query()
+            ->where('expires_at', '<', $cutoff)
+            ->orWhere('revoked_at', '<', $cutoff)
+            ->delete();
+    }
+
     private function query(): Query
     {
         return (new Query($this->db))->table($this->table);

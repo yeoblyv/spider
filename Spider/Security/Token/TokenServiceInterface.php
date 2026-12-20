@@ -43,4 +43,37 @@ interface TokenServiceInterface
      * @throws ExpiredTokenException When it has expired.
      */
     public function rotate(string $plaintextRefreshToken, int $ttl = 3600): IssuedToken;
+
+    /**
+     * Logs $who out everywhere: revokes every token of the subject, access
+     * and refresh tokens alike.
+     *
+     * @return int The number of tokens revoked.
+     *
+     * @since 1.0.0
+     */
+    public function revokeAllFor(Identity $who): int;
+
+    /**
+     * The tokens of $who that are still usable, neither revoked nor expired,
+     * the latest expiry first. Claims only: plaintexts and hashes are never
+     * returned.
+     *
+     * @return list<TokenClaims>
+     *
+     * @since 1.0.0
+     */
+    public function listFor(Identity $who): array;
+
+    /**
+     * Deletes the tokens that expired, or were revoked, before $before. A
+     * purged refresh token is simply unknown: presenting it again is still
+     * refused, but no longer detected as reuse, so keep $before at least one
+     * refresh-token lifetime in the past.
+     *
+     * @return int The number of tokens deleted.
+     *
+     * @since 1.0.0
+     */
+    public function purge(\DateTimeImmutable $before): int;
 }

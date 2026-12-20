@@ -142,6 +142,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- Lifecycle operations for the token, login-throttle and rate-limit
+  stores. `TokenServiceInterface::revokeAllFor()` logs a subject out
+  everywhere, `listFor()` lists its usable tokens as claims and
+  `purge()` deletes expired and revoked tokens before a cutoff.
+  `TokenRepositoryInterface` gains `revokeBySubject()`,
+  `findBySubject()`, `deleteBySubject()` (for erasure) and
+  `deleteExpired()`, and `ThrottleStoreInterface` and
+  `RateLimiterInterface` gain `prune()`. Custom implementations of these
+  interfaces must add the methods. ADR-0008 records the decision.
 - `Query::orWhere()`, `whereNull()`, `whereNotNull()`, `whereIn()`,
   `whereNotIn()`, `whereGroup()` and `orWhereGroup()`. Columns go through
   the identifier allow-list and values are bound. `whereIn()` with an empty

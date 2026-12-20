@@ -74,4 +74,53 @@ final class InMemoryTokenRepository implements TokenRepositoryInterface
             }
         }
     }
+
+    public function revokeBySubject(string $subjectId): int
+    {
+        $count = 0;
+        foreach ($this->byHash as $hash => $record) {
+            if ($record->subjectId === $subjectId && $record->revokedAt === null) {
+                $this->byHash[$hash] = new TokenRecord(
+                    $record->id,
+                    $record->hash,
+                    $record->subjectId,
+                    $record->family,
+                    $record->kind,
+                    $record->scopes,
+                    $record->expiresAt,
+                    revokedAt: new \DateTimeImmutable(),
+                );
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    public function findBySubject(string $subjectId): array
+    {
+        $records = array_values(array_filter($this->byHash, static fn (TokenRecord $record): bool => $record->subjectId === $subjectId));
+        usort($records, static fn (TokenRecord $a, TokenRecord $b): int => [$b->expiresAt, $a->id] <=> [$a->expiresAt, $b->id]);
+
+        return $records;
+    }
+
+    public function deleteBySubject(string $subjectId): int
+    {
+        $before = count($this->byHash);
+        $this->byHash = array_filter($this->byHash, static fn (TokenRecord $record): bool => $record->subjectId !== $subjectId);
+
+        return $before - count($this->byHash);
+    }
+
+    public function deleteExpired(\DateTimeImmutable $before): int
+    {
+        $count = count($this->byHash);
+        $this->byHash = array_filter(
+            $this->byHash,
+            static fn (TokenRecord $record): bool => $record->expiresAt >= $before && ($record->revokedAt === null || $record->revokedAt >= $before),
+        );
+
+        return $count - count($this->byHash);
+    }
 }

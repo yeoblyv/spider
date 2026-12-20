@@ -93,4 +93,22 @@ final class DatabaseThrottleStoreTest extends TestCase
         self::assertSame(1, $state->attempts);
         self::assertSame(1, $this->store->get('k')?->attempts);
     }
+
+    public function test_prune_deletes_only_keys_whose_last_failure_is_before_the_cutoff(): void
+    {
+        $cutoff = new \DateTimeImmutable('2026-01-15T12:00:00+00:00');
+        $this->store->increment('old', $cutoff->modify('-1 second'));
+        $this->store->increment('at-cutoff', $cutoff);
+        $this->store->increment('recent', $cutoff->modify('+1 hour'));
+        $this->store->increment('renewed', $cutoff->modify('-2 days'));
+        $this->store->increment('renewed', $cutoff->modify('+1 minute'));
+
+        self::assertSame(1, $this->store->prune($cutoff->setTimezone(new \DateTimeZone('Asia/Tokyo'))));
+
+        self::assertNull($this->store->get('old'));
+        self::assertNotNull($this->store->get('at-cutoff'));
+        self::assertNotNull($this->store->get('recent'));
+        self::assertSame(2, $this->store->get('renewed')?->attempts);
+        self::assertSame(0, $this->store->prune($cutoff));
+    }
 }
