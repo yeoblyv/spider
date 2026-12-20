@@ -60,6 +60,30 @@ An unknown identifier still runs a full `password_verify()`-shaped check against
 
 **`BearerGuard`** and **`ApiKeyGuard`** — both extend `AbstractTokenGuard`, which resolves an `Authorization: Bearer <token>` or `X-Api-Key: <token>` header (respectively) through `TokenServiceInterface::resolve()`. Neither has a meaningful `attempt(string $id, string $secret)` — a token guard authenticates from a presented token, not an id/secret pair — so that method throws `\BadMethodCallException`.
 
+Token guards authenticate only the token kinds they accept: access tokens by default (`TokenKind::Access`). A refresh token never authenticates a request; it is accepted only by `TokenServiceInterface::rotate()`. To accept other kinds, pass them as the last constructor argument, for example `new BearerGuard($request, $tokens, $credentials, [TokenKind::Access, TokenKind::Refresh])`. Both guards implement `TokenGuardInterface`, whose `claims()` returns the presented token's `TokenClaims` (id, subject, family, kind, scopes, expiry). `logout()` on a token guard revokes the presented token, so the same plaintext stops working immediately.
+
+`ApiAuthMiddleware` attaches the identity as the `identity` request attribute and, for a token guard, the claims as `auth.claims` (`ApiAuthMiddleware::CLAIMS_ATTRIBUTE`). `RequireScopeMiddleware` runs after it and requires every listed scope. Without claims it answers 401; with a missing scope it answers 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`. Register it as a container service and attach it to routes through a `MiddlewareReference`, so cached routes can restore it:
+
+```php
+$di->set('scope.reports.read', fn () => new RequireScopeMiddleware(['reports:read']));
+
+$routes->add(
+    Route::controller(HttpMethod::GET, '/reports', ReportController::class, 'index')
+        ->middleware(new MiddlewareReference($di, 'scope.reports.read'))
+);
+```
+
+Security failures are answered by status, never by a 500 and never with their message:
+
+| Exception | Web pipeline (`ErrorMiddleware`) | API pipeline (`ApiErrorMiddleware`) |
+|---|---|---|
+| `AuthenticationException` | 401 | 401 problem+json, `WWW-Authenticate: Bearer` |
+| `TokenException` (`InvalidTokenException`, `ExpiredTokenException`, `TokenReuseException`) | 401 | 401 problem+json, `WWW-Authenticate: Bearer` |
+| `AuthorizationException` (a `Gate` denial) | 403 | 403 problem+json |
+| `ValidationException` | 422 | 422 problem+json with field errors |
+
+These are expected outcomes: they are logged at warning with the exception class only and never sent to the error reporter.
+
 ## TokenService and refresh rotation
 
 A token's plaintext is generated once, ≥256 bits of entropy, shown to the caller exactly one time (`IssuedToken::$plaintext`), and never stored:

@@ -15,6 +15,9 @@ use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\Api\ApiAuthMiddleware;
 use Spider\Security\Auth\GuardInterface;
 use Spider\Security\Auth\Identity;
+use Spider\Security\Auth\TokenGuardInterface;
+use Spider\Security\Token\TokenClaims;
+use Spider\Security\Token\TokenKind;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 
 final class ApiAuthMiddlewareTest extends TestCase
@@ -103,5 +106,48 @@ final class ApiAuthMiddlewareTest extends TestCase
         } catch (UnauthorizedHttpException $e) {
             self::assertSame('ApiKey', $e->getHeaders()['WWW-Authenticate']);
         }
+    }
+
+    public function test_a_token_guard_attaches_the_token_claims(): void
+    {
+        $claims = new TokenClaims('t1', '1', 'f1', TokenKind::Access, ['read'], new \DateTimeImmutable('+1 hour'));
+        $guard = new class ($claims) implements TokenGuardInterface {
+            public function __construct(private readonly TokenClaims $claims)
+            {
+            }
+            public function attempt(string $id, string $secret): Identity
+            {
+                throw new \BadMethodCallException('not used');
+            }
+            public function check(): bool
+            {
+                return true;
+            }
+            public function user(): Identity
+            {
+                return new TestIdentity('1');
+            }
+            public function logout(): void
+            {
+            }
+            public function claims(): TokenClaims
+            {
+                return $this->claims;
+            }
+        };
+        [$handler, $captured] = $this->capturingHandler();
+
+        (new ApiAuthMiddleware($guard))->process($this->request(), $handler);
+
+        self::assertSame($claims, $captured()?->getAttribute(ApiAuthMiddleware::CLAIMS_ATTRIBUTE));
+    }
+
+    public function test_a_guard_without_tokens_attaches_no_claims(): void
+    {
+        [$handler, $captured] = $this->capturingHandler();
+
+        (new ApiAuthMiddleware($this->guard(new TestIdentity('1'))))->process($this->request(), $handler);
+
+        self::assertNull($captured()?->getAttribute(ApiAuthMiddleware::CLAIMS_ATTRIBUTE));
     }
 }

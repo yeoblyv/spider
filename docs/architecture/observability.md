@@ -82,7 +82,7 @@ A deployment that needs real cross-request aggregation implements `MetricsInterf
 
 ## Alerting vs. error reporting
 
-Two interfaces exist side by side for a reason: `ErrorReporterInterface` is for an unexpected, unhandled exception (the kind an external tracker like Sentry pages someone for); `AlertNotifierInterface` is for an event that's working *exactly as designed* but still needs a human's attention — refresh-token reuse, a login lockout. `ErrorMiddleware`/`ApiErrorMiddleware` forward to the former, excluding expected conditions (`HttpException`, `ValidationException`); `TokenService` and `Throttler` call the latter directly at the exact point they detect the condition:
+Two interfaces exist side by side for a reason: `ErrorReporterInterface` is for an unexpected, unhandled exception (the kind an external tracker like Sentry pages someone for); `AlertNotifierInterface` is for an event that's working *exactly as designed* but still needs a human's attention — refresh-token reuse, a login lockout. `ErrorMiddleware`/`ApiErrorMiddleware` forward to the former, excluding expected conditions (`HttpException`, `ValidationException`, and the security exceptions `AuthenticationException`, `TokenException` and `AuthorizationException`); `TokenService` and `Throttler` call the latter directly at the exact point they detect the condition:
 
 ```php
 $this->alerts->alert(

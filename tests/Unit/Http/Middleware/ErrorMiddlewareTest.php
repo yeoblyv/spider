@@ -13,6 +13,10 @@ use Spider\Http\Message\Response;
 use Spider\Http\Message\ServerRequest;
 use Spider\Http\Message\Uri;
 use Spider\Http\Middleware\ErrorMiddleware;
+use Spider\Security\Auth\AuthenticationException;
+use Spider\Security\Authorization\AuthorizationException;
+use Spider\Security\Token\InvalidTokenException;
+use Spider\Validation\ValidationException;
 use Tests\Fixtures\Observability\ErrorReporting\InMemoryErrorReporter;
 
 final class ErrorMiddlewareTest extends TestCase
@@ -80,6 +84,27 @@ final class ErrorMiddlewareTest extends TestCase
 
         (new ErrorMiddleware(reporter: $reporter))->process($this->request(), $this->throwing(new NotFoundHttpException()));
 
+        self::assertSame([], $reporter->reports());
+    }
+
+    /** @return iterable<string, array{\Throwable, int, string}> */
+    public static function expectedRejections(): iterable
+    {
+        yield 'authentication' => [new AuthenticationException('Invalid credentials for bob.'), 401, '401 Unauthorized'];
+        yield 'token' => [new InvalidTokenException('Invalid refresh token.'), 401, '401 Unauthorized'];
+        yield 'authorization' => [new AuthorizationException('Not authorized to "delete" this resource.'), 403, '403 Forbidden'];
+        yield 'validation' => [new ValidationException(['email' => ['The email is invalid.']]), 422, '422 Unprocessable Entity'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('expectedRejections')]
+    public function test_security_and_validation_failures_map_to_their_status_without_a_report(\Throwable $exception, int $status, string $body): void
+    {
+        $reporter = new InMemoryErrorReporter();
+
+        $response = (new ErrorMiddleware(reporter: $reporter))->process($this->request(), $this->throwing($exception));
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame($body, (string) $response->getBody());
         self::assertSame([], $reporter->reports());
     }
 }
