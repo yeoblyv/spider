@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Controllers\HomeController;
+use App\Controllers\LoginController;
 use App\Controllers\SearchController;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -64,7 +66,6 @@ use Spider\Path\PathProvider;
 use Spider\Queue\DatabaseQueue;
 use Spider\Queue\QueueInterface;
 use Spider\Routing\Dispatcher;
-use Spider\Routing\HandlerType;
 use Spider\Routing\Route;
 use Spider\Routing\RouteCache;
 use Spider\Routing\RouteCollection;
@@ -319,16 +320,12 @@ return (static function (): Container {
     });
 
     // Always builds the live route table — the source route:cache snapshots.
-    $di->set('__fresh_routes', function ($c) {
-        /** @var \Spider\Path\PathProvider $paths */
-        $paths = $c->get(PathProvider::class);
-        $public = $paths->getBasePath('public');
-
+    $di->set('__fresh_routes', function () {
         $routes = new RouteCollection();
 
-        $routes->add(new Route(HttpMethod::GET, '/login', HandlerType::SERVER, $public . '/login.php'));
-        $routes->add(new Route(HttpMethod::POST, '/login', HandlerType::SERVER, $public . '/login.post.php'));
-
+        $routes->add(Route::controller(HttpMethod::GET, '/', HomeController::class, 'index'));
+        $routes->add(Route::controller(HttpMethod::GET, '/login', LoginController::class, 'show'));
+        $routes->add(Route::controller(HttpMethod::POST, '/login', LoginController::class, 'submit'));
         $routes->add(Route::controller(HttpMethod::GET, '/search', SearchController::class, 'index'));
 
         // Own pipeline (see index.php's $apiMiddlewares): no session, CSRF,
@@ -372,14 +369,18 @@ return (static function (): Container {
     $di->set(SecurityHeadersMiddleware::class, fn ($c) => new SecurityHeadersMiddleware(
         $c->get(Nonce::class),
         true,
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; base-uri 'self'; frame-ancestors 'self'"
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'; base-uri 'self'; frame-ancestors 'self'"
     ));
 
+    // Error pages live outside the web root, so they can never be requested directly.
     $di->set('__error_tpl', function ($c) {
         /** @var \Spider\Path\PathProvider $paths */
         $paths = $c->get(PathProvider::class);
+        $errors = $paths->getBasePath('private') . '/App/Views/errors';
+
         return [
-            '404' => $paths->getBasePath('public') . '/errors/404.php',
+            404 => $errors . '/404.php',
+            500 => $errors . '/500.php',
         ];
     });
 
