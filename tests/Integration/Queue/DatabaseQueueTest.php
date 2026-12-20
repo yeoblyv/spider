@@ -5,27 +5,33 @@ declare(strict_types=1);
 namespace Tests\Integration\Queue;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Queue\DatabaseQueue;
 use Spider\Queue\RetryPolicy;
 use Tests\Fixtures\Clock\MutableClock;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 use Tests\Fixtures\Queue\SpyJob;
 
 final class DatabaseQueueTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
     private \DateTimeImmutable $now;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
+        $this->db = TestDatabase::create();
         $registry = new MigrationRegistry();
         $registry->addPath(__DIR__ . '/../../../Spider/Queue/Migrations');
         (new MigrationRunner($this->db, $registry))->up();
 
         $this->now = new \DateTimeImmutable('2026-01-01T00:00:00+00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     private function queue(?MutableClock $clock = null, ?RetryPolicy $retryPolicy = null, int $visibilityTimeoutSeconds = 60): DatabaseQueue
@@ -65,8 +71,12 @@ final class DatabaseQueueTest extends TestCase
 
     public function test_jobs_pop_in_fifo_order(): void
     {
-        $queue = $this->queue();
+        // Jobs that become available in the same second have no defined
+        // order, so the two pushes are a second apart.
+        $clock = new MutableClock($this->now);
+        $queue = $this->queue($clock);
         $queue->push(new SpyJob('first'));
+        $clock->set($this->now->modify('+1 second'));
         $queue->push(new SpyJob('second'));
 
         $first = $queue->pop();

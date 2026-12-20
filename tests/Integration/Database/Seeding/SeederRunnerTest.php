@@ -9,16 +9,21 @@ use Spider\Database\DatabaseInterface;
 use Spider\Database\Seeding\SeederInterface;
 use Spider\Database\Seeding\SeederRegistry;
 use Spider\Database\Seeding\SeederRunner;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class SeederRunnerTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
-        $this->db->query('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL)');
+        $this->db = TestDatabase::create();
+        $this->db->query('CREATE TABLE tags (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', name TEXT NOT NULL)');
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     public function test_it_runs_every_registered_seeder_in_order(): void

@@ -5,19 +5,25 @@ declare(strict_types=1);
 namespace Tests\Integration\Database;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Query;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class QueryTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
+        $this->db = TestDatabase::create();
         $this->db->query(
-            'CREATE TABLE articles (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, views INTEGER)'
+            'CREATE TABLE articles (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', title TEXT, views INTEGER)'
         );
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     private function query(): Query
@@ -93,7 +99,7 @@ final class QueryTest extends TestCase
     /** @return iterable<string, array{0: callable(Query): mixed}> */
     public static function identifierInjectionPoints(): iterable
     {
-        yield 'table' => [fn (Query $q) => (new Query(new SqliteDatabase()))->table('users; DROP TABLE users; --')];
+        yield 'table' => [fn (Query $q) => $q->table('users; DROP TABLE users; --')];
         yield 'select column' => [fn (Query $q) => $q->select('id, name); DROP TABLE users; --')];
         yield 'where column' => [fn (Query $q) => $q->where('id = 1); DROP TABLE users; --', '=', 1)];
         yield 'orderBy column' => [fn (Query $q) => $q->orderBy('id; DROP TABLE users; --')];

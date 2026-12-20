@@ -5,23 +5,29 @@ declare(strict_types=1);
 namespace Tests\Integration\Http\RateLimit;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Http\RateLimit\DatabaseRateLimiter;
 use Tests\Fixtures\Clock\FixedClock;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class DatabaseRateLimiterTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
+        $this->db = TestDatabase::create();
 
         $registry = new MigrationRegistry();
         $registry->addPath(__DIR__ . '/../../../../Spider/Http/RateLimit/Migrations');
         (new MigrationRunner($this->db, $registry))->up();
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     private function limiter(?\DateTimeImmutable $now = null): DatabaseRateLimiter

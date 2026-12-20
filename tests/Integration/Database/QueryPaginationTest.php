@@ -5,20 +5,26 @@ declare(strict_types=1);
 namespace Tests\Integration\Database;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Query;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class QueryPaginationTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
-        $this->db->query('CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)');
+        $this->db = TestDatabase::create();
+        $this->db->query('CREATE TABLE items (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', name TEXT)');
         for ($i = 1; $i <= 25; $i++) {
             $this->query()->insert(['name' => "item-{$i}"]);
         }
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     private function query(): Query

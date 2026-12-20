@@ -51,7 +51,7 @@ A layered pyramid: many fast unit tests, fewer integration tests, a thin layer o
 | Layer | Scope | Speed | Notes |
 |---|---|---|---|
 | **Unit** | One class in isolation, collaborators faked | ms | Router, Container, Query builder, `SafePath`, `PathPattern`, config/Markdown parsers, value objects |
-| **Integration** | Several components together | tens of ms | Middleware pipeline, container wiring, config loading, DB layer against SQLite `:memory:` |
+| **Integration** | Several components together | tens of ms | Middleware pipeline, container wiring, config loading, DB layer against SQLite `:memory:` locally and MySQL 8.0 and 8.4 in CI |
 | **Functional (HTTP)** | Full request → kernel → response | tens of ms | Route → controller → response; API endpoints via a test kernel harness |
 | **Contract** | Interface conformance | ms | PSR-11/PSR-3 compliance, plugin `PluginInterface`, API schema (OpenAPI) |
 | **End-to-end** | Reference app smoke path | seconds | A minimal boot-and-request check per release |
@@ -133,7 +133,7 @@ Testability is a design requirement, not an afterthought.
 - **Clock:** time-dependent code (sessions, token expiry, cache TTL) depends on an injectable `Clock`; tests use a fixed clock.
 - **Randomness:** token/nonce generation depends on an injectable random source; tests use a seeded fake to get reproducible values.
 - **Filesystem:** tests write only to a per-test temp directory, cleaned in `tearDown`.
-- **Database:** each test runs in a transaction rolled back at teardown; default engine is SQLite `:memory:`.
+- **Database:** integration tests get their database from `Tests\Fixtures\Database\TestDatabase::create()`. It returns a fresh SQLite `:memory:` database, or, when `SPIDER_TEST_MYSQL_HOST` is set, the production MySQL driver on a schema whose tables are dropped before each test. Tests that create tables use `TestDatabase::autoIncrementPrimaryKey()` for portable DDL and call `TestDatabase::release()` in `tearDown()` to roll back a transaction a failed test left open.
 - **No global state:** the removal of static facades and `$GLOBALS` (security spec [R2]) is what makes parallel, isolated tests possible.
 
 ## 5. Conventions
@@ -202,11 +202,30 @@ php scripts/check_coverage.php 80 < coverage.xml
 
 ## 8. CI integration
 
-- CI runs on pull requests and pushes to `main`. GitHub requires the nine PHP matrix jobs, gitleaks and Semgrep before merging to `main`.
+- CI runs on pull requests and pushes to `main`. GitHub requires the nine PHP matrix jobs, the two MySQL jobs, gitleaks and Semgrep (13 checks) before merging to `main`.
+- The MySQL jobs (`MySQL 8.0 / PHP 8.3` and `MySQL 8.4 / PHP 8.3`) run the whole suite, including the security suite, against a MySQL service container through the production MySQL driver. MySQL-only tests skip themselves in the other jobs.
 - The matrix runs PHP 8.3, 8.4 and 8.5 on Ubuntu, macOS and Windows. Each job validates the Composer manifest, installs from the lock file, audits dependencies, checks style, runs PHPStan and executes PHPUnit, including the security suite.
 - The Ubuntu PHP 8.3 job enforces 80% line coverage, publishes Clover and CycloneDX reports, and tests clean consumer installs at both ends of the supported dependency ranges.
 - The daily dependency audit checks the committed lock file and fresh consumer dependency resolutions. Its JSON report is available in GitHub Actions. Semgrep publishes its SARIF report in CI.
 - Use the manual CI run to verify a candidate commit and its artifacts before tagging.
+
+### Running the suite against MySQL locally
+
+Start a throwaway server in a temporary data directory, create the schema, and
+export the connection variables:
+
+```bash
+mysqld --no-defaults --initialize-insecure --datadir=/tmp/spider-mysql
+mysqld --no-defaults --datadir=/tmp/spider-mysql --port=33061 --bind-address=127.0.0.1 \
+  --socket=/tmp/spider-mysql.sock --mysqlx=OFF --skip-log-bin &
+mysql --no-defaults -uroot -h127.0.0.1 -P33061 -e 'CREATE DATABASE spider_test'
+export SPIDER_TEST_MYSQL_HOST=127.0.0.1 SPIDER_TEST_MYSQL_PORT=33061 \
+  SPIDER_TEST_MYSQL_USER=root SPIDER_TEST_MYSQL_PASSWORD= SPIDER_TEST_MYSQL_DATABASE=spider_test
+vendor/bin/phpunit --exclude-testsuite security && vendor/bin/phpunit --testsuite security
+```
+
+The suite drops every table in that schema, so never point it at a database
+that holds data you need.
 
 ## 9. Procedure & workflow
 
@@ -239,12 +258,12 @@ php scripts/check_coverage.php 80 < coverage.xml
 - [ ] Bug/security fix has a named regression test.
 - [ ] The security suite passes.
 - [ ] Coverage meets the 80% limit. PHPUnit reports zero risky tests, warnings and deprecations.
-- [ ] Tests are deterministic and isolated (injected clock/RNG, temp FS, rolled-back DB).
+- [ ] Tests are deterministic and isolated (injected clock/RNG, temp FS, a fresh database per test).
 - [ ] CI matrix green across supported PHP versions.
 
 ## Open decisions
 
-- **DB engine for integration tests.** SQLite `:memory:` only (fast) vs SQLite + MySQL matrix (fidelity). *Default:* SQLite by default, MySQL in the CI matrix.
+- **DB engine for integration tests.** Decided: SQLite `:memory:` by default; MySQL 8.0 and 8.4 in two required CI jobs.
 - **Fuzzing tool.** In-house generator vs a dedicated PHP fuzzer. *Default:* property-based tests now, dedicated fuzzer in phase S5 of the security spec [R2].
 
 ## References

@@ -5,20 +5,26 @@ declare(strict_types=1);
 namespace Tests\Integration\Database;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Query;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class QueryAggregatesTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
-        $this->db->query('CREATE TABLE sales (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER)');
+        $this->db = TestDatabase::create();
+        $this->db->query('CREATE TABLE sales (id ' . TestDatabase::autoIncrementPrimaryKey($this->db) . ', amount INTEGER)');
         foreach ([10, 20, 30] as $amount) {
             $this->query()->insert(['amount' => $amount]);
         }
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     private function query(): Query

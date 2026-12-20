@@ -12,8 +12,10 @@ use Spider\Database\Migration\MigrationLockInterface;
 use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Database\Migration\MigrationStatus;
+use Spider\Database\MySQL\Connection;
 use Tests\Fixtures\Database\ImplicitCommitDatabase;
 use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class MigrationRunnerTest extends TestCase
 {
@@ -24,6 +26,7 @@ final class MigrationRunnerTest extends TestCase
     {
         yield 'sqlite' => ['sqlite'];
         yield 'implicit-commit' => ['implicit-commit'];
+        yield 'mysql' => ['mysql'];
     }
 
     #[DataProvider('databaseProvider')]
@@ -151,12 +154,15 @@ PHP
                 self::assertSame($version, $e->version());
                 self::assertStringContainsString($version, $e->getMessage());
                 self::assertNotNull($e->getPrevious());
-                self::assertStringContainsString('this_table_does_not_exist', $e->getPrevious()->getMessage());
+                // The MySQL driver deliberately hides driver text behind a
+                // generic message; SQLite passes the driver message through.
+                $expected = $db instanceof Connection ? 'SQL Execution Error.' : 'this_table_does_not_exist';
+                self::assertStringContainsString($expected, $e->getPrevious()->getMessage());
             }
 
             self::assertSame([$version => MigrationStatus::Pending], $runner->status());
-            $table = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'partial_changes'")->fetch();
-            self::assertSame('partial_changes', $table['name']);
+            // The table created before the failing statement is left behind.
+            self::assertSame(0, (int) $db->query('SELECT COUNT(*) FROM partial_changes')->fetchColumn());
         } finally {
             unlink($file);
             rmdir($dir);
@@ -278,6 +284,9 @@ PHP
         return match ($driver) {
             'sqlite' => new SqliteDatabase(),
             'implicit-commit' => new ImplicitCommitDatabase(),
+            'mysql' => TestDatabase::mysqlConfigured()
+                ? TestDatabase::create()
+                : self::markTestSkipped('Set SPIDER_TEST_MYSQL_HOST to run the MySQL cases.'),
             default => throw new \InvalidArgumentException("Unknown database fixture: {$driver}"),
         };
     }

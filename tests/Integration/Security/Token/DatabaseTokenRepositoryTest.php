@@ -5,28 +5,34 @@ declare(strict_types=1);
 namespace Tests\Integration\Security\Token;
 
 use PHPUnit\Framework\TestCase;
+use Spider\Database\DatabaseInterface;
 use Spider\Database\Migration\MigrationRegistry;
 use Spider\Database\Migration\MigrationRunner;
 use Spider\Security\Token\DatabaseTokenRepository;
 use Spider\Security\Token\TokenKind;
 use Spider\Security\Token\TokenRecord;
 use Tests\Fixtures\Clock\FixedClock;
-use Tests\Fixtures\Database\SqliteDatabase;
+use Tests\Fixtures\Database\TestDatabase;
 
 final class DatabaseTokenRepositoryTest extends TestCase
 {
-    private SqliteDatabase $db;
+    private DatabaseInterface $db;
     private DatabaseTokenRepository $repository;
 
     protected function setUp(): void
     {
-        $this->db = new SqliteDatabase();
+        $this->db = TestDatabase::create();
 
         $registry = new MigrationRegistry();
         $registry->addPath(__DIR__ . '/../../../../Spider/Security/Token/Migrations');
         (new MigrationRunner($this->db, $registry))->up();
 
         $this->repository = new DatabaseTokenRepository($this->db, new FixedClock());
+    }
+
+    protected function tearDown(): void
+    {
+        TestDatabase::release($this->db);
     }
 
     private function record(string $id = 'tok-1', string $hash = 'hash-1', ?\DateTimeImmutable $revokedAt = null): TokenRecord
@@ -86,7 +92,9 @@ final class DatabaseTokenRepositoryTest extends TestCase
     {
         $this->repository->insert($this->record('tok-1', 'same-hash'));
 
-        $this->expectException(\PDOException::class);
+        // The MySQL driver rethrows driver errors as RuntimeException; PDOException
+        // (SQLite) is a subclass.
+        $this->expectException(\RuntimeException::class);
         $this->repository->insert($this->record('tok-2', 'same-hash'));
     }
 
