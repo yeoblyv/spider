@@ -19,10 +19,17 @@ use Spider\Config\EnvLoader;
 use Spider\Config\FileConfig;
 use Spider\Config\Parser\IniParser;
 use Spider\Config\Parser\JsonParser;
+use Spider\Console\Command\MakeMigrationCommand;
 use Spider\Container\AutowiringCache;
 use Spider\Container\Container;
 use Spider\Database\DatabaseInterface;
+use Spider\Database\Migration\FrameworkMigrations;
+use Spider\Database\Migration\MigrationRegistry;
+use Spider\Database\Migration\MigrationRunner;
+use Spider\Database\Migration\MySqlMigrationLock;
 use Spider\Database\MySQL\Connection as MySqlConnection;
+use Spider\Database\Seeding\SeederRegistry;
+use Spider\Database\Seeding\SeederRunner;
 use Spider\Filesystem\FilesystemInterface;
 use Spider\Filesystem\Http\StreamHttpClient;
 use Spider\Filesystem\LocalFilesystem;
@@ -162,6 +169,31 @@ return (static function (): Container {
             $logger
         );
     });
+
+    $di->set(MigrationRegistry::class, function () use ($paths): MigrationRegistry {
+        $registry = new MigrationRegistry();
+        foreach (FrameworkMigrations::paths() as $path) {
+            $registry->addPath($path);
+        }
+        $registry->addPath($paths->getBasePath('private') . '/' . MakeMigrationCommand::DIRECTORY);
+
+        return $registry;
+    });
+    $di->set(MigrationRunner::class, fn ($c) => new MigrationRunner(
+        $c->get(DatabaseInterface::class),
+        $c->get(MigrationRegistry::class),
+        new MySqlMigrationLock($c->get(DatabaseInterface::class)),
+    ));
+    $di->set(SeederRegistry::class, function () use ($paths): SeederRegistry {
+        $registry = new SeederRegistry();
+        $registry->addPath($paths->getBasePath('private') . '/App/Database/Seeders');
+
+        return $registry;
+    });
+    $di->set(SeederRunner::class, fn ($c) => new SeederRunner(
+        $c->get(DatabaseInterface::class),
+        $c->get(SeederRegistry::class),
+    ));
 
     $di->set(StaticFileServer::class, fn ($c) => new StaticFileServer($c->get(ClockInterface::class)));
 

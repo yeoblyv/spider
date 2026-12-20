@@ -27,8 +27,8 @@ Runs every registered seeder, each inside its own transaction.
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `run(): void` {#seederrunner-run}
+### `run(): int` {#seederrunner-run}
 
-**Returns** `void`
+**Returns** `int` — The number of seeders run.
 **Since** 1.0.0
 

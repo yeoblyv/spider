@@ -66,6 +66,9 @@ composer run-script post-create-project-cmd
 my-app/
 ├── Private/
 │   ├── App/          # Application code (App\ namespace): controllers, views
+│   │   └── Database/
+│   │       ├── Migrations/ # Application migration files
+│   │       └── Seeders/    # Application seeder files
 │   ├── Configs/      # config.ini / conf.json
 │   ├── Lang/         # Translation message files, one directory per locale
 │   ├── Storage/      # Local filesystem uploads, created on demand, git-ignored
@@ -90,6 +93,27 @@ Spider uses environment variables for environment-specific configuration, keepin
 
 1. `create-project` creates `.env` from `.env.example` with a fresh `APP_KEY`. Without it, copy the file yourself and set `APP_KEY` to `php -r "echo base64_encode(random_bytes(32));"`.
 2. Fill in your database credentials.
+3. Create the database before the first migration:
+
+```sql
+CREATE DATABASE spider CHARACTER SET utf8mb4;
+```
+
+4. Apply the framework and application schema:
+
+```bash
+php bin/spider migrate
+```
+
+5. If the application defines seeders, load them with:
+
+```bash
+php bin/spider db:seed
+```
+
+Run `php bin/spider migrate` during deployment before switching traffic to the
+new application version. Migrations are tracked in the database and a second
+run is safe when no new migration files are pending.
 
 ```ini title=".env"
 APP_ENV=dev          # dev | prod

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `SeederRunner::run()` returns the number of seeders it ran. Application
+  seeders are discovered from `Private/App/Database/Seeders` in filename order.
 - The Redis throttle store keeps attempts and the last attempt time in two keys
   instead of one hash; throttle state written by earlier versions is ignored.
 - The framework package no longer contains or autoloads the sample
@@ -34,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- Added `migrate`, `migrate:rollback`, `migrate:status` and `db:seed` console
+  commands, with `FrameworkMigrations` registering the five framework migration
+  directories. `MakeMigrationCommand::DIRECTORY` defines the application
+  migration path shared by `make:migration` and `migrate`.
 - `ServerRequestFactory::fromArrays()` builds a request from explicit server
   parameters and request data.
 - A pluggable migration lock with a MySQL `GET_LOCK()` implementation and a
