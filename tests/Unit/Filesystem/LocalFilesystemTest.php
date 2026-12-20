@@ -136,7 +136,7 @@ final class LocalFilesystemTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Unsupported character in storage path.');
 
-        new LocalFilesystem($this->rootDir)->write($name, 'x');
+        (new LocalFilesystem($this->rootDir))->write($name, 'x');
     }
 
     public function test_a_scheme_prefix_cannot_redirect_a_write(): void
