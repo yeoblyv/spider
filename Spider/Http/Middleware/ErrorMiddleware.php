@@ -125,10 +125,20 @@ final class ErrorMiddleware implements MiddlewareInterface
             return null;
         }
 
+        $level = ob_get_level();
         ob_start();
-        extract($data, EXTR_SKIP);
-        include $tpl;
-        $html = (string)ob_get_clean();
+        try {
+            extract($data, EXTR_SKIP);
+            include $tpl;
+            $html = (string)ob_get_clean();
+        } catch (\Throwable $e) {
+            // Discard the partial page and any buffer the template left open.
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+
+            throw $e;
+        }
 
         return $response
             ->withHeader('Content-Type', 'text/html; charset=utf-8')

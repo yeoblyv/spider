@@ -82,9 +82,9 @@ Each STRIDE category from the security spec is exercised by at least one abuse-c
 ### 3.2 Injection & output encoding
 
 - **SQL:** parameterized values are bound (not interpolated); identifier allow-listing rejects hostile column/table/order input (ref. F-06).
-- **XSS / output encoding:** `View` escapes by default; the Markdown inline parser's URL allow-list rejects `javascript:` / hostile `data:` and keeps output safe.
+- **XSS / output encoding:** `View` escapes all view data by default (`tests/Security/TemplateEscapingTest.php`); the Markdown inline parser's URL allow-list rejects `javascript:` / hostile `data:` and keeps output safe.
 - **Path traversal:** `SafePath` rejects `..`, encoded traversal, and null bytes; resolved paths stay inside the base.
-- **Header injection / open redirect:** redirect targets are validated; no CRLF injection into headers.
+- **Header injection / open redirect:** no CRLF injection into headers. `AbstractController::redirect()` does not validate its target, so it must never receive user input.
 - **Deserialization:** untrusted input is never `unserialize()`d.
 
 ### 3.3 Authentication, authorization, session, token

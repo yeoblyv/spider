@@ -25,7 +25,11 @@ abstract class AbstractController implements ControllerInterface
     }
 
     /**
-     * Render a template, optionally wrapping it in a layout via the $content variable.
+     * Render a template, optionally wrapping it in a layout.
+     *
+     * View data reaches the template HTML-escaped (see {@see View}). The
+     * layout receives the rendered page as 'content', together with $data,
+     * and must print it with `$raw('content')`.
      *
      * @param array<string, mixed> $data
      */

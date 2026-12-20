@@ -21,6 +21,7 @@ How Spider's own core is put together: the request pipeline, the container, rout
 - [Kernel](./kernel.md) — the two request pipelines and how they're assembled
 - [Container](./container.md) — autowiring, lifecycle, contextual bindings
 - [Routing](./routing.md) — route declaration, groups, caching
+- [Views](./views.md) — templates, escaping by default, raw output
 - [Security & Auth](./auth.md) — guards, tokens, key rotation, the authorization gate
 - [Persistence](./persistence.md) — the query builder, transactions, migrations
 - [Observability](./observability.md) — tracing, metrics, health checks, alerting

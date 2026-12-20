@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-/** @var callable $e */
-/** @var callable $raw */
+/** @var callable(string): string $raw Prints a view variable unescaped. */
+/** @var string|null $title Already HTML-escaped, like all view data. */
 ?>
 <!doctype html>
 <html lang="en">
@@ -11,7 +11,7 @@ declare(strict_types=1);
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= $e($title ?? 'Spider') ?></title>
+    <title><?= $title ?? 'Spider' ?></title>
     <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 
@@ -25,7 +25,7 @@ declare(strict_types=1);
     </header>
 
     <main class="container section">
-        <?= $raw($content ?? '') ?>
+        <?= $raw('content') ?>
     </main>
 
     <footer class="container footer">

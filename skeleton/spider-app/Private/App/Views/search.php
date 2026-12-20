@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-/** @var callable $e */
-/** @var string $query */
+/** @var string $query Already HTML-escaped, like all view data. */
 /** @var array<int, array<string, mixed>> $results */
 $title = 'Search articles';
 ?>
@@ -17,7 +16,7 @@ $title = 'Search articles';
             name="q"
             class="form-control"
             placeholder="What are you looking for?"
-            value="<?= $e($query) ?>"
+            value="<?= $query ?>"
             style="padding: 10px; width: 300px;">
         <button type="submit" class="btn btn-primary">Search</button>
     </form>
@@ -27,14 +26,14 @@ $title = 'Search articles';
             <div class="results">
                 <?php foreach ($results as $row): ?>
                     <article style="border-bottom: 1px solid #eee; margin-bottom: 20px; padding-bottom: 10px;">
-                        <h3><?= $e($row['title']) ?></h3>
-                        <p><?= $e($row['content']) ?></p>
-                        <small style="color: grey;"><?= $e($row['created_at']) ?></small>
+                        <h3><?= $row['title'] ?></h3>
+                        <p><?= $row['content'] ?></p>
+                        <small style="color: grey;"><?= $row['created_at'] ?></small>
                     </article>
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-            <p>Nothing found for "<strong><?= $e($query) ?></strong>".</p>
+            <p>Nothing found for "<strong><?= $query ?></strong>".</p>
         <?php endif; ?>
     <?php endif; ?>
 </div>

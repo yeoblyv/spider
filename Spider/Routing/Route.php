@@ -214,9 +214,19 @@ class Route
             throw new \RuntimeException("Template not found: {$file}");
         }
 
+        $level = ob_get_level();
         ob_start();
-        include $file;
-        $html = (string)ob_get_clean();
+        try {
+            include $file;
+            $html = (string)ob_get_clean();
+        } catch (\Throwable $e) {
+            // Discard the partial page and any buffer the file left open.
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+
+            throw $e;
+        }
 
         return (new Response())
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
