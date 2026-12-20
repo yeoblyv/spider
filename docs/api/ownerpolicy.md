@@ -30,11 +30,13 @@ instance to own yet.
 **Returns** `mixed`
 **Since** 1.0.0
 
-### `allows(Spider\Security\Auth\Identity $who, string $action, object|string $resource): bool` {#ownerpolicy-allows}
+### `allows(?Spider\Security\Auth\Identity $who, string $action, object|string $resource): bool` {#ownerpolicy-allows}
+
+A guest owns nothing, so null is always denied.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$who` | `Spider\Security\Auth\Identity` |  |
+| `$who` | `?Spider\Security\Auth\Identity` |  |
 | `$action` | `string` |  |
 | `$resource` | `object|string` |  |
 

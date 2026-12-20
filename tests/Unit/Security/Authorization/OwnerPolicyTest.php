@@ -46,4 +46,14 @@ final class OwnerPolicyTest extends TestCase
 
         self::assertTrue($policy->allows(new TestIdentity(1), 'update', new FakePost('1')));
     }
+
+    public function test_a_guest_is_denied_every_action(): void
+    {
+        $policy = new OwnerPolicy(['view', 'update', 'delete']);
+
+        foreach (['view', 'update', 'delete', 'unknown'] as $action) {
+            self::assertFalse($policy->allows(null, $action, new FakePost('1')), $action);
+            self::assertFalse($policy->allows(null, $action, FakePost::class), $action);
+        }
+    }
 }

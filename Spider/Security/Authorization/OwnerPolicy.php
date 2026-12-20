@@ -20,9 +20,10 @@ class OwnerPolicy implements PolicyInterface
     {
     }
 
-    public function allows(Identity $who, string $action, object|string $resource): bool
+    /** A guest owns nothing, so null is always denied. */
+    public function allows(?Identity $who, string $action, object|string $resource): bool
     {
-        if (!$resource instanceof OwnedResource || !in_array($action, $this->actions, true)) {
+        if ($who === null || !$resource instanceof OwnedResource || !in_array($action, $this->actions, true)) {
             return false;
         }
 

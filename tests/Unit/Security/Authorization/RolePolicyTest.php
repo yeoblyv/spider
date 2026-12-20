@@ -39,4 +39,13 @@ final class RolePolicyTest extends TestCase
 
         self::assertFalse($policy->allows(new TestIdentity('1'), 'publish', FakePost::class));
     }
+
+    public function test_a_guest_is_denied_every_action(): void
+    {
+        $policy = new RolePolicy(['publish' => ['editor', 'admin'], 'view' => ['guest', 'viewer']]);
+
+        foreach (['publish', 'view', 'unknown'] as $action) {
+            self::assertFalse($policy->allows(null, $action, new FakePost('1')), $action);
+        }
+    }
 }

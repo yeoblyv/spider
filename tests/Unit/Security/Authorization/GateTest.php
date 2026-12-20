@@ -11,6 +11,7 @@ use Spider\Security\Authorization\OwnerPolicy;
 use Tests\Fixtures\Security\Audit\InMemoryAuditLogger;
 use Tests\Fixtures\Security\Auth\TestIdentity;
 use Tests\Fixtures\Security\Authorization\FakePost;
+use Tests\Fixtures\Security\Authorization\PublicReadPolicy;
 
 final class GateTest extends TestCase
 {
@@ -86,5 +87,43 @@ final class GateTest extends TestCase
         self::assertSame('2', $event['actor']?->id());
         self::assertSame(FakePost::class, $event['resource']);
         self::assertSame(['action' => 'update'], $event['context']);
+    }
+
+    public function test_a_guest_is_denied_a_resource_with_no_registered_policy(): void
+    {
+        $gate = new Gate();
+
+        self::assertFalse($gate->allows(null, 'view', FakePost::class));
+        self::assertFalse($gate->allows(null, 'view', new FakePost('1')));
+    }
+
+    public function test_a_guest_reaches_the_registered_policy(): void
+    {
+        $gate = new Gate();
+        $policy = new PublicReadPolicy();
+        $gate->register(FakePost::class, $policy);
+
+        self::assertTrue($gate->allows(null, 'view', FakePost::class));
+        self::assertFalse($gate->allows(null, 'edit', FakePost::class));
+        self::assertTrue($gate->denies(null, 'edit', new FakePost('1')));
+        self::assertSame([null, null, null], $policy->askedFor);
+    }
+
+    public function test_authorize_throws_for_a_denied_guest_and_audits_it_without_an_actor(): void
+    {
+        $audit = new InMemoryAuditLogger();
+        $gate = new Gate($audit);
+        $gate->register(FakePost::class, new PublicReadPolicy());
+
+        $gate->authorize(null, 'view', new FakePost('1'));
+        try {
+            $gate->authorize(null, 'edit', new FakePost('secret-owner'));
+            self::fail('A guest may not edit.');
+        } catch (AuthorizationException $e) {
+            self::assertSame('Not authorized to "edit" this resource.', $e->getMessage());
+        }
+
+        self::assertSame(['authz.denied'], $audit->actions());
+        self::assertNull($audit->events()[0]['actor']);
     }
 }
