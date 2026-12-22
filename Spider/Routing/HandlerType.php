@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Spider\Routing;
 
-final class HandlerType
+/** The kind of handler attached to a route.
+ *
+ * @since 1.0.0
+ */
+enum HandlerType: string
 {
-    public const SERVER     = 1 << 0; // include PHP file
-    public const REDIRECT   = 1 << 1; // Location + status
-    public const CALLBACK   = 1 << 2; // invoke callable
-    public const CONTROLLER = 1 << 3; // MVC: "FQCN@method"
+    case File = 'file';
+    case Redirect = 'redirect';
+    case Callback = 'callback';
+    case Controller = 'controller';
 }

@@ -18,7 +18,7 @@ use Spider\Path\SafePath;
  * (ETag / Last-Modified) support.
  *
  * Serves bytes only, never executes code: PHP handlers are reached exclusively
- * through explicit routes (see {@see \Spider\Routing\HandlerType::SERVER}), so
+ * through explicit routes (see {@see \Spider\Routing\HandlerType::File}), so
  * a file dropped into a served directory can never run as a script.
  */
 final class StaticFileServer implements StaticFileServerInterface

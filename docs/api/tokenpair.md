@@ -38,4 +38,3 @@ The family both tokens belong to, for {@see TokenServiceInterface::revokeFamily(
 
 **Returns** `string`
 **Since** 1.0.0
-

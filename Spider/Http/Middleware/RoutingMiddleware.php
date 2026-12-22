@@ -12,14 +12,14 @@ use Spider\Http\Exception\MethodNotAllowedHttpException;
 use Spider\Http\Exception\NotFoundHttpException;
 use Spider\Http\Message\Response;
 use Spider\Http\Message\Stream;
-use Spider\Routing\Dispatcher;
+use Spider\Routing\DispatcherInterface;
 use Spider\Routing\RouteHandler;
-use Spider\Routing\Router;
+use Spider\Routing\RouterInterface;
 
 /**
  * Matches the request against the route table and dispatches it.
  *
- * A matched route's own middleware (see {@see \Spider\Routing\Route::middleware()})
+ * A matched route's own middleware (see {@see \Spider\Routing\Route::withMiddleware()})
  * runs around the dispatch through a nested {@see MiddlewareQueue}. This
  * middleware is terminal for the routing concern: on a match it returns the
  * dispatched response directly rather than delegating to $handler.
@@ -31,10 +31,10 @@ use Spider\Routing\Router;
  */
 final class RoutingMiddleware implements MiddlewareInterface
 {
-    private Router $router;
-    private Dispatcher $dispatcher;
+    private RouterInterface $router;
+    private DispatcherInterface $dispatcher;
 
-    public function __construct(Router $router, Dispatcher $dispatcher)
+    public function __construct(RouterInterface $router, DispatcherInterface $dispatcher)
     {
         $this->router = $router;
         $this->dispatcher = $dispatcher;
@@ -49,8 +49,8 @@ final class RoutingMiddleware implements MiddlewareInterface
         $method = strtoupper($request->getMethod());
         $path   = rtrim($request->getUri()->getPath(), '/') ?: '/';
 
-        $route = $this->router->match($method, $path);
-        if ($route === null) {
+        $match = $this->router->match($method, $path);
+        if ($match === null) {
             $allowed = $this->router->getAllowedMethods($path);
             if ($allowed === []) {
                 throw new NotFoundHttpException();
@@ -61,9 +61,9 @@ final class RoutingMiddleware implements MiddlewareInterface
             throw new MethodNotAllowedHttpException($allowed);
         }
 
-        $request = $request->withAttribute('route.params', $route->getParams());
+        $request = $request->withAttribute('route.params', $match->getParams());
 
-        $queue = new MiddlewareQueue($route->getMiddleware(), new RouteHandler($this->dispatcher, $route));
+        $queue = new MiddlewareQueue($match->getRoute()->getMiddleware(), new RouteHandler($this->dispatcher, $match));
         $response = $queue->handle($request);
 
         return $method === 'HEAD' ? $response->withBody(Stream::fromString('')) : $response;

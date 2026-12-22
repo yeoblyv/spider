@@ -33,13 +33,13 @@ through a container.
 **Throws** `\InvalidArgumentException` — When $viewsPath is empty.
 **Since** 1.0.0
 
-### `dispatch(Spider\Routing\Route $route, Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface` {#dispatcher-dispatch}
+### `dispatch(Spider\Routing\RouteMatch $match, Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface` {#dispatcher-dispatch}
 
 Runs the route's handler and returns its response.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$route` | `Spider\Routing\Route` |  |
+| `$match` | `Spider\Routing\RouteMatch` |  |
 | `$request` | `Psr\Http\Message\ServerRequestInterface` |  |
 
 **Returns** `Psr\Http\Message\ResponseInterface`

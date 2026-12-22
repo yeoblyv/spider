@@ -50,7 +50,7 @@ final class RoutingMiddlewareTest extends TestCase
         $routes = new RouteCollection();
         $routes->add(
             Route::callback(HttpMethod::GET, '/page', fn () => new Response(200, Stream::fromString('page body')))
-                ->middleware($this->headerAdding('X-Route-Middleware', 'ran'))
+                ->withMiddleware($this->headerAdding('X-Route-Middleware', 'ran'))
         );
 
         $response = $this->handle($routes, 'HEAD', '/page');
@@ -82,7 +82,7 @@ final class RoutingMiddlewareTest extends TestCase
     public function test_options_lists_the_methods_of_every_route_on_the_path(): void
     {
         $routes = $this->pageRoutes();
-        $routes->add(Route::callback(HttpMethod::POST | HttpMethod::DELETE, '/page', fn () => new Response(204)));
+        $routes->add(Route::callback([HttpMethod::POST, HttpMethod::DELETE], '/page', fn () => new Response(204)));
 
         $response = $this->handle($routes, 'OPTIONS', '/page');
 

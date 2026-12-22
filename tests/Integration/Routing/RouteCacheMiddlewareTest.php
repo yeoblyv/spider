@@ -93,7 +93,7 @@ final class RouteCacheMiddlewareTest extends TestCase
         $routes->group('/outer', function (RouteCollection $outer) use ($container): void {
             $outer->group('/inner', function (RouteCollection $inner) use ($container): void {
                 $local = new MiddlewareReference($container, 'route.local');
-                $inner->add(Route::redirect('/start', '/done', 307)->middleware($local, $local));
+                $inner->add(Route::redirect('/start', '/done', 307)->withMiddleware($local, $local));
             }, [
                 new MiddlewareReference($container, 'route.inner'),
                 new MiddlewareReference($container, 'route.policy'),

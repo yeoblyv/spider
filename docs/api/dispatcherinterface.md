@@ -15,13 +15,13 @@ status: draft
 
 ## Methods
 
-### `dispatch(Spider\Routing\Route $route, Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface` {#dispatcherinterface-dispatch}
+### `dispatch(Spider\Routing\RouteMatch $match, Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface` {#dispatcherinterface-dispatch}
 
 Invoke the handler for a matched route and return the response it produces.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `$route` | `Spider\Routing\Route` |  |
+| `$match` | `Spider\Routing\RouteMatch` |  |
 | `$request` | `Psr\Http\Message\ServerRequestInterface` |  |
 
 **Returns** `Psr\Http\Message\ResponseInterface`

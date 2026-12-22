@@ -70,7 +70,7 @@ $routes = new Spider\Routing\RouteCollection();
 $route = Spider\Routing\Route::controller(Spider\Http\HttpMethod::GET, '/health', Spider\Http\Health\HealthController::class, 'health');
 $routes->add($route);
 $router = new Spider\Routing\Router($routes);
-if ($router->match($request->getMethod(), $request->getUri()->getPath()) !== $route) {
+if ($router->match($request->getMethod(), $request->getUri()->getPath())?->getRoute() !== $route) {
     throw new RuntimeException('The installed framework could not match the health route.');
 }
 PHP

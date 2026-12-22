@@ -224,7 +224,7 @@ elsewhere. Single-connection interleavings of the same races run on SQLite in
 
 | Component | Representative tests |
 |---|---|
-| `Router` / `Route` | pattern compilation, parameter extraction, method mismatch, constrained patterns |
+| `Router` / `Route` | immutable route definitions, independent `RouteMatch` parameters, method enums, HEAD and OPTIONS, v3 cache round trips |
 | `Container` | lazy resolution, shared vs non-shared, PSR-11 not-found exception, no state leakage |
 | `Query` builder | value binding, identifier allow-list and SQL shape per method |
 | `SafePath` | traversal, encoded traversal, null byte, symlink escape |

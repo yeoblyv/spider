@@ -29,4 +29,3 @@ built any other way counts as untrusted.
 
 **Returns** `bool`
 **Since** 1.0.0
-

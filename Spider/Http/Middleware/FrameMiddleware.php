@@ -21,13 +21,16 @@ use Spider\Util\PathPattern;
 final class FrameMiddleware implements MiddlewareInterface
 {
     private bool $enabled;
-    private int $onlyMethods;
+    /** @var list<HttpMethod> */
+    private array $onlyMethods;
     /** @var string[] */
     private array $except;
     private PathProvider $paths;
 
-    /** @param string[] $except */
-    public function __construct(PathProvider $paths, bool $enabled = true, int $onlyMethods = HttpMethod::GET, array $except = [])
+    /** @param list<HttpMethod> $onlyMethods
+     *  @param string[] $except
+     */
+    public function __construct(PathProvider $paths, bool $enabled = true, array $onlyMethods = [HttpMethod::GET, HttpMethod::HEAD], array $except = [])
     {
         $this->paths = $paths;
         $this->enabled = $enabled;
@@ -37,11 +40,11 @@ final class FrameMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $mask = HttpMethod::fromName(strtoupper($request->getMethod()));
+        $method = HttpMethod::fromRequestMethod($request->getMethod());
 
         $path = rtrim($request->getUri()->getPath(), '/') ?: '/';
         $should = $this->enabled
-            && (($this->onlyMethods & $mask) !== 0)
+            && in_array($method, $this->onlyMethods, true)
             && !PathPattern::any($this->except, $path);
 
         $response = $handler->handle($request);

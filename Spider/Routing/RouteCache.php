@@ -17,8 +17,9 @@ use Spider\Http\HttpMethod;
 final class RouteCache
 {
     private const LEGACY_CACHE_KEY = 'spider.routes.compiled';
-    private const CACHE_KEY = 'spider.routes.compiled.v2';
-    private const HANDLER_TYPES = [HandlerType::SERVER, HandlerType::REDIRECT, HandlerType::CONTROLLER];
+    private const V2_CACHE_KEY = 'spider.routes.compiled.v2';
+    private const CACHE_KEY = 'spider.routes.compiled.v3';
+    private const HANDLER_TYPES = [HandlerType::File, HandlerType::Redirect, HandlerType::Controller];
     private const INVALID_CACHE = 'Invalid route cache. Run route:clear and rebuild it.';
 
     /** Use the application container to restore cached middleware references. */
@@ -60,9 +61,9 @@ final class RouteCache
             }
 
             $specs[] = [
-                'methods' => $this->methodsBitmask($route->getHttpMethods()),
+                'methods' => array_map(static fn (HttpMethod $method): string => $method->value, $route->getMethods()),
                 'path' => $route->getPath(),
-                'handlerType' => $route->getHandlerType(),
+                'handlerType' => $route->getHandlerType()->value,
                 'target' => $route->getTarget(),
                 'status' => $route->getStatus(),
                 'middleware' => $middlewareIds,
@@ -94,18 +95,20 @@ final class RouteCache
         return $routes;
     }
 
-    /** Delete the current and pre-versioned cache entries. */
+    /** Delete current and older cache formats. */
     public function clear(): void
     {
-        $this->cache->deleteMultiple([self::CACHE_KEY, self::LEGACY_CACHE_KEY]);
+        $this->cache->deleteMultiple([self::CACHE_KEY, self::V2_CACHE_KEY, self::LEGACY_CACHE_KEY]);
     }
 
     private function restoreRoute(mixed $spec): Route
     {
         if (!is_array($spec)
-            || !is_int($spec['methods'] ?? null)
+            || !is_array($spec['methods'] ?? null)
+            || !array_is_list($spec['methods'])
+            || $spec['methods'] === []
             || !is_string($spec['path'] ?? null)
-            || !in_array($spec['handlerType'] ?? null, self::HANDLER_TYPES, true)
+            || !is_string($spec['handlerType'] ?? null)
             || !is_string($spec['target'] ?? null)
             || !is_int($spec['status'] ?? null)
             || !is_array($spec['middleware'] ?? null)
@@ -114,8 +117,21 @@ final class RouteCache
             throw new \RuntimeException(self::INVALID_CACHE);
         }
 
+        $methods = [];
+        foreach ($spec['methods'] as $name) {
+            $method = is_string($name) ? HttpMethod::tryFrom($name) : null;
+            if ($method === null) {
+                throw new \RuntimeException(self::INVALID_CACHE);
+            }
+            $methods[] = $method;
+        }
+        $handlerType = HandlerType::tryFrom($spec['handlerType']);
+        if ($handlerType === null || !in_array($handlerType, self::HANDLER_TYPES, true)) {
+            throw new \RuntimeException(self::INVALID_CACHE);
+        }
+
         try {
-            $route = new Route($spec['methods'], $spec['path'], $spec['handlerType'], $spec['target'], $spec['status']);
+            $route = new Route($methods, $spec['path'], $handlerType, $spec['target'], $spec['status']);
         } catch (\InvalidArgumentException $e) {
             // A snapshot from an older release may hold a pattern that is now rejected.
             throw new \RuntimeException(self::INVALID_CACHE, 0, $e);
@@ -128,20 +144,10 @@ final class RouteCache
                 throw new \RuntimeException('Loading cached middleware requires the application container.');
             }
 
-            $route->middleware(new MiddlewareReference($this->container, $serviceId));
+            $route = $route->withMiddleware(new MiddlewareReference($this->container, $serviceId));
         }
 
         return $route;
     }
 
-    /** @param string[] $methods */
-    private function methodsBitmask(array $methods): int
-    {
-        $bitmask = 0;
-        foreach ($methods as $method) {
-            $bitmask |= HttpMethod::fromName($method);
-        }
-
-        return $bitmask;
-    }
 }

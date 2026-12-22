@@ -19,13 +19,13 @@ non-HTML content are left untouched.
 
 ## Methods
 
-### `__construct(Spider\Path\PathProvider $paths, bool $enabled, int $onlyMethods, array $except): mixed` {#framemiddleware-__construct}
+### `__construct(Spider\Path\PathProvider $paths, bool $enabled, array $onlyMethods, array $except): mixed` {#framemiddleware-__construct}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$paths` | `Spider\Path\PathProvider` |  |
 | `$enabled` | `bool` |  |
-| `$onlyMethods` | `int` |  |
+| `$onlyMethods` | `array` |  |
 | `$except` | `array` |  |
 
 **Returns** `mixed`

@@ -6,7 +6,12 @@ namespace Tests\Unit\Routing;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Spider\Http\HttpMethod;
+use Spider\Routing\HandlerType;
 use Spider\Routing\Route;
 use Spider\Routing\RouteCollection;
 
@@ -21,15 +26,14 @@ final class RouteTest extends TestCase
         $route = self::route($pattern);
 
         if ($params === null) {
-            self::assertFalse($route->matches('GET', $path), "{$pattern} must not match {$path}");
+            self::assertNull($route->match('GET', $path), "{$pattern} must not match {$path}");
             self::assertFalse($route->matchesPath($path));
 
             return;
         }
 
-        self::assertTrue($route->matches('GET', $path), "{$pattern} must match {$path}");
+        self::assertSame($params, $route->match('GET', $path), "{$pattern} must match {$path}");
         self::assertTrue($route->matchesPath($path));
-        self::assertSame($params, $route->getParams());
     }
 
     /** @return iterable<string, array{string, string, array<string, string|null>|null}> */
@@ -63,7 +67,7 @@ final class RouteTest extends TestCase
     {
         $route = self::route('/u/{name}');
 
-        self::assertFalse($route->matches('GET', "/u/\xff"));
+        self::assertNull($route->match('GET', "/u/\xff"));
         self::assertFalse($route->matchesPath("/u/\xff"));
     }
 
@@ -71,7 +75,7 @@ final class RouteTest extends TestCase
     {
         $route = Route::callback(HttpMethod::POST, '/users', fn () => null);
 
-        self::assertFalse($route->matches('GET', '/users'));
+        self::assertNull($route->match('GET', '/users'));
         self::assertTrue($route->matchesPath('/users'));
     }
 
@@ -128,9 +132,8 @@ final class RouteTest extends TestCase
         $route = $routes->all()[0];
 
         self::assertSame('/v1.0/items/{id:\d+}', $route->getPath());
-        self::assertTrue($route->matches('GET', '/v1.0/items/12'));
-        self::assertSame(['id' => '12'], $route->getParams());
-        self::assertFalse($route->matches('GET', '/v1x0/items/12'));
+        self::assertSame(['id' => '12'], $route->match('GET', '/v1.0/items/12'));
+        self::assertNull($route->match('GET', '/v1x0/items/12'));
     }
 
     public function test_a_prefix_that_makes_the_pattern_invalid_is_rejected_and_leaves_the_route_unchanged(): void
@@ -145,17 +148,55 @@ final class RouteTest extends TestCase
         }
 
         self::assertSame('/items/{id}', $route->getPath());
-        self::assertTrue($route->matches('GET', '/items/3'));
+        self::assertSame(['id' => '3'], $route->match('GET', '/items/3'));
     }
 
-    public function test_parameters_from_the_previous_match_are_replaced(): void
+    public function test_matches_do_not_store_request_parameters_on_the_route(): void
     {
         $route = self::route('/u/{name}');
 
-        $route->matches('GET', '/u/alice');
-        $route->matches('GET', '/u/bob');
+        $alice = $route->match('GET', '/u/alice');
+        $bob = $route->match('GET', '/u/bob');
 
-        self::assertSame(['name' => 'bob'], $route->getParams());
+        self::assertSame(['name' => 'alice'], $alice);
+        self::assertSame(['name' => 'bob'], $bob);
+        self::assertSame('/u/{name}', $route->getPath());
+    }
+
+    public function test_prefix_and_middleware_return_clones(): void
+    {
+        $route = self::route('/items');
+        $middleware = new class () implements MiddlewareInterface {
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                return $handler->handle($request);
+            }
+        };
+
+        $prefixed = $route->withPrefix('/api');
+        $decorated = $prefixed->withMiddleware($middleware);
+
+        self::assertNotSame($route, $prefixed);
+        self::assertNotSame($prefixed, $decorated);
+        self::assertSame('/items', $route->getPath());
+        self::assertSame('/api/items', $prefixed->getPath());
+        self::assertSame([], $route->getMiddleware());
+        self::assertSame([], $prefixed->getMiddleware());
+        self::assertSame([$middleware], $decorated->getMiddleware());
+    }
+
+    public function test_method_list_is_nonempty_and_deduplicated(): void
+    {
+        $route = new Route([HttpMethod::GET, HttpMethod::GET, HttpMethod::POST], '/', HandlerType::Callback);
+        self::assertSame([HttpMethod::GET, HttpMethod::POST], $route->getMethods());
+
+        $this->expectException(\InvalidArgumentException::class);
+        new Route([], '/', HandlerType::Callback);
+    }
+
+    public function test_redirect_handles_every_method_case(): void
+    {
+        self::assertSame(HttpMethod::cases(), Route::redirect('/old', '/new')->getMethods());
     }
 
     private static function route(string $pattern): Route

@@ -17,7 +17,7 @@ status: draft
 
 Generated from doc-comments by `scripts/generate_api_docs.php` — every public class, interface, enum, and trait under `Spider/`, one page per symbol.
 
-**290 symbols documented.**
+**291 symbols documented.**
 
 Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](../architecture/stability.md).
 
@@ -375,6 +375,7 @@ Symbols marked *(experimental)* are outside the SemVer promise; see [Stability](
 - [Spider\Routing\RouteCache](./routecache.md)
 - [Spider\Routing\RouteCollection](./routecollection.md)
 - [Spider\Routing\RouteHandler](./routehandler.md)
+- [Spider\Routing\RouteMatch](./routematch.md)
 - [Spider\Routing\Router](./router.md)
 - [Spider\Routing\RouterInterface](./routerinterface.md)
 

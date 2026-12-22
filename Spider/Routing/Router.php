@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Spider\Routing;
 
+use Spider\Http\HttpMethod;
+
 /**
  * Matches an incoming HTTP method and URI against the route collection.
  */
-class Router
+class Router implements RouterInterface
 {
     private RouteCollection $routes;
 
@@ -19,18 +21,22 @@ class Router
         $this->routes = $routes;
     }
 
-    /**
-     * The first route that allows the upper-case method and matches the path.
-     * A HEAD request without a HEAD route falls back to the GET route.
-     */
-    public function match(string $method, string $path): ?Route
+    /** The first matching route. An explicit HEAD route takes precedence over GET. */
+    public function match(string $method, string $path): ?RouteMatch
     {
-        $route = $this->find($method, $path);
-        if ($route === null && $method === 'HEAD') {
-            $route = $this->find('GET', $path);
+        if (strtoupper($method) === 'HEAD') {
+            foreach ($this->routes->all() as $route) {
+                if (!in_array(HttpMethod::HEAD, $route->getMethods(), true)) {
+                    continue;
+                }
+                $params = $route->match($method, $path);
+                if ($params !== null) {
+                    return new RouteMatch($route, $params);
+                }
+            }
         }
 
-        return $route;
+        return $this->find($method, $path);
     }
 
     /**
@@ -70,11 +76,12 @@ class Router
         return $methods;
     }
 
-    private function find(string $method, string $path): ?Route
+    private function find(string $method, string $path): ?RouteMatch
     {
         foreach ($this->routes->all() as $route) {
-            if ($route->matches($method, $path)) {
-                return $route;
+            $params = $route->match($method, $path);
+            if ($params !== null) {
+                return new RouteMatch($route, $params);
             }
         }
 

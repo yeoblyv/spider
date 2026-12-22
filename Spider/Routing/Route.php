@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace Spider\Routing;
 
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Spider\Http\HttpMethod;
-use Spider\Http\Message\Response;
-use Spider\Http\Message\Stream;
 
 /**
  * A single route: HTTP methods, path pattern, handler type and target.
@@ -21,92 +17,126 @@ use Spider\Http\Message\Stream;
  */
 class Route
 {
-    private int $methods;
+    /** @var non-empty-list<HttpMethod> */
+    private array $methods;
     private string $path;
     private string $regex;
     /** @var list<string> */
     private array $paramNames;
-    private int $handlerType;
+    private HandlerType $handlerType;
     /** File path, URL, or "FQCN@method" depending on handler type. */
     private string $target;
     private int $status;
     /** @var callable|null */
     private $callback;
-    /** @var array<string, string|null> */
-    private array $params = [];
-    /** @var MiddlewareInterface[] */
+    /** @var list<MiddlewareInterface> */
     private array $middleware = [];
 
     /**
-     * @throws \InvalidArgumentException When the path is not a valid pattern: an
-     *     unterminated or empty placeholder, a repeated parameter name, or a
-     *     constraint that is not a valid regular expression.
+     * @param list<HttpMethod> $methods
+     * @param list<MiddlewareInterface> $middleware
+     * @throws \InvalidArgumentException When the methods or path are invalid.
+     * @since 1.0.0
      */
     public function __construct(
-        int $methods,
+        array $methods,
         string $path,
-        int $handlerType,
+        HandlerType $handlerType,
         string $target = '',
         int $status = 0,
-        ?callable $callback = null
+        ?callable $callback = null,
+        array $middleware = [],
     ) {
-        $this->methods     = $methods;
+        if ($methods === [] || !array_is_list($methods)) {
+            throw new \InvalidArgumentException('A route requires a non-empty list of HTTP methods.');
+        }
+        $unique = [];
+        foreach ($methods as $method) {
+            if (!$method instanceof HttpMethod) {
+                throw new \InvalidArgumentException('Every route method must be an HttpMethod.');
+            }
+            $unique[$method->value] = $method;
+        }
+        foreach ($middleware as $item) {
+            if (!$item instanceof MiddlewareInterface) {
+                throw new \InvalidArgumentException('Every route middleware must implement MiddlewareInterface.');
+            }
+        }
+
+        $this->methods     = array_values($unique);
         $this->path        = $path;
         $this->handlerType = $handlerType;
         $this->target      = $target;
         $this->status      = $status;
         $this->callback    = $callback;
+        $this->middleware  = $middleware;
         [$this->regex, $this->paramNames] = self::compile($path);
     }
 
-    /** @throws \InvalidArgumentException When the path is not a valid pattern. */
-    public static function file(int $methods, string $path, string $file): self
+    /** @param HttpMethod|list<HttpMethod> $methods
+     *  @since 1.0.0
+     */
+    public static function file(HttpMethod|array $methods, string $path, string $file): self
     {
-        return new self($methods, $path, HandlerType::SERVER, $file);
+        return new self(is_array($methods) ? $methods : [$methods], $path, HandlerType::File, $file);
     }
 
-    /** @throws \InvalidArgumentException When the path is not a valid pattern. */
+    /** @since 1.0.0 */
     public static function redirect(string $path, string $to, int $status = 302): self
     {
-        return new self(HttpMethod::ANY, $path, HandlerType::REDIRECT, $to, $status);
+        return new self(HttpMethod::cases(), $path, HandlerType::Redirect, $to, $status);
     }
 
-    /** @throws \InvalidArgumentException When the path is not a valid pattern. */
-    public static function callback(int $methods, string $path, callable $cb): self
+    /** @param HttpMethod|list<HttpMethod> $methods
+     *  @since 1.0.0
+     */
+    public static function callback(HttpMethod|array $methods, string $path, callable $cb): self
     {
-        return new self($methods, $path, HandlerType::CALLBACK, '', 0, $cb);
+        return new self(is_array($methods) ? $methods : [$methods], $path, HandlerType::Callback, '', 0, $cb);
     }
 
-    /** @throws \InvalidArgumentException When the path is not a valid pattern. */
-    public static function controller(int $methods, string $path, string $class, string $method): self
+    /** @param HttpMethod|list<HttpMethod> $methods
+     *  @since 1.0.0
+     */
+    public static function controller(HttpMethod|array $methods, string $path, string $class, string $method): self
     {
-        return new self($methods, $path, HandlerType::CONTROLLER, $class . '@' . $method);
+        return new self(is_array($methods) ? $methods : [$methods], $path, HandlerType::Controller, $class . '@' . $method);
     }
 
-    /** Attach middleware that runs only around this route, innermost around the final handler. */
-    public function middleware(MiddlewareInterface ...$middleware): self
+    /** Attach middleware around this route's handler without changing the route.
+     *
+     * @since 1.0.0
+     */
+    public function withMiddleware(MiddlewareInterface ...$middleware): self
     {
-        array_push($this->middleware, ...$middleware);
-        return $this;
+        $clone = clone $this;
+        array_push($clone->middleware, ...$middleware);
+
+        return $clone;
     }
 
-    /** @return MiddlewareInterface[] */
+    /** @return list<MiddlewareInterface> */
     public function getMiddleware(): array
     {
         return $this->middleware;
     }
 
     /**
-     * Rebase the route onto a group prefix; called by {@see RouteCollection::group()} only.
+     * Rebase the route onto a group prefix without changing the original.
      *
      * @throws \InvalidArgumentException When the prefixed path is not a valid pattern.
+     * @since 1.0.0
      */
     public function withPrefix(string $prefix): self
     {
         $path = rtrim($prefix, '/') . '/' . ltrim($this->path, '/');
-        [$this->regex, $this->paramNames] = self::compile($path);
-        $this->path = $path;
-        return $this;
+        [$regex, $paramNames] = self::compile($path);
+        $clone = clone $this;
+        $clone->regex = $regex;
+        $clone->paramNames = $paramNames;
+        $clone->path = $path;
+
+        return $clone;
     }
 
     /**
@@ -237,42 +267,51 @@ class Route
     }
 
     /**
-     * Whether the route allows the upper-case method and its pattern matches
-     * the path; captures the path parameters on a match. HEAD matches only a
-     * route with the HEAD flag; {@see Router::match()} falls back to GET.
+     * Return decoded path parameters when the route matches, without storing request state.
+     * GET routes also handle HEAD requests.
+     *
+     * @return array<string, string|null>|null
+     * @since 1.0.0
      */
-    public function matches(string $method, string $uri): bool
+    public function match(string $method, string $uri): ?array
     {
-        if (($this->methods & HttpMethod::fromName($method)) === 0) {
-            return false;
+        $requested = HttpMethod::fromRequestMethod($method);
+        if ($requested === null
+            || (!in_array($requested, $this->methods, true)
+                && !($requested === HttpMethod::HEAD && in_array(HttpMethod::GET, $this->methods, true)))
+        ) {
+            return null;
         }
 
         // Invalid UTF-8 in $uri makes preg_match() return false: no match.
-        if (preg_match($this->regex, $uri, $m, PREG_UNMATCHED_AS_NULL) !== 1) {
-            return false;
+        if (preg_match($this->regex, $uri, $matches, PREG_UNMATCHED_AS_NULL) !== 1) {
+            return null;
         }
 
-        $this->params = [];
+        $params = [];
         foreach ($this->paramNames as $name) {
-            $value = $m[$name] ?? null;
-            $this->params[$name] = $value === null ? null : rawurldecode($value);
+            $value = $matches[$name] ?? null;
+            $params[$name] = $value === null ? null : rawurldecode($value);
         }
 
-        return true;
+        return $params;
     }
 
-    /** The fully resolved path pattern, including any group prefix already applied via {@see withPrefix()}. */
+    /** The fully resolved path pattern, including any group prefix. */
     public function getPath(): string
     {
         return $this->path;
     }
 
-    /** @return array<string, string|null> */
-    public function getParams(): array
+    /** @return non-empty-list<HttpMethod>
+     *  @since 1.0.0
+     */
+    public function getMethods(): array
     {
-        return $this->params;
+        return $this->methods;
     }
-    public function getHandlerType(): int
+
+    public function getHandlerType(): HandlerType
     {
         return $this->handlerType;
     }
@@ -295,58 +334,17 @@ class Route
         return preg_match($this->regex, $uri) === 1;
     }
 
-    /** @return string[] e.g. ['GET','POST'] */
+    /** @return list<string> Method names, with HEAD whenever GET is allowed. */
     public function getHttpMethods(): array
     {
-        return HttpMethod::names($this->methods);
-    }
-
-    /**
-     * Self-dispatch for non-controller handler types. CONTROLLER routes are
-     * handled by {@see Dispatcher} and intentionally throw here.
-     */
-    public function dispatch(ServerRequestInterface $request): ResponseInterface
-    {
-        switch ($this->handlerType) {
-            case HandlerType::SERVER:
-                return $this->renderFile($this->target);
-            case HandlerType::REDIRECT:
-                return (new Response($this->status > 0 ? $this->status : 302))
-                    ->withHeader('Location', $this->target);
-            case HandlerType::CALLBACK:
-                if ($this->callback === null) {
-                    throw new \RuntimeException('CALLBACK route has no callback.');
-                }
-                return ($this->callback)($request, $this->params);
-            case HandlerType::CONTROLLER:
-                throw new \RuntimeException('CONTROLLER handled by Dispatcher');
-            default:
-                throw new \RuntimeException('Unknown handler type');
-        }
-    }
-
-    private function renderFile(string $file): ResponseInterface
-    {
-        if (!is_readable($file)) {
-            throw new \RuntimeException("Template not found: {$file}");
-        }
-
-        $level = ob_get_level();
-        ob_start();
-        try {
-            include $file;
-            $html = (string)ob_get_clean();
-        } catch (\Throwable $e) {
-            // Discard the partial page and any buffer the file left open.
-            while (ob_get_level() > $level) {
-                ob_end_clean();
+        $names = [];
+        foreach ($this->methods as $method) {
+            $names[$method->value] = true;
+            if ($method === HttpMethod::GET) {
+                $names[HttpMethod::HEAD->value] = true;
             }
-
-            throw $e;
         }
 
-        return (new Response())
-            ->withHeader('Content-Type', 'text/html; charset=utf-8')
-            ->withBody(Stream::fromString($html));
+        return array_keys($names);
     }
 }

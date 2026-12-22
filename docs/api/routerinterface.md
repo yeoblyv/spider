@@ -15,15 +15,24 @@ status: draft
 
 ## Methods
 
-### `match(string $method, string $path): ?Spider\Routing\Route` {#routerinterface-match}
+### `match(string $method, string $path): ?Spider\Routing\RouteMatch` {#routerinterface-match}
 
-The matching route, or null if none matches.
+The matching route and request parameters, or null if none matches.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$method` | `string` |  |
 | `$path` | `string` |  |
 
-**Returns** `?Spider\Routing\Route`
+**Returns** `?Spider\Routing\RouteMatch`
+**Since** 1.0.0
+
+### `getAllowedMethods(string $path): array` {#routerinterface-getallowedmethods}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$path` | `string` |  |
+
+**Returns** `list<string>` — Allowed method names for a routed path.
 **Since** 1.0.0
 

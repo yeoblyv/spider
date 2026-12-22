@@ -10,5 +10,5 @@ use Psr\Http\Message\ServerRequestInterface;
 interface DispatcherInterface
 {
     /** Invoke the handler for a matched route and return the response it produces. */
-    public function dispatch(Route $route, ServerRequestInterface $request): ResponseInterface;
+    public function dispatch(RouteMatch $match, ServerRequestInterface $request): ResponseInterface;
 }

@@ -35,8 +35,8 @@ use Spider\Http\StaticFileServer;
 use Spider\Observability\ErrorReporting\ErrorReporterInterface;
 use Spider\Observability\Tracing\Tracer;
 use Spider\Path\PathProvider;
-use Spider\Routing\Dispatcher;
-use Spider\Routing\Router;
+use Spider\Routing\DispatcherInterface;
+use Spider\Routing\RouterInterface;
 use Spider\Security\Csp\Nonce;
 use Spider\Security\Csrf\CsrfTokenManager;
 
@@ -105,7 +105,7 @@ try {
             new ApiErrorMiddleware($di->get(LoggerInterface::class), $di->get(ErrorReporterInterface::class)),
             new JsonBodyMiddleware(),
             new RateLimitMiddleware($di->get(RateLimiterInterface::class), except: ['/api/v1/health', '/api/v1/ready']),
-            new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
+            new RoutingMiddleware($di->get(RouterInterface::class), $di->get(DispatcherInterface::class)),
         ];
     } else {
         // Pipeline order is significant. Correlation ID and logging wrap
@@ -120,11 +120,11 @@ try {
             ...$tracing,
             new RequestLogMiddleware($di->get(LoggerInterface::class), 800),
             $di->get(SecurityHeadersMiddleware::class),
-            new FrameMiddleware($di->get(PathProvider::class), true, HttpMethod::GET, ['/login']),
+            new FrameMiddleware($di->get(PathProvider::class), true, [HttpMethod::GET, HttpMethod::HEAD], ['/login']),
             new ErrorMiddleware($di->get('__error_tpl'), $di->get(LoggerInterface::class), $di->get(ErrorReporterInterface::class), $runtime->debug()),
             new CsrfMiddleware($di->get(CsrfTokenManager::class)),
             new StaticMiddleware($di->get(StaticFileServer::class), $di->get(PathProvider::class)),
-            new RoutingMiddleware($di->get(Router::class), $di->get(Dispatcher::class)),
+            new RoutingMiddleware($di->get(RouterInterface::class), $di->get(DispatcherInterface::class)),
         ];
     }
 

@@ -82,7 +82,7 @@ $di->set('scope.reports.read', fn () => new RequireScopeMiddleware(['reports:rea
 
 $routes->add(
     Route::controller(HttpMethod::GET, '/reports', ReportController::class, 'index')
-        ->middleware(new MiddlewareReference($di, 'scope.reports.read'))
+        ->withMiddleware(new MiddlewareReference($di, 'scope.reports.read'))
 );
 ```
 

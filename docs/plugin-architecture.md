@@ -242,6 +242,8 @@ final class BlogPlugin implements PluginInterface
 
 The 1.0 extension points are `RouteCollection` and the PSR-14 `ListenerProvider`. The planned base set adds `MiddlewareStack`, `CommandRegistry`, `ConfigParserRegistry`, `ViewFinder` and plugin migrations through `MigrationRegistry`. The list is open: new capabilities can be added without breaking the `PluginInterface` contract.
 
+Plugin routes use `HttpMethod` enum cases. `Route` is immutable: to add route-specific middleware, pass the value returned by `withMiddleware()` to `RouteCollection::add()` instead of discarding it. Matching a request returns a `RouteMatch` with parameters for that request; the registered route stays unchanged.
+
 ### 2.8 Adapters for other ecosystems (1.x)
 
 Compatibility with Laravel and Symfony is to be achieved through **adapters**, not by embedding their cores. An adapter wraps a foreign object as a `PluginInterface`.

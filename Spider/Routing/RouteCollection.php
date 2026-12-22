@@ -36,9 +36,9 @@ class RouteCollection
         $callback($inner);
 
         foreach ($inner->all() as $route) {
-            $route->withPrefix($prefix);
+            $route = $route->withPrefix($prefix);
             if ($middleware) {
-                $route->middleware(...$middleware);
+                $route = $route->withMiddleware(...$middleware);
             }
             $this->add($route);
         }
