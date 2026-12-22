@@ -83,7 +83,8 @@ final class TokenKindEnforcementTest extends TestCase
 
         self::assertSame(401, $response->getStatusCode());
         self::assertSame([], $reporter->reports());
-        self::assertNull($this->tokens->resolve($second->plaintext));
+        self::assertNull($this->tokens->resolve($second->refresh->plaintext));
+        self::assertNull($this->tokens->resolve($second->access->plaintext));
     }
 
     private function assertRejected(GuardInterface $guard, ServerRequestInterface $request): void

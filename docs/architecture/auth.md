@@ -75,7 +75,7 @@ An unknown identifier still runs a full `password_verify()`-shaped check against
 
 Token guards authenticate only the token kinds they accept: access tokens by default (`TokenKind::Access`). A refresh token never authenticates a request; it is accepted only by `TokenServiceInterface::rotate()`. To accept other kinds, pass them as the last constructor argument, for example `new BearerGuard($request, $tokens, $credentials, [TokenKind::Access, TokenKind::Refresh])`. Both guards implement `TokenGuardInterface`, whose `claims()` returns the presented token's `TokenClaims` (id, subject, family, kind, scopes, expiry). `logout()` on a token guard revokes the presented token, so the same plaintext stops working immediately.
 
-`ApiAuthMiddleware` attaches the identity as the `identity` request attribute and, for a token guard, the claims as `auth.claims` (`ApiAuthMiddleware::CLAIMS_ATTRIBUTE`). `RequireScopeMiddleware` runs after it and requires every listed scope. Without claims it answers 401; with a missing scope it answers 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`. Register it as a container service and attach it to routes through a `MiddlewareReference`, so cached routes can restore it:
+`ApiAuthMiddleware` attaches the identity as the `identity` request attribute and, for a token guard, the claims as `auth.claims` (`ApiAuthMiddleware::CLAIMS_ATTRIBUTE`). Its responses carry `Cache-Control: no-store` unless the handler set its own Cache-Control, so data meant for one caller is never cached; error responses carry it already. `RequireScopeMiddleware` runs after it and requires every listed scope. Without claims it answers 401; with a missing scope it answers 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`. Register it as a container service and attach it to routes through a `MiddlewareReference`, so cached routes can restore it:
 
 ```php
 $di->set('scope.reports.read', fn () => new RequireScopeMiddleware(['reports:read']));
@@ -118,7 +118,26 @@ private function newPlaintext(): string
 }
 ```
 
-Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(string $plaintext)` re-hashes the presented token and looks up the hash, so a full dump of the `tokens` table yields nothing usable. `rotate()` implements single-use refresh tokens: rotating a token revokes it and issues a new one sharing the same `family`. If a token already revoked by a prior rotation is presented again — a sign a copy exists somewhere it shouldn't — the *entire family* is revoked, an `AlertNotifierInterface::alert()` fires at `Critical` severity, and `TokenReuseException` is thrown, rather than silently accepting one more presentation of a token that should no longer exist. Consuming the presented token is a single conditional update (`TokenRepositoryInterface::revokeIfActive()`), so of two parallel rotations of one token exactly one succeeds; the other is handled as reuse.
+Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted: `resolve(string $plaintext)` re-hashes the presented token and looks up the hash, so a full dump of the `tokens` table yields nothing usable.
+
+### Access and refresh tokens
+
+Every token belongs to a family. `issue()` creates a standalone token that starts a family of its own, for API keys and other credentials that are not refreshed. A login that hands out a refresh token calls `issuePair()` instead: it returns a `TokenPair` whose access token and refresh token share one new family, and both carry the granted scopes.
+
+```php
+// Login: a 15-minute access token and a 14-day refresh token by default.
+$pair = $tokens->issuePair($user, ['reports:read']);
+// Send $pair->access->plaintext and $pair->refresh->plaintext to the client, once.
+
+// Refresh: consumes the refresh token and returns a new pair in the same family.
+$pair = $tokens->rotate($presentedRefreshToken);
+```
+
+`rotate()` keeps the scopes of the presented refresh token and takes both lifetimes in seconds, counted from the rotation: `$accessTtl` (default 900) and `$refreshTtl` (default 1209600, 14 days). `issuePair()` takes the same two parameters with the same defaults. Refresh tokens are single-use: a rotation revokes the presented one. It does not revoke access tokens issued earlier in the family; they stay valid until they expire, which is why access tokens should be short-lived.
+
+If a refresh token that was already rotated is presented again, a sign that a copy exists somewhere it should not, the *entire family* is revoked: the refresh tokens, the access token issued at login, the access tokens issued by every rotation and the pair the last rotation returned. An `AlertNotifierInterface::alert()` fires at `Critical` severity and `TokenReuseException` is thrown, which the API pipeline answers with 401; after that, every access token of the family is rejected with 401 as well. Standalone tokens from `issue()` and the subject's other families are not affected; `revokeAllFor()` logs the subject out everywhere.
+
+Consuming the presented token is a single conditional update (`TokenRepositoryInterface::revokeIfActive()`), so of two parallel rotations of one token exactly one succeeds; the other is handled as reuse. The new pair is stored before the presented token is consumed, so when a replay revokes the family, the pair issued by the rotation that succeeded is revoked with it.
 
 ### Audit events and alerts
 
@@ -126,7 +145,7 @@ Only its HMAC (`Crypto::hmac()`, keyed via `KeyRing`) is persisted — `resolve(
 
 ### Logging out everywhere, listing and purging
 
-`TokenServiceInterface::revokeAllFor($who)` revokes every token of a subject, access and refresh tokens alike, and returns how many it revoked; use it after a password change or a suspected compromise. `listFor($who)` returns the subject's tokens that are still usable, as `TokenClaims` without plaintexts or hashes, for a "where am I signed in" page. Both cast the identity's id to a string, as `issue()` does.
+`TokenServiceInterface::revokeAllFor($who)` revokes every token of a subject, access and refresh tokens alike, and returns how many it revoked; use it after a password change or a suspected compromise. `listFor($who)` returns the subject's tokens that are still usable, as `TokenClaims` without plaintexts or hashes, for a "where am I signed in" page. Both cast the identity's id to a string, as `issue()` and `issuePair()` do.
 
 Nothing deletes tokens, throttle state or rate-limit counters on its own. Run a scheduled command, for example daily, that calls:
 
@@ -205,7 +224,7 @@ $gate->allows($guard->user(), 'view', $article); // user() is null for a guest
 
 - [`GuardInterface`](../api/guardinterface.md)
 - [`SessionGuard`](../api/sessionguard.md) / [`BearerGuard`](../api/bearerguard.md) / [`ApiKeyGuard`](../api/apikeyguard.md)
-- [`TokenService`](../api/tokenservice.md)
+- [`TokenService`](../api/tokenservice.md) / [`TokenPair`](../api/tokenpair.md)
 - [`Crypto`](../api/crypto.md) / [`KeyRing`](../api/keyring.md)
 - [`Gate`](../api/gate.md) / [`PolicyInterface`](../api/policyinterface.md)
 

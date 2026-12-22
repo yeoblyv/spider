@@ -46,6 +46,6 @@ final class KeyRotationTest extends TestCase
         $tokens = new TokenService($repository, $onlyB, $clock);
         self::assertNull($tokens->resolve($access->plaintext));
         self::assertNull((new RecoveryCodeGenerator($onlyB))->verify($codes[0]->plaintext, [$codes[0]->hash]));
-        self::assertSame('42', $tokens->resolve($renewed->plaintext)?->subjectId);
+        self::assertSame('42', $tokens->resolve($renewed->access->plaintext)?->subjectId);
     }
 }

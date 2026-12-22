@@ -59,7 +59,7 @@ $span = $tracer->startSpan('GET /api/v1/users', $context);
 $tracer->endSpan($span); // always runs, even on exception — see TracingMiddleware
 ```
 
-An incoming `traceparent` is continued (so a request already traced upstream stays part of the same trace); an absent or malformed one starts a fresh trace. `Tracer::endSpan()` hands the finished `Span` to a `SpanExporterInterface`: `LogSpanExporter` (the default) writes it to the application log, `OtlpHttpSpanExporter` POSTs the real OTLP/HTTP JSON format to a collector endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`), built by hand from the public OTLP spec. Both are designed to never throw — a broken trace pipeline must never be the reason a request fails.
+An incoming `traceparent` from a trusted proxy (`TRUSTED_PROXIES`) is continued, so a request already traced upstream stays part of the same trace; an absent or malformed one, or one sent by a client directly, starts a fresh trace. `CorrelationIdMiddleware` treats an incoming `X-Request-Id` the same way: it is kept only from a trusted proxy, so a client cannot choose the id written to the logs. `Tracer::endSpan()` hands the finished `Span` to a `SpanExporterInterface`: `LogSpanExporter` (the default) writes it to the application log, `OtlpHttpSpanExporter` POSTs the real OTLP/HTTP JSON format to a collector endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`), built by hand from the public OTLP spec. Both are designed to never throw — a broken trace pipeline must never be the reason a request fails.
 
 ## Metrics
 
@@ -136,9 +136,10 @@ Security events go to their own file, `<env>.audit-YYYY-MM-DD.log` next to the a
 | `auth.login.succeeded` | `SessionGuard::attempt()` | the identity | `client_ip` |
 | `auth.login.failed` | `SessionGuard::attempt()` | the identity when the login exists, otherwise null | `reason` (`invalid_credentials`, `throttled`), `client_ip` |
 | `auth.logout` | `SessionGuard::logout()`, session expiry | the identity | `reason` (`requested`, `expired`), `client_ip` |
-| `token.issued` | `TokenService::issue()` | the subject | `kind`, `scopes`, `family` |
+| `token.issued` | `TokenService::issue()`, once per token by `issuePair()` | the subject | `kind`, `scopes`, `family` |
 | `token.revoked`, `token.family_revoked` | `TokenService::revoke()`, `revokeFamily()` | null | none |
-| `token.rotated` | `TokenService::rotate()` | null | `replaces`, `subject_id`, `family` |
+| `token.subject_revoked` | `TokenService::revokeAllFor()` | the subject | `count` |
+| `token.rotated` | `TokenService::rotate()`, for the new refresh token | null | `replaces`, `access_id` (the new access token), `subject_id`, `family` |
 | `token.reuse_detected` | `TokenService::rotate()` | null | `subject_id`, `family` |
 | `authz.denied` | `Gate::authorize()` | the identity | `action` |
 

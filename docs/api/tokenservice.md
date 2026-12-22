@@ -40,6 +40,18 @@ status: draft
 **Returns** `Spider\Security\Token\IssuedToken`
 **Since** 1.0.0
 
+### `issuePair(Spider\Security\Auth\Identity $who, array $scopes, int $accessTtl, int $refreshTtl): Spider\Security\Token\TokenPair` {#tokenservice-issuepair}
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+| `$scopes` | `array` |  |
+| `$accessTtl` | `int` |  |
+| `$refreshTtl` | `int` |  |
+
+**Returns** `Spider\Security\Token\TokenPair`
+**Since** 1.0.0
+
 ### `resolve(string $plaintext): ?Spider\Security\Token\TokenClaims` {#tokenservice-resolve}
 
 | Parameter | Type | Description |
@@ -67,14 +79,15 @@ status: draft
 **Returns** `void`
 **Since** 1.0.0
 
-### `rotate(string $plaintextRefreshToken, int $ttl): Spider\Security\Token\IssuedToken` {#tokenservice-rotate}
+### `rotate(string $plaintextRefreshToken, int $accessTtl, int $refreshTtl): Spider\Security\Token\TokenPair` {#tokenservice-rotate}
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$plaintextRefreshToken` | `string` |  |
-| `$ttl` | `int` |  |
+| `$accessTtl` | `int` |  |
+| `$refreshTtl` | `int` |  |
 
-**Returns** `Spider\Security\Token\IssuedToken`
+**Returns** `Spider\Security\Token\TokenPair`
 **Since** 1.0.0
 
 ### `revokeAllFor(Spider\Security\Auth\Identity $who): int` {#tokenservice-revokeallfor}

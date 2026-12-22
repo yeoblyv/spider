@@ -16,6 +16,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `$request` and `$params` available. `FrameMiddleware` takes a list of
   methods. Route-cache v2 snapshots are ignored; run `route:clear` and
   `route:cache` after upgrading.
+- **Breaking:** `TokenServiceInterface::rotate()` returns a `TokenPair`, a
+  new access token and a new refresh token in the presented token's family
+  with its scopes, instead of a single `IssuedToken`. It takes
+  `$accessTtl` (default 900 seconds) and `$refreshTtl` (default 1209600
+  seconds, 14 days) in place of `$ttl`, which set the refresh-token
+  lifetime and defaulted to an hour. Callers read `->access` and
+  `->refresh`; custom implementations of the interface must change the
+  signature and add `issuePair()`.
+- **Breaking:** `CronExpression::parse()` accepts only standard five-field
+  cron syntax and throws `InvalidArgumentException` naming the field for
+  anything else; `ScheduledCommand::cron()` checks the expression, so a bad
+  schedule entry fails where it is defined instead of running at the wrong
+  time. Rejected input includes words and numbers
+  with other characters (`abc`, `5x`, `1.5`), negative numbers, empty list
+  items (`1,,2`), a range or step with a missing or extra part (`/5`,
+  `1-2-3`, `1-5/2/3`), a step of 0 or above the field's maximum (`*/60` in
+  the minute field), reversed ranges, and `?`, `L`, `#` and macros such as
+  `@daily`. Words used to be read as 0 and other input as its leading digits,
+  so `abc * * * *` ran at minute 0 of every hour.
+- **Breaking:** when both the day-of-month and the day-of-week field are
+  restricted (neither contains `*`), a cron expression matches a day that
+  matches either field, as cron does: `0 0 1 * MON` runs on the 1st of every
+  month and on every Monday. Both fields used to have to match. A single
+  value with a step runs to the end of the field: `5/15` in the minute field
+  means minutes 5, 20, 35 and 50 instead of only 5.
 - **Breaking:** `Query::table()` starts a new statement: it returns a new
   `Query` on the same connection with only the table set and leaves the
   query it is called on unchanged, so conditions, joins and limits no longer
@@ -150,6 +175,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected by the call, and `down()` accepts a step count.
 
 ### Added
+- `TokenServiceInterface::issuePair()` issues an access token and a refresh
+  token in one new family, returned as a `TokenPair`, for logins that hand
+  out refresh tokens. `issue()` still issues a standalone token in a family
+  of its own.
 - `docs/architecture/stability.md` lists the known limitations of the
   experimental Redis, tracing and metrics, MFA and passkey, and compliance
   modules, so adopters can judge whether to use them in 1.0.
@@ -240,6 +269,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unused Montserrat font files from the web root (`Public/static/`).
 
 ### Fixed
+- Cron expressions accept the month names `JAN` to `DEC` and the day names
+  `SUN` to `SAT` in any case, and `7` as Sunday. Names used to be read as 0,
+  so `0 0 * * MON-FRI` ran only on Sundays, and `7` was rejected.
+- For an absolute-form request target such as `GET http://example.com/x`,
+  the target's authority is the host, as RFC 9112 requires: a conflicting
+  Host field is ignored and the request's Host header comes from the
+  target. An authority without a port uses the scheme's default instead of
+  the port the server listens on.
+- Responses to authenticated API requests carry `Cache-Control: no-store`
+  unless the handler set its own Cache-Control, so a shared cache or the
+  client never keeps data meant for one caller. Only error responses
+  carried it before.
 - A `Query` shared through the container no longer carries one statement's
   conditions into the next, so the persistence guide's overview example
   counts every published post, and `where($column, null)` matches the rows
@@ -365,6 +406,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   null-return behavior.
 
 ### Security
+- Refresh-token reuse detection also revokes the access tokens of the
+  family: the access token issued with the refresh token at login and the
+  ones issued by its rotations stop authenticating, so a stolen refresh
+  token can no longer leave valid access tokens behind. A rotation stores
+  its new pair before it consumes the presented token, so a replay detected
+  while that rotation runs revokes the new pair as well.
+- An incoming `X-Request-Id` or `traceparent` is kept only when the
+  request came through a proxy listed in `TRUSTED_PROXIES`; otherwise a
+  fresh value is generated. A client could choose the request id written
+  to the logs and join an arbitrary trace. Deployments whose load balancer
+  sets these headers must list it in `TRUSTED_PROXIES` to keep them. The
+  new `Spider\Http\TrustedUpstream` tells whether a request came
+  through a trusted proxy.
 - STARTTLS refuses to start when the SMTP server sent more data after its
   STARTTLS reply. Those bytes arrive in plaintext before the handshake, and
   read afterwards they would pass for replies over TLS, so a man in the

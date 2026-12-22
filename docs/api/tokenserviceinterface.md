@@ -22,7 +22,7 @@ detection, which the sketch's minimal interface doesn't show a method for.
 
 ### `issue(Spider\Security\Auth\Identity $who, array $scopes, int $ttl, Spider\Security\Token\TokenKind $kind): Spider\Security\Token\IssuedToken` {#tokenserviceinterface-issue}
 
-Issues a new token, starting a fresh family. Only `$plaintext` is returned — never persisted — and must be shown to the caller now; it cannot be recovered later.
+Issues a single token, starting a fresh family of its own. The plaintext is returned, never persisted, and must be shown to the caller now; it cannot be recovered later. Use it for standalone tokens such as API keys. A login that hands out a refresh token uses {@see issuePair()} instead, so its access token is revoked together with the refresh token's family.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -32,6 +32,20 @@ Issues a new token, starting a fresh family. Only `$plaintext` is returned — n
 | `$kind` | `Spider\Security\Token\TokenKind` |  |
 
 **Returns** `Spider\Security\Token\IssuedToken`
+**Since** 1.0.0
+
+### `issuePair(Spider\Security\Auth\Identity $who, array $scopes, int $accessTtl, int $refreshTtl): Spider\Security\Token\TokenPair` {#tokenserviceinterface-issuepair}
+
+Issues an access token and a refresh token in one new family, as a login does. Both carry $scopes, and every {@see rotate()} of the refresh token keeps them. If the refresh token is ever presented again after it was rotated, the whole family is revoked, so the access tokens issued with it stop working too.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$who` | `Spider\Security\Auth\Identity` |  |
+| `$scopes` | `array` |  |
+| `$accessTtl` | `int` | Lifetime of the access token, in seconds. |
+| `$refreshTtl` | `int` | Lifetime of the refresh token, in seconds. |
+
+**Returns** `Spider\Security\Token\TokenPair`
 **Since** 1.0.0
 
 ### `resolve(string $plaintext): ?Spider\Security\Token\TokenClaims` {#tokenserviceinterface-resolve}
@@ -58,7 +72,7 @@ Immediate: revokes a single token by its public id.
 
 ### `revokeFamily(string $family): void` {#tokenserviceinterface-revokefamily}
 
-Immediate: revokes every token descended from the same original issuance.
+Immediate: revokes every token descended from the same original issuance, the access tokens of a {@see TokenPair} included.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -67,20 +81,21 @@ Immediate: revokes every token descended from the same original issuance.
 **Returns** `void`
 **Since** 1.0.0
 
-### `rotate(string $plaintextRefreshToken, int $ttl): Spider\Security\Token\IssuedToken` {#tokenserviceinterface-rotate}
+### `rotate(string $plaintextRefreshToken, int $accessTtl, int $refreshTtl): Spider\Security\Token\TokenPair` {#tokenserviceinterface-rotate}
 
-Consumes a refresh token and issues its replacement in the same family. A refresh token is single-use: presenting one that was already rotated revokes its entire family and throws, since that can only mean the token chain has been compromised.
+Consumes a refresh token and issues a new access token and a new refresh token in the same family, with the same scopes. Both lifetimes count from now. Access tokens issued earlier in the family stay valid until they expire. A refresh token is single-use: presenting one that was already rotated revokes its entire family, access tokens included, and throws, since that can only mean the token chain has been compromised.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `$plaintextRefreshToken` | `string` |  |
-| `$ttl` | `int` |  |
+| `$accessTtl` | `int` | Lifetime of the new access token, in seconds. |
+| `$refreshTtl` | `int` | Lifetime of the new refresh token, in seconds. |
 
-**Returns** `Spider\Security\Token\IssuedToken`
+**Returns** `Spider\Security\Token\TokenPair`
 **Throws** `TokenReuseException` — When $plaintextRefreshToken was already rotated once.
 **Throws** `InvalidTokenException` — When it is unknown or not a refresh token.
 **Throws** `ExpiredTokenException` — When it has expired.
-**Since** 1.0.0
+**Since** 1.0.0 Returns a TokenPair and takes both lifetimes.
 
 ### `revokeAllFor(Spider\Security\Auth\Identity $who): int` {#tokenserviceinterface-revokeallfor}
 
